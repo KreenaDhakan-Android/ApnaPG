@@ -1,504 +1,779 @@
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/screens/login_screen/login_screen.dart';
 
-class SignupScreen extends StatefulWidget {
-const SignupScreen({super.key});
+class SignUpScreen extends StatefulWidget {
+const SignUpScreen({super.key});
 
 @override
-State<SignupScreen> createState() => _SignupScreenState();
+State<SignUpScreen> createState() => _SignUpScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> {
-final TextEditingController _nameController = TextEditingController();
-final TextEditingController _emailController = TextEditingController();
-final TextEditingController _passwordController =
-TextEditingController();
-final TextEditingController _confirmPasswordController =
+class _SignUpScreenState extends State<SignUpScreen>
+with SingleTickerProviderStateMixin {
+final TextEditingController emailController = TextEditingController();
+final TextEditingController passwordController = TextEditingController();
+final TextEditingController confirmPasswordController =
 TextEditingController();
 
-bool _obscurePassword = true;
-bool _obscureConfirmPassword = true;
+bool isPasswordVisible = false;
+bool isConfirmPasswordVisible = false;
+
+late AnimationController _animationController;
+
+@override
+void initState() {
+super.initState();
+
+_animationController = AnimationController(
+vsync: this,
+duration: const Duration(milliseconds: 2600),
+)..repeat();
+}
 
 @override
 void dispose() {
-_nameController.dispose();
-_emailController.dispose();
-_passwordController.dispose();
-_confirmPasswordController.dispose();
+_animationController.dispose();
+emailController.dispose();
+passwordController.dispose();
+confirmPasswordController.dispose();
 super.dispose();
-}
-
-void _handleSignup() {
-FocusScope.of(context).unfocus();
-
-if (_nameController.text.trim().isEmpty ||
-_emailController.text.trim().isEmpty ||
-_passwordController.text.trim().isEmpty ||
-_confirmPasswordController.text.trim().isEmpty) {
-ScaffoldMessenger.of(context).showSnackBar(
-const SnackBar(
-content: Text(
-'Please fill in all the fields',
-),
-),
-);
-return;
-}
-
-if (_passwordController.text !=
-_confirmPasswordController.text) {
-ScaffoldMessenger.of(context).showSnackBar(
-const SnackBar(
-content: Text(
-'Passwords do not match',
-),
-),
-);
-return;
-}
-
-// Add your signup authentication logic here.
-}
-
-void _handleGoogleSignup() {
-// Add your Google signup logic here.
-}
-
-void _handleLogin() {
-// Add your login screen navigation here.
 }
 
 @override
 Widget build(BuildContext context) {
-final Size screenSize = MediaQuery.sizeOf(context);
+final size = MediaQuery.of(context).size;
 
 return Scaffold(
-backgroundColor: AppColors.white,
-resizeToAvoidBottomInset: true,
-body: Container(
-width: double.infinity,
-height: double.infinity,
-color: AppColors.white,
-child: SafeArea(
+backgroundColor: AppColors.background,
+body: SizedBox.expand(
+child: Stack(
+children: [
+// BACKGROUND DECORATIONS
+Positioned(
+top: -90,
+right: -70,
+child: Container(
+width: 220,
+height: 220,
+decoration: BoxDecoration(
+color: AppColors.primaryBlue.withOpacity(0.08),
+shape: BoxShape.circle,
+),
+),
+),
+
+Positioned(
+top: 150,
+left: -100,
+child: Container(
+width: 180,
+height: 180,
+decoration: BoxDecoration(
+color: AppColors.brightBlue.withOpacity(0.10),
+shape: BoxShape.circle,
+),
+),
+),
+
+Positioned(
+bottom: -100,
+right: -60,
+child: Container(
+width: 230,
+height: 230,
+decoration: BoxDecoration(
+color: AppColors.primaryBlue.withOpacity(0.06),
+shape: BoxShape.circle,
+),
+),
+),
+
+// SIGN UP CONTENT
+SafeArea(
 child: SingleChildScrollView(
 physics: const BouncingScrollPhysics(),
-child: ConstrainedBox(
-constraints: BoxConstraints(
-minHeight: screenSize.height -
-MediaQuery.of(context).padding.top -
-MediaQuery.of(context).padding.bottom,
-),
-child: IntrinsicHeight(
-child: Column(
-crossAxisAlignment: CrossAxisAlignment.stretch,
-children: [
-// ==================================================
-// MAIN SIGNUP CONTENT
-// ==================================================
-Expanded(
-child: Center(
-child: Padding(
 padding: const EdgeInsets.symmetric(
-horizontal: 28,
+horizontal: 20,
+vertical: 18,
 ),
 child: Column(
-mainAxisSize: MainAxisSize.min,
 crossAxisAlignment: CrossAxisAlignment.center,
 children: [
-// ==================================================
-// APP LOGO
-// ==================================================
-Container(
-width: screenSize.width * 0.27,
-height: screenSize.width * 0.27,
-padding: const EdgeInsets.all(12),
+SizedBox(height: size.height * 0.015),
+
+// ANIMATED PG BUILDING
+AnimatedBuilder(
+animation: _animationController,
+builder: (context, child) {
+final animationValue = _animationController.value;
+
+final waveValue =
+1 - (animationValue * 2 - 1).abs();
+
+final buildingProgress =
+Curves.easeOutBack.transform(
+animationValue < 0.45
+? animationValue / 0.45
+    : 1.0,
+);
+
+final windowProgress =
+Curves.easeInOut.transform(
+animationValue < 0.65
+? animationValue / 0.65
+    : 1.0,
+);
+
+return SizedBox(
+width: 108,
+height: 108,
+child: Stack(
+alignment: Alignment.bottomCenter,
+children: [
+Positioned(
+bottom: 4,
+child: Container(
+width: 76 + (waveValue * 5),
+height: 76 + (waveValue * 5),
 decoration: BoxDecoration(
-color: AppColors.white,
 shape: BoxShape.circle,
+color: AppColors.primaryBlue.withOpacity(
+0.08 + (waveValue * 0.04),
+),
+),
+),
+),
+
+Positioned(
+bottom: 8,
+child: Transform.translate(
+offset: Offset(
+0,
+18 * (1 - buildingProgress),
+),
+child: Opacity(
+opacity: buildingProgress
+    .clamp(0.0, 1.0)
+    .toDouble(),
+child: Container(
+width: 68,
+height: 72,
+decoration: BoxDecoration(
+color: AppColors.primaryBlue,
+borderRadius: const BorderRadius.only(
+topLeft: Radius.circular(10),
+topRight: Radius.circular(10),
+bottomLeft: Radius.circular(5),
+bottomRight: Radius.circular(5),
+),
 boxShadow: [
 BoxShadow(
 color: AppColors.primaryBlue
-    .withValues(alpha: 0.12),
-blurRadius: 22,
-spreadRadius: 2,
-offset: const Offset(0, 7),
+    .withOpacity(0.22),
+blurRadius: 18,
+offset: const Offset(0, 8),
 ),
 ],
 ),
-child: Image.asset(
-'assets/images/app_logo.png',
-fit: BoxFit.contain,
+child: Stack(
+clipBehavior: Clip.none,
+children: [
+Positioned(
+top: -6,
+left: -5,
+right: -5,
+child: Container(
+height: 11,
+decoration: BoxDecoration(
+color: AppColors.darkBlue,
+borderRadius:
+BorderRadius.circular(5),
+),
 ),
 ),
 
-const SizedBox(height: 14),
+Positioned(
+top: 8,
+left: 17,
+right: 17,
+child: Container(
+height: 13,
+decoration: BoxDecoration(
+color: AppColors.white
+    .withOpacity(0.95),
+borderRadius:
+BorderRadius.circular(4),
+),
+alignment: Alignment.center,
+child: const Text(
+'PG',
+style: TextStyle(
+color:
+AppColors.primaryBlue,
+fontSize: 8,
+fontWeight: FontWeight.w800,
+),
+),
+),
+),
 
-// ==================================================
-// SIGNUP TITLE
-// ==================================================
+Positioned(
+top: 28,
+left: 10,
+child: _AnimatedWindow(
+progress: windowProgress,
+delay: 0.0,
+),
+),
+
+Positioned(
+top: 28,
+right: 10,
+child: _AnimatedWindow(
+progress: windowProgress,
+delay: 0.18,
+),
+),
+
+Positioned(
+top: 45,
+left: 10,
+child: _AnimatedWindow(
+progress: windowProgress,
+delay: 0.32,
+),
+),
+
+Positioned(
+top: 45,
+right: 10,
+child: _AnimatedWindow(
+progress: windowProgress,
+delay: 0.48,
+),
+),
+
+Positioned(
+bottom: 0,
+left: 25,
+child: Container(
+width: 18,
+height: 27,
+decoration: BoxDecoration(
+color: const Color(0xFFDCEBFF),
+borderRadius:
+const BorderRadius.only(
+topLeft: Radius.circular(9),
+topRight: Radius.circular(9),
+),
+boxShadow: [
+BoxShadow(
+color: AppColors.white
+    .withOpacity(
+0.20 + (waveValue * 0.20),
+),
+blurRadius:
+5 + (waveValue * 5),
+spreadRadius:
+waveValue * 1.5,
+),
+],
+),
+child: Align(
+alignment:
+Alignment.centerRight,
+child: Container(
+width: 3,
+height: 3,
+margin:
+const EdgeInsets.only(
+right: 3,
+),
+decoration:
+const BoxDecoration(
+color: AppColors.darkBlue,
+shape: BoxShape.circle,
+),
+),
+),
+),
+),
+],
+),
+),
+),
+),
+),
+
+Positioned(
+top: 8 + (waveValue * 5),
+right: 7,
+child: Opacity(
+opacity: 0.35 + (waveValue * 0.65),
+child: Container(
+width: 6,
+height: 6,
+decoration: const BoxDecoration(
+color: AppColors.primaryBlue,
+shape: BoxShape.circle,
+),
+),
+),
+),
+
+Positioned(
+top: 25 - (waveValue * 4),
+left: 8,
+child: Opacity(
+opacity: 0.25 + (waveValue * 0.65),
+child: Container(
+width: 4,
+height: 4,
+decoration: BoxDecoration(
+color: AppColors.brightBlue,
+shape: BoxShape.circle,
+),
+),
+),
+),
+],
+),
+);
+},
+),
+
+const SizedBox(height: 18),
+
+// APP LABEL
+Container(
+padding: const EdgeInsets.symmetric(
+horizontal: 13,
+vertical: 6,
+),
+decoration: BoxDecoration(
+color: AppColors.primaryBlue.withOpacity(0.07),
+borderRadius: BorderRadius.circular(30),
+border: Border.all(
+color: AppColors.primaryBlue.withOpacity(0.10),
+),
+),
+child: const Row(
+mainAxisSize: MainAxisSize.min,
+children: [
+Icon(
+Icons.verified_user_outlined,
+size: 15,
+color: AppColors.primaryBlue,
+),
+SizedBox(width: 6),
+Text(
+'PG MANAGER',
+style: TextStyle(
+fontSize: 10,
+letterSpacing: 1.2,
+fontWeight: FontWeight.w800,
+color: AppColors.primaryBlue,
+),
+),
+],
+),
+),
+
+const SizedBox(height: 13),
+
 const Text(
-'Create Account',
+'Sign Up',
 textAlign: TextAlign.center,
 style: TextStyle(
 fontSize: 25,
 fontWeight: FontWeight.w800,
 color: AppColors.darkTextBlue,
-letterSpacing: -0.3,
+letterSpacing: -0.6,
 ),
 ),
 
-const SizedBox(height: 5),
+const SizedBox(height: 7),
 
-Text(
-'Create your ApnaPG account',
+const Text(
+'Create your account to manage your PG',
 textAlign: TextAlign.center,
 style: TextStyle(
-fontSize: 13,
-fontWeight: FontWeight.w500,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.55),
+fontSize: 12,
+color: AppColors.textSecondary,
+fontWeight: FontWeight.w400,
 ),
 ),
 
-const SizedBox(height: 20),
+const SizedBox(height: 26),
 
-// ==================================================
-// SIGNUP FORM CARD
-// ==================================================
+// SIGN UP CARD
 Container(
 width: double.infinity,
-padding: const EdgeInsets.all(18),
+padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
 decoration: BoxDecoration(
-color: AppColors.white,
-borderRadius: BorderRadius.circular(18),
+color: AppColors.surface,
+borderRadius: BorderRadius.circular(24),
 border: Border.all(
-color: AppColors.primaryBlue
-    .withValues(alpha: 0.08),
+color: AppColors.border.withOpacity(0.65),
 ),
 boxShadow: [
 BoxShadow(
-color: AppColors.primaryBlue
-    .withValues(alpha: 0.08),
-blurRadius: 25,
-offset: const Offset(0, 10),
+color:
+AppColors.primaryBlue.withOpacity(0.055),
+blurRadius: 28,
+offset: const Offset(0, 12),
 ),
 ],
 ),
 child: Column(
+crossAxisAlignment: CrossAxisAlignment.start,
 children: [
-// ==================================================
-// FULL NAME
-// ==================================================
-_SignupTextField(
-controller: _nameController,
-hintText: 'Full Name',
-prefixIcon:
-Icons.person_outline_rounded,
-keyboardType: TextInputType.name,
-textInputAction:
-TextInputAction.next,
-),
-
-const SizedBox(height: 12),
-
-// ==================================================
 // EMAIL
-// ==================================================
-_SignupTextField(
-controller: _emailController,
-hintText: 'Email Address',
-prefixIcon:
-Icons.email_outlined,
-keyboardType:
-TextInputType.emailAddress,
-textInputAction:
-TextInputAction.next,
+_buildInputField(
+controller: emailController,
+label: 'Email Address',
+icon: Icons.email_outlined,
+keyboardType: TextInputType.emailAddress,
 ),
 
-const SizedBox(height: 12),
+const SizedBox(height: 15),
 
-// ==================================================
 // PASSWORD
-// ==================================================
-_SignupTextField(
-controller: _passwordController,
-hintText: 'Password',
-prefixIcon:
-Icons.lock_outline_rounded,
-obscureText: _obscurePassword,
-textInputAction:
-TextInputAction.next,
+_buildInputField(
+controller: passwordController,
+label: 'Password',
+icon: Icons.lock_outline_rounded,
+obscureText: !isPasswordVisible,
 suffixIcon: IconButton(
 onPressed: () {
 setState(() {
-_obscurePassword =
-!_obscurePassword;
+isPasswordVisible = !isPasswordVisible;
 });
 },
 icon: Icon(
-_obscurePassword
+isPasswordVisible
 ? Icons.visibility_outlined
-    : Icons
-    .visibility_off_outlined,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.65),
+    : Icons.visibility_off_outlined,
+color: AppColors.textSecondary,
 size: 20,
 ),
 ),
 ),
 
-const SizedBox(height: 12),
+const SizedBox(height: 15),
 
-// ==================================================
 // CONFIRM PASSWORD
-// ==================================================
-_SignupTextField(
-controller:
-_confirmPasswordController,
-hintText: 'Confirm Password',
-prefixIcon:
-Icons.lock_outline_rounded,
-obscureText:
-_obscureConfirmPassword,
-textInputAction:
-TextInputAction.done,
-onSubmitted: (_) =>
-_handleSignup(),
+_buildInputField(
+controller: confirmPasswordController,
+label: 'Confirm Password',
+icon: Icons.lock_outline_rounded,
+obscureText: !isConfirmPasswordVisible,
 suffixIcon: IconButton(
 onPressed: () {
 setState(() {
-_obscureConfirmPassword =
-!_obscureConfirmPassword;
+isConfirmPasswordVisible =
+!isConfirmPasswordVisible;
 });
 },
 icon: Icon(
-_obscureConfirmPassword
+isConfirmPasswordVisible
 ? Icons.visibility_outlined
-    : Icons
-    .visibility_off_outlined,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.65),
+    : Icons.visibility_off_outlined,
+color: AppColors.textSecondary,
 size: 20,
 ),
 ),
 ),
 
-const SizedBox(height: 18),
+const SizedBox(height: 23),
 
-// ==================================================
 // SIGN UP BUTTON
-// ==================================================
 SizedBox(
 width: double.infinity,
-height: 50,
-child: ElevatedButton(
-onPressed: _handleSignup,
-style: ElevatedButton.styleFrom(
-backgroundColor:
+height: 52,
+child: DecoratedBox(
+decoration: BoxDecoration(
+gradient: const LinearGradient(
+colors: [
 AppColors.primaryBlue,
-foregroundColor:
-AppColors.white,
-elevation: 4,
-shadowColor: AppColors
-    .primaryBlue
-    .withValues(alpha: 0.25),
-shape:
-RoundedRectangleBorder(
-borderRadius:
-BorderRadius.circular(10),
+AppColors.darkBlue,
+],
+begin: Alignment.centerLeft,
+end: Alignment.centerRight,
+),
+borderRadius: BorderRadius.circular(15),
+boxShadow: [
+BoxShadow(
+color: AppColors.primaryBlue.withOpacity(
+0.23,
+),
+blurRadius: 15,
+offset: const Offset(0, 7),
+),
+],
+),
+child: ElevatedButton(
+onPressed: () {
+// Add account creation logic here.
+},
+style: ElevatedButton.styleFrom(
+backgroundColor: Colors.transparent,
+foregroundColor: AppColors.white,
+shadowColor: Colors.transparent,
+elevation: 0,
+shape: RoundedRectangleBorder(
+borderRadius: BorderRadius.circular(15),
 ),
 ),
-child: const Text(
-'Sign Up',
+child: const Row(
+mainAxisAlignment: MainAxisAlignment.center,
+children: [
+Text(
+'Signup',
 style: TextStyle(
 fontSize: 15,
 fontWeight: FontWeight.w700,
-letterSpacing: 0.2,
 ),
 ),
-),
-),
-
-const SizedBox(height: 18),
-
-// ==================================================
-// OR DIVIDER
-// ==================================================
-Row(
-children: [
-Expanded(
-child: Container(
-height: 1,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.10),
-),
-),
-Padding(
-padding:
-const EdgeInsets.symmetric(
-horizontal: 12,
-),
-child: Text(
-'OR',
-style: TextStyle(
-fontSize: 11,
-fontWeight:
-FontWeight.w600,
-color: AppColors
-    .darkTextBlue
-    .withValues(
-alpha: 0.45,
-),
-),
-),
-),
-Expanded(
-child: Container(
-height: 1,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.10),
-),
+SizedBox(width: 9),
+Icon(
+Icons.arrow_forward_rounded,
+size: 19,
 ),
 ],
 ),
+),
+),
+),
 
-const SizedBox(height: 18),
+const SizedBox(height: 12),
 
-// ==================================================
-// GOOGLE SIGN UP
-// ==================================================
-SizedBox(
-width: double.infinity,
-height: 48,
-child: OutlinedButton(
-onPressed: _handleGoogleSignup,
-style: OutlinedButton.styleFrom(
-foregroundColor:
-AppColors.darkTextBlue,
-side: BorderSide(
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.15),
-),
-shape:
-RoundedRectangleBorder(
-borderRadius:
-BorderRadius.circular(10),
-),
-),
-child: Row(
-mainAxisAlignment:
-MainAxisAlignment.center,
+// LOGIN SECTION INSIDE SIGN UP CARD
+Center(
+child: Wrap(
+alignment: WrapAlignment.center,
+crossAxisAlignment: WrapCrossAlignment.center,
 children: [
-Container(
-width: 22,
-height: 22,
-decoration:
-const BoxDecoration(
-shape: BoxShape.circle,
+const Text(
+'Already have an account?',
+style: TextStyle(
+fontWeight: FontWeight.w500,
+color: AppColors.textSecondary,
+fontSize: 13,
 ),
-child: Image.asset(
-'assets/images/google_logo.png',
-fit: BoxFit.contain,
-errorBuilder:
-(
+),
+TextButton(
+onPressed: () {
+Navigator.push(
 context,
-error,
-stackTrace,
-) {
-return const Icon(
-Icons
-    .account_circle_outlined,
-size: 22,
-color: AppColors
-    .darkTextBlue,
+MaterialPageRoute(
+builder: (context) =>
+const LoginScreen(),
+),
 );
 },
+style: TextButton.styleFrom(
+padding: const EdgeInsets.symmetric(
+horizontal: 7,
+vertical: 4,
 ),
+minimumSize: Size.zero,
+tapTargetSize:
+MaterialTapTargetSize.shrinkWrap,
 ),
-const SizedBox(width: 10),
-const Text(
-'Sign up with Google',
-style: TextStyle(
-fontSize: 14,
-fontWeight:
-FontWeight.w600,
-),
-),
-],
-),
-),
-),
-
-const SizedBox(height: 18),
-
-// ==================================================
-// LOGIN
-// ==================================================
-Row(
-mainAxisAlignment:
-MainAxisAlignment.center,
-children: [
-Text(
-'Already have an account? ',
-style: TextStyle(
-fontSize: 12,
-fontWeight:
-FontWeight.w500,
-color: AppColors
-    .darkTextBlue
-    .withValues(alpha: 0.55),
-),
-),
-GestureDetector(
-onTap: _handleLogin,
 child: const Text(
 'Login',
 style: TextStyle(
-fontSize: 12,
-fontWeight:
-FontWeight.w700,
-color:
-AppColors.brightBlue,
+color: AppColors.primaryBlue,
+fontWeight: FontWeight.w800,
+fontSize: 14,
 ),
 ),
-),
-],
 ),
 ],
 ),
 ),
 ],
 ),
+),
+
+const SizedBox(height: 25),
+
+// DIVIDER WITH OR
+Row(
+children: [
+Expanded(
+child: Divider(
+color: AppColors.divider.withOpacity(0.8),
+thickness: 1,
+),
+),
+Container(
+margin: const EdgeInsets.symmetric(horizontal: 14),
+padding: const EdgeInsets.symmetric(
+horizontal: 12,
+vertical: 5,
+),
+decoration: BoxDecoration(
+color: AppColors.surface,
+borderRadius: BorderRadius.circular(20),
+border: Border.all(
+color: AppColors.border.withOpacity(0.65),
+),
+),
+child: const Text(
+'OR',
+style: TextStyle(
+color: AppColors.textLight,
+fontSize: 11,
+fontWeight: FontWeight.w700,
+),
+),
+),
+Expanded(
+child: Divider(
+color: AppColors.divider.withOpacity(0.8),
+thickness: 1,
+),
+),
+],
+),
+
+const SizedBox(height: 18),
+
+// GOOGLE SIGN UP BUTTON
+SizedBox(
+width: double.infinity,
+height: 52,
+child: OutlinedButton(
+onPressed: () {
+// Add Google Sign-In logic here.
+},
+style: OutlinedButton.styleFrom(
+backgroundColor: AppColors.surface,
+foregroundColor: AppColors.darkTextBlue,
+side: BorderSide(
+color: AppColors.border.withOpacity(0.85),
+),
+shape: RoundedRectangleBorder(
+borderRadius: BorderRadius.circular(15),
+),
+),
+child: Row(
+mainAxisAlignment: MainAxisAlignment.center,
+children: [
+Container(
+width: 24,
+height: 24,
+alignment: Alignment.center,
+decoration: BoxDecoration(
+color: AppColors.white,
+borderRadius: BorderRadius.circular(5),
+),
+child: const Text(
+'G',
+style: TextStyle(
+fontSize: 20,
+fontWeight: FontWeight.w800,
+color: Color(0xFF4285F4),
+),
+),
+),
+const SizedBox(width: 12),
+const Text(
+'Continue with Google',
+style: TextStyle(
+fontSize: 14,
+fontWeight: FontWeight.w600,
+color: AppColors.darkTextBlue,
+),
+),
+],
 ),
 ),
 ),
 
-// ==================================================
-// BOTTOM MOUNTAIN + IMAGE
-// FULL SCREEN WIDTH
-// ==================================================
-SizedBox(
-height: screenSize.height * 0.20,
-width: screenSize.width,
-child: Stack(
-children: [
-Positioned.fill(
-child: CustomPaint(
-painter: SignupBottomPainter(),
+const SizedBox(height: 20),
+],
 ),
-),
-Positioned.fill(
-child: Image.asset(
-'assets/images/login_bottom_image.png',
-fit: BoxFit.contain,
 ),
 ),
 ],
 ),
 ),
-],
+);
+}
+
+// REUSABLE INPUT FIELD
+Widget _buildInputField({
+required TextEditingController controller,
+required String label,
+required IconData icon,
+TextInputType keyboardType = TextInputType.text,
+bool obscureText = false,
+Widget? suffixIcon,
+}) {
+return SizedBox(
+height: 54,
+child: TextField(
+controller: controller,
+keyboardType: keyboardType,
+obscureText: obscureText,
+style: const TextStyle(
+fontSize: 14,
+color: AppColors.darkTextBlue,
+fontWeight: FontWeight.w500,
+),
+decoration: InputDecoration(
+labelText: label,
+floatingLabelBehavior: FloatingLabelBehavior.auto,
+labelStyle: const TextStyle(
+color: AppColors.textSecondary,
+fontSize: 13,
+fontWeight: FontWeight.w500,
+),
+floatingLabelStyle: const TextStyle(
+color: AppColors.primaryBlue,
+fontSize: 13,
+fontWeight: FontWeight.w600,
+),
+prefixIcon: Padding(
+padding: const EdgeInsets.only(left: 14, right: 10),
+child: Icon(
+icon,
+color: AppColors.primaryBlue,
+size: 21,
 ),
 ),
+prefixIconConstraints: const BoxConstraints(
+minWidth: 45,
+minHeight: 45,
+),
+suffixIcon: suffixIcon,
+filled: true,
+fillColor: AppColors.background,
+contentPadding: const EdgeInsets.symmetric(
+horizontal: 14,
+vertical: 13,
+),
+border: OutlineInputBorder(
+borderRadius: BorderRadius.circular(15),
+borderSide: BorderSide(
+color: AppColors.border.withOpacity(0.65),
+),
+),
+enabledBorder: OutlineInputBorder(
+borderRadius: BorderRadius.circular(15),
+borderSide: BorderSide(
+color: AppColors.border.withOpacity(0.75),
+),
+),
+focusedBorder: OutlineInputBorder(
+borderRadius: BorderRadius.circular(15),
+borderSide: const BorderSide(
+color: AppColors.primaryBlue,
+width: 1.5,
 ),
 ),
 ),
@@ -507,204 +782,45 @@ fit: BoxFit.contain,
 }
 }
 
-// ============================================================================
-// SIGNUP TEXT FIELD
-// ============================================================================
+// ANIMATED WINDOW
+class _AnimatedWindow extends StatelessWidget {
+final double progress;
+final double delay;
 
-class _SignupTextField extends StatelessWidget {
-final TextEditingController controller;
-final String hintText;
-final IconData prefixIcon;
-final Widget? suffixIcon;
-final bool obscureText;
-final TextInputType? keyboardType;
-final TextInputAction? textInputAction;
-final ValueChanged<String>? onSubmitted;
-
-const _SignupTextField({
-required this.controller,
-required this.hintText,
-required this.prefixIcon,
-this.suffixIcon,
-this.obscureText = false,
-this.keyboardType,
-this.textInputAction,
-this.onSubmitted,
+const _AnimatedWindow({
+required this.progress,
+required this.delay,
 });
 
 @override
 Widget build(BuildContext context) {
-return Container(
-height: 50,
+final adjustedProgress = (progress - delay).clamp(0.0, 1.0);
+final opacity = Curves.easeInOut.transform(adjustedProgress);
+
+return Transform.scale(
+scale: 0.75 + (opacity * 0.25),
+child: Container(
+width: 16,
+height: 11,
 decoration: BoxDecoration(
-color: AppColors.white,
-borderRadius: BorderRadius.circular(11),
-border: Border.all(
-color: AppColors.primaryBlue.withValues(alpha: 0.15),
-width: 1,
-),
+color: Colors.white.withOpacity(0.30 + (opacity * 0.55)),
+borderRadius: BorderRadius.circular(3),
 boxShadow: [
 BoxShadow(
-color: AppColors.primaryBlue.withValues(alpha: 0.035),
-blurRadius: 8,
-offset: const Offset(0, 3),
+color: Colors.white.withOpacity(opacity * 0.18),
+blurRadius: 5,
+spreadRadius: 1,
 ),
 ],
 ),
-child: TextField(
-controller: controller,
-obscureText: obscureText,
-keyboardType: keyboardType,
-textInputAction:
-textInputAction ?? TextInputAction.next,
-onSubmitted: onSubmitted,
-style: const TextStyle(
-fontSize: 14,
-fontWeight: FontWeight.w500,
-color: AppColors.darkTextBlue,
-),
-decoration: InputDecoration(
-border: InputBorder.none,
-isCollapsed: false,
-contentPadding: const EdgeInsets.symmetric(
-horizontal: 12,
-vertical: 14,
-),
-prefixIcon: Icon(
-prefixIcon,
-color:
-AppColors.darkTextBlue.withValues(alpha: 0.65),
-size: 20,
-),
-suffixIcon: suffixIcon,
-hintText: hintText,
-hintStyle: TextStyle(
-fontSize: 13,
-fontWeight: FontWeight.w500,
-color:
-AppColors.darkTextBlue.withValues(alpha: 0.45),
+child: Center(
+child: Container(
+width: 1.5,
+height: 9,
+color: AppColors.darkBlue.withOpacity(0.45),
 ),
 ),
 ),
 );
-}
-}
-
-// ============================================================================
-// BOTTOM BACKGROUND WAVE
-// ============================================================================
-
-class SignupBottomPainter extends CustomPainter {
-@override
-void paint(Canvas canvas, Size size) {
-final Paint lightBluePaint = Paint()
-..color =
-AppColors.primaryBlue.withValues(alpha: 0.08)
-..style = PaintingStyle.fill;
-
-final Path lightBluePath = Path();
-
-lightBluePath.moveTo(
-0,
-size.height * 0.55,
-);
-
-lightBluePath.cubicTo(
-size.width * 0.16,
-size.height * 0.42,
-size.width * 0.29,
-size.height * 0.61,
-size.width * 0.43,
-size.height * 0.56,
-);
-
-lightBluePath.cubicTo(
-size.width * 0.60,
-size.height * 0.50,
-size.width * 0.70,
-size.height * 0.35,
-size.width * 0.84,
-size.height * 0.49,
-);
-
-lightBluePath.cubicTo(
-size.width * 0.91,
-size.height * 0.56,
-size.width * 0.96,
-size.height * 0.53,
-size.width,
-size.height * 0.47,
-);
-
-lightBluePath.lineTo(
-size.width,
-size.height,
-);
-
-lightBluePath.lineTo(
-0,
-size.height,
-);
-
-lightBluePath.close();
-
-canvas.drawPath(
-lightBluePath,
-lightBluePaint,
-);
-
-final Paint secondWavePaint = Paint()
-..color =
-AppColors.primaryBlue.withValues(alpha: 0.045)
-..style = PaintingStyle.fill;
-
-final Path secondWavePath = Path();
-
-secondWavePath.moveTo(
-0,
-size.height * 0.70,
-);
-
-secondWavePath.cubicTo(
-size.width * 0.20,
-size.height * 0.53,
-size.width * 0.34,
-size.height * 0.77,
-size.width * 0.51,
-size.height * 0.66,
-);
-
-secondWavePath.cubicTo(
-size.width * 0.68,
-size.height * 0.56,
-size.width * 0.81,
-size.height * 0.53,
-size.width,
-size.height * 0.63,
-);
-
-secondWavePath.lineTo(
-size.width,
-size.height,
-);
-
-secondWavePath.lineTo(
-0,
-size.height,
-);
-
-secondWavePath.close();
-
-canvas.drawPath(
-secondWavePath,
-secondWavePaint,
-);
-}
-
-@override
-bool shouldRepaint(
-covariant CustomPainter oldDelegate,
-) {
-return false;
 }
 }

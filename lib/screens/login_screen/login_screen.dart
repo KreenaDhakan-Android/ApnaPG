@@ -3,614 +3,837 @@ import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/signup_screen/signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-const LoginScreen({super.key});
+  const LoginScreen({super.key});
 
-@override
-State<LoginScreen> createState() => _LoginScreenState();
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-final TextEditingController _emailController = TextEditingController();
-final TextEditingController _passwordController = TextEditingController();
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
-bool _obscurePassword = true;
+  bool isPasswordVisible = false;
 
-@override
-void dispose() {
-_emailController.dispose();
-_passwordController.dispose();
-super.dispose();
+  late AnimationController _animationController;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          // SOFT GRADIENT BACKGROUND
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFF5F9FF),
+                    Color(0xFFF8FAFC),
+                    Color(0xFFEAF3FF),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // BACKGROUND DECORATIONS
+          Positioned(
+            top: -100,
+            right: -75,
+            child: _backgroundCircle(
+              size: 250,
+              color: AppColors.primaryBlue.withOpacity(0.09),
+            ),
+          ),
+
+          Positioned(
+            top: size.height * 0.19,
+            left: -95,
+            child: _backgroundCircle(
+              size: 185,
+              color: AppColors.brightBlue.withOpacity(0.10),
+            ),
+          ),
+
+          Positioned(
+            bottom: -110,
+            right: -65,
+            child: _backgroundCircle(
+              size: 245,
+              color: AppColors.primaryBlue.withOpacity(0.07),
+            ),
+          ),
+
+          Positioned(
+            top: size.height * 0.12,
+            right: size.width * 0.15,
+            child: _sparkle(size: 9, color: AppColors.primaryBlue),
+          ),
+
+          Positioned(
+            top: size.height * 0.22,
+            right: size.width * 0.10,
+            child: _sparkle(
+              size: 6,
+              color: AppColors.darkBlue.withOpacity(0.55),
+            ),
+          ),
+
+          // LOGIN CONTENT
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight - 48,
+                    ),
+                    child: Column(
+                      children: [
+                        SizedBox(height: size.height * 0.015),
+
+                        // ANIMATED PG BUILDING
+                        AnimatedBuilder(
+                          animation: _animationController,
+                          builder: (context, child) {
+                            final animationValue = _animationController.value;
+
+                            final waveValue =
+                                1 - (animationValue * 2 - 1).abs();
+
+                            final buildingProgress = Curves.easeOutBack
+                                .transform(
+                                  animationValue < 0.45
+                                      ? animationValue / 0.45
+                                      : 1.0,
+                                );
+
+                            final windowProgress = Curves.easeInOut.transform(
+                              animationValue < 0.65
+                                  ? animationValue / 0.65
+                                  : 1.0,
+                            );
+
+                            return SizedBox(
+                              width: 118,
+                              height: 112,
+                              child: Stack(
+                                alignment: Alignment.bottomCenter,
+                                children: [
+                                  // Glow
+                                  Positioned(
+                                    bottom: 3,
+                                    child: Container(
+                                      width: 86 + waveValue * 6,
+                                      height: 86 + waveValue * 6,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppColors.primaryBlue
+                                            .withOpacity(
+                                              0.06 + waveValue * 0.035,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  // Building
+                                  Positioned(
+                                    bottom: 8,
+                                    child: Transform.translate(
+                                      offset: Offset(
+                                        0,
+                                        18 * (1 - buildingProgress),
+                                      ),
+                                      child: Opacity(
+                                        opacity: buildingProgress
+                                            .clamp(0.0, 1.0)
+                                            .toDouble(),
+                                        child: Container(
+                                          width: 72,
+                                          height: 76,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primaryBlue,
+                                            borderRadius:
+                                                const BorderRadius.only(
+                                                  topLeft: Radius.circular(12),
+                                                  topRight: Radius.circular(12),
+                                                  bottomLeft: Radius.circular(
+                                                    5,
+                                                  ),
+                                                  bottomRight: Radius.circular(
+                                                    5,
+                                                  ),
+                                                ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: AppColors.primaryBlue
+                                                    .withOpacity(0.22),
+                                                blurRadius: 18,
+                                                offset: const Offset(0, 9),
+                                              ),
+                                            ],
+                                          ),
+                                          child: Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              // Roof
+                                              Positioned(
+                                                top: -6,
+                                                left: -5,
+                                                right: -5,
+                                                child: Container(
+                                                  height: 12,
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors.darkBlue,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          5,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+
+                                              // PG Sign
+                                              Positioned(
+                                                top: 9,
+                                                left: 18,
+                                                right: 18,
+                                                child: Container(
+                                                  height: 14,
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors.white,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          4,
+                                                        ),
+                                                  ),
+                                                  alignment: Alignment.center,
+                                                  child: const Text(
+                                                    'PG',
+                                                    style: TextStyle(
+                                                      color:
+                                                          AppColors.primaryBlue,
+                                                      fontSize: 8,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+
+                                              // Windows
+                                              Positioned(
+                                                top: 30,
+                                                left: 10,
+                                                child: _AnimatedWindow(
+                                                  progress: windowProgress,
+                                                  delay: 0,
+                                                ),
+                                              ),
+
+                                              Positioned(
+                                                top: 30,
+                                                right: 10,
+                                                child: _AnimatedWindow(
+                                                  progress: windowProgress,
+                                                  delay: 0.18,
+                                                ),
+                                              ),
+
+                                              Positioned(
+                                                top: 47,
+                                                left: 10,
+                                                child: _AnimatedWindow(
+                                                  progress: windowProgress,
+                                                  delay: 0.32,
+                                                ),
+                                              ),
+
+                                              Positioned(
+                                                top: 47,
+                                                right: 10,
+                                                child: _AnimatedWindow(
+                                                  progress: windowProgress,
+                                                  delay: 0.48,
+                                                ),
+                                              ),
+
+                                              // Entrance
+                                              Positioned(
+                                                bottom: 0,
+                                                left: 26,
+                                                child: Container(
+                                                  width: 20,
+                                                  height: 27,
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(
+                                                      0xFFDCEBFF,
+                                                    ),
+                                                    borderRadius:
+                                                        const BorderRadius.only(
+                                                          topLeft:
+                                                              Radius.circular(
+                                                                9,
+                                                              ),
+                                                          topRight:
+                                                              Radius.circular(
+                                                                9,
+                                                              ),
+                                                        ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: AppColors.white
+                                                            .withOpacity(
+                                                              0.15 +
+                                                                  waveValue *
+                                                                      0.20,
+                                                            ),
+                                                        blurRadius:
+                                                            5 + waveValue * 4,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: Align(
+                                                    alignment:
+                                                        Alignment.centerRight,
+                                                    child: Container(
+                                                      width: 3,
+                                                      height: 3,
+                                                      margin:
+                                                          const EdgeInsets.only(
+                                                            right: 3,
+                                                          ),
+                                                      decoration:
+                                                          const BoxDecoration(
+                                                            color: AppColors
+                                                                .darkBlue,
+                                                            shape:
+                                                                BoxShape.circle,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  // Floating Sparkles
+                                  Positioned(
+                                    top: 8 + waveValue * 5,
+                                    right: 10,
+                                    child: Opacity(
+                                      opacity: 0.35 + waveValue * 0.65,
+                                      child: _sparkle(
+                                        size: 7,
+                                        color: AppColors.primaryBlue,
+                                      ),
+                                    ),
+                                  ),
+
+                                  Positioned(
+                                    top: 28 - waveValue * 4,
+                                    left: 9,
+                                    child: Opacity(
+                                      opacity: 0.3 + waveValue * 0.65,
+                                      child: _sparkle(
+                                        size: 5,
+                                        color: AppColors.brightBlue,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 15),
+
+                        // WELCOME TEXT
+                        const Text(
+                          'Welcome Back!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 29,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.darkTextBlue,
+                            letterSpacing: -0.7,
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        const Text(
+                          'Login to manage your PG',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+
+                        const SizedBox(height: 25),
+
+                        // LOGIN CARD
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(20, 23, 20, 22),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(25),
+                            border: Border.all(
+                              color: AppColors.border.withOpacity(0.65),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryBlue.withOpacity(0.055),
+                                blurRadius: 30,
+                                spreadRadius: 1,
+                                offset: const Offset(0, 12),
+                              ),
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.025),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Sign in to your account',
+                                style: TextStyle(
+                                  color: AppColors.darkTextBlue,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+
+                              const SizedBox(height: 5),
+
+                              const Text(
+                                'Enter your details to continue.',
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+
+                              const SizedBox(height: 22),
+
+                              // EMAIL FIELD WITH FLOATING LABEL
+                              TextField(
+                                controller: emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.darkTextBlue,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                decoration: _inputDecoration(
+                                  label: 'Email address',
+                                  icon: Icons.email_outlined,
+                                ),
+                              ),
+
+                              const SizedBox(height: 18),
+
+                              // PASSWORD FIELD WITH FLOATING LABEL
+                              TextField(
+                                controller: passwordController,
+                                obscureText: !isPasswordVisible,
+                                textInputAction: TextInputAction.done,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.darkTextBlue,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                decoration: _inputDecoration(
+                                  label: 'Password',
+                                  icon: Icons.lock_outline_rounded,
+                                  suffix: IconButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        isPasswordVisible = !isPasswordVisible;
+                                      });
+                                    },
+                                    tooltip: isPasswordVisible
+                                        ? 'Hide password'
+                                        : 'Show password',
+                                    icon: Icon(
+                                      isPasswordVisible
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      color: AppColors.textSecondary,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 9),
+
+                              // FORGOT PASSWORD
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () {
+                                    // Navigator.push(
+                                    //   context,
+                                    //   MaterialPageRoute(
+                                    //     builder: (context) =>
+                                    //         ForgotPasswordScreen(),
+                                    //   ),
+                                    // );
+                                  },
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: const Text(
+                                    'Forgot Password?',
+                                    style: TextStyle(
+                                      color: AppColors.primaryBlue,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 20),
+
+                              // LOGIN BUTTON
+                              SizedBox(
+                                width: double.infinity,
+                                height: 52,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        AppColors.primaryBlue,
+                                        AppColors.darkBlue,
+                                      ],
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.primaryBlue
+                                            .withOpacity(0.23),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: () {
+                                      // Navigator.push(
+                                      //   context,
+                                      //   MaterialPageRoute(
+                                      //     builder: (context) =>
+                                      //         DashboardScreen(),
+                                      //   ),
+                                      // );
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      foregroundColor: AppColors.white,
+                                      shadowColor: Colors.transparent,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          'Login',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        SizedBox(width: 9),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 20,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 25),
+
+                        // OR DIVIDER
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Divider(
+                                color: AppColors.divider.withOpacity(0.8),
+                                thickness: 1,
+                              ),
+                            ),
+                            Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: AppColors.border.withOpacity(0.7),
+                                ),
+                              ),
+                              child: const Text(
+                                'OR',
+                                style: TextStyle(
+                                  color: AppColors.textLight,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.7,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Divider(
+                                color: AppColors.divider.withOpacity(0.8),
+                                thickness: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 19),
+
+                        // REGISTER SECTION
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface.withOpacity(0.9),
+                            borderRadius: BorderRadius.circular(17),
+                            border: Border.all(
+                              color: AppColors.border.withOpacity(0.7),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.02),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Text(
+                                "Don't have an account?",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => SignUpScreen(),
+                                    ),
+                                  );
+                                },
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 4,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Text(
+                                  'Register',
+                                  style: TextStyle(
+                                    color: AppColors.primaryBlue,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // BACKGROUND CIRCLE
+  Widget _backgroundCircle({required double size, required Color color}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+
+  // SPARKLE
+  Widget _sparkle({required double size, required Color color}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+
+  // INPUT DECORATION WITH FLOATING LABEL
+  InputDecoration _inputDecoration({
+    required String label,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      floatingLabelBehavior: FloatingLabelBehavior.auto,
+      labelStyle: const TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+      ),
+      floatingLabelStyle: const TextStyle(
+        color: AppColors.primaryBlue,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 14, right: 10),
+        child: Icon(icon, color: AppColors.primaryBlue, size: 21),
+      ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 45, minHeight: 45),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: AppColors.background,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: BorderSide(color: AppColors.border.withOpacity(0.75)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: BorderSide(color: AppColors.border.withOpacity(0.75)),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(15)),
+        borderSide: BorderSide(color: AppColors.primaryBlue, width: 1.5),
+      ),
+    );
+  }
 }
 
-void _handleLogin() {
-FocusScope.of(context).unfocus();
+// ANIMATED WINDOW
+class _AnimatedWindow extends StatelessWidget {
+  final double progress;
+  final double delay;
 
-if (_emailController.text.trim().isEmpty ||
-_passwordController.text.trim().isEmpty) {
-ScaffoldMessenger.of(context).showSnackBar(
-const SnackBar(
-content: Text('Please enter your email/mobile number and password'),
-),
-);
-return;
-}
+  const _AnimatedWindow({required this.progress, required this.delay});
 
-// Add your login authentication logic here.
-}
+  @override
+  Widget build(BuildContext context) {
+    final adjustedProgress = (progress - delay).clamp(0.0, 1.0);
 
-void _handleForgotPassword() {
-// Add your forgot password navigation/logic here.
-}
+    final opacity = Curves.easeInOut.transform(adjustedProgress);
 
-void _handleGoogleLogin() {
-// Add your Google login authentication logic here.
-}
-
-void _handleSignup() {
-Navigator.push(
-context,
-MaterialPageRoute(
-builder: (context) => const SignupScreen(),
-),
-);
-}
-
-@override
-Widget build(BuildContext context) {
-final Size screenSize = MediaQuery.sizeOf(context);
-
-return Scaffold(
-backgroundColor: AppColors.white,
-resizeToAvoidBottomInset: true,
-body: Container(
-width: double.infinity,
-height: double.infinity,
-color: AppColors.white,
-child: SafeArea(
-child: SingleChildScrollView(
-physics: const BouncingScrollPhysics(),
-child: ConstrainedBox(
-constraints: BoxConstraints(
-minHeight:
-screenSize.height -
-MediaQuery.of(context).padding.top -
-MediaQuery.of(context).padding.bottom,
-),
-child: IntrinsicHeight(
-child: Column(
-crossAxisAlignment: CrossAxisAlignment.stretch,
-children: [
-// ==================================================
-// MAIN LOGIN CONTENT
-// ==================================================
-Expanded(
-child: Center(
-child: Padding(
-padding: const EdgeInsets.symmetric(horizontal: 28),
-child: Column(
-mainAxisSize: MainAxisSize.min,
-crossAxisAlignment: CrossAxisAlignment.center,
-children: [
-// ==================================================
-// APP LOGO
-// ==================================================
-Container(
-width: screenSize.width * 0.27,
-height: screenSize.width * 0.27,
-padding: const EdgeInsets.all(11),
-decoration: BoxDecoration(
-color: AppColors.white,
-shape: BoxShape.circle,
-boxShadow: [
-BoxShadow(
-color: AppColors.primaryBlue.withValues(
-alpha: 0.12,
-),
-blurRadius: 20,
-spreadRadius: 1,
-offset: const Offset(0, 6),
-),
-],
-),
-child: Image.asset(
-'assets/images/app_logo.png',
-fit: BoxFit.contain,
-),
-),
-
-const SizedBox(height: 12),
-
-// ==================================================
-// LOGIN TITLE
-// ==================================================
-const Text(
-'Welcome Back!',
-textAlign: TextAlign.center,
-style: TextStyle(
-fontSize: 26,
-fontWeight: FontWeight.w800,
-color: AppColors.darkTextBlue,
-letterSpacing: -0.3,
-),
-),
-
-const SizedBox(height: 5),
-
-Text(
-'Login to manage your PG with ease',
-textAlign: TextAlign.center,
-style: TextStyle(
-fontSize: 13,
-fontWeight: FontWeight.w500,
-color: AppColors.darkTextBlue.withValues(
-alpha: 0.55,
-),
-),
-),
-
-const SizedBox(height: 18),
-
-// ==================================================
-// LOGIN FORM CARD
-// ==================================================
-Container(
-width: double.infinity,
-padding: const EdgeInsets.symmetric(
-horizontal: 18,
-vertical: 15,
-),
-decoration: BoxDecoration(
-color: AppColors.white,
-borderRadius: BorderRadius.circular(18),
-border: Border.all(
-color: AppColors.primaryBlue.withValues(
-alpha: 0.08,
-),
-),
-boxShadow: [
-BoxShadow(
-color: AppColors.primaryBlue.withValues(
-alpha: 0.08,
-),
-blurRadius: 25,
-offset: const Offset(0, 10),
-),
-],
-),
-child: Column(
-children: [
-// ==================================================
-// EMAIL / MOBILE FIELD
-// ==================================================
-_LoginTextField(
-controller: _emailController,
-hintText: 'Email / Mobile Number',
-prefixIcon: Icons.person_outline_rounded,
-keyboardType: TextInputType.emailAddress,
-textInputAction: TextInputAction.next,
-),
-
-const SizedBox(height: 10),
-
-// ==================================================
-// PASSWORD FIELD
-// ==================================================
-_LoginTextField(
-controller: _passwordController,
-hintText: 'Password',
-prefixIcon: Icons.lock_outline_rounded,
-obscureText: _obscurePassword,
-textInputAction: TextInputAction.done,
-onSubmitted: (_) => _handleLogin(),
-suffixIcon: IconButton(
-onPressed: () {
-setState(() {
-_obscurePassword =
-!_obscurePassword;
-});
-},
-icon: Icon(
-_obscurePassword
-? Icons.visibility_outlined
-    : Icons.visibility_off_outlined,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.65),
-size: 20,
-),
-),
-),
-
-const SizedBox(height: 8),
-
-// ==================================================
-// FORGOT PASSWORD
-// ==================================================
-Align(
-alignment: Alignment.centerRight,
-child: GestureDetector(
-onTap: _handleForgotPassword,
-child: const Text(
-'Forgot Password?',
-textAlign: TextAlign.right,
-style: TextStyle(
-fontSize: 12,
-fontWeight: FontWeight.w600,
-color: AppColors.brightBlue,
-),
-),
-),
-),
-
-const SizedBox(height: 13),
-
-// ==================================================
-// LOGIN BUTTON
-// ==================================================
-SizedBox(
-width: double.infinity,
-height: 47,
-child: ElevatedButton(
-onPressed: _handleLogin,
-style: ElevatedButton.styleFrom(
-backgroundColor:
-AppColors.primaryBlue,
-foregroundColor: AppColors.white,
-elevation: 4,
-shadowColor: AppColors.primaryBlue
-    .withValues(alpha: 0.25),
-shape: RoundedRectangleBorder(
-borderRadius: BorderRadius.circular(
-10,
-),
-),
-),
-child: const Text(
-'Login',
-style: TextStyle(
-fontSize: 15,
-fontWeight: FontWeight.w700,
-letterSpacing: 0.2,
-),
-),
-),
-),
-
-const SizedBox(height: 13),
-
-// ==================================================
-// OR DIVIDER
-// ==================================================
-Row(
-children: [
-Expanded(
-child: Container(
-height: 1,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.10),
-),
-),
-Padding(
-padding: const EdgeInsets.symmetric(
-horizontal: 12,
-),
-child: Text(
-'OR',
-style: TextStyle(
-fontSize: 11,
-fontWeight: FontWeight.w600,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.45),
-),
-),
-),
-Expanded(
-child: Container(
-height: 1,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.10),
-),
-),
-],
-),
-
-const SizedBox(height: 13),
-
-// ==================================================
-// GOOGLE LOGIN BUTTON
-// ==================================================
-SizedBox(
-width: double.infinity,
-height: 45,
-child: OutlinedButton(
-onPressed: _handleGoogleLogin,
-style: OutlinedButton.styleFrom(
-foregroundColor:
-AppColors.darkTextBlue,
-backgroundColor: AppColors.white,
-side: BorderSide(
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.15),
-),
-shape: RoundedRectangleBorder(
-borderRadius: BorderRadius.circular(
-10,
-),
-),
-),
-child: Row(
-mainAxisAlignment:
-MainAxisAlignment.center,
-children: [
-Image.asset(
-'assets/images/google_logo.png',
-width: 20,
-height: 20,
-fit: BoxFit.contain,
-errorBuilder:
-(context, error, stackTrace) {
-return const Icon(
-Icons
-    .account_circle_outlined,
-size: 20,
-color: AppColors
-    .darkTextBlue,
-);
-},
-),
-const SizedBox(width: 10),
-const Text(
-'Continue with Google',
-style: TextStyle(
-fontSize: 14,
-fontWeight: FontWeight.w600,
-),
-),
-],
-),
-),
-),
-
-const SizedBox(height: 13),
-
-// ==================================================
-// NEW USER / SIGNUP
-// ==================================================
-Row(
-mainAxisAlignment:
-MainAxisAlignment.center,
-children: [
-Text(
-'New to ApnaPG? ',
-style: TextStyle(
-fontSize: 12,
-fontWeight: FontWeight.w500,
-color: AppColors.darkTextBlue
-    .withValues(alpha: 0.55),
-),
-),
-GestureDetector(
-onTap: _handleSignup,
-child: const Text(
-'Create Account',
-style: TextStyle(
-fontSize: 12,
-fontWeight: FontWeight.w700,
-color: AppColors.brightBlue,
-),
-),
-),
-],
-),
-],
-),
-),
-],
-),
-),
-),
-),
-
-// ==================================================
-// BOTTOM MOUNTAIN + IMAGE
-// FULL SCREEN WIDTH
-// ==================================================
-SizedBox(
-height: screenSize.height * 0.27,
-width: screenSize.width,
-child: Stack(
-children: [
-Positioned.fill(
-child: CustomPaint(
-painter: LoginBottomPainter(),
-),
-),
-Positioned.fill(
-child: Image.asset(
-'assets/images/login_bottom_image.png',
-fit: BoxFit.contain,
-),
-),
-],
-),
-),
-],
-),
-),
-),
-),
-),
-),
-);
-}
-}
-
-// ============================================================================
-// LOGIN TEXT FIELD
-// ============================================================================
-
-class _LoginTextField extends StatelessWidget {
-final TextEditingController controller;
-final String hintText;
-final IconData prefixIcon;
-final Widget? suffixIcon;
-final bool obscureText;
-final TextInputType? keyboardType;
-final TextInputAction? textInputAction;
-final ValueChanged<String>? onSubmitted;
-
-const _LoginTextField({
-required this.controller,
-required this.hintText,
-required this.prefixIcon,
-this.suffixIcon,
-this.obscureText = false,
-this.keyboardType,
-this.textInputAction,
-this.onSubmitted,
-});
-
-@override
-Widget build(BuildContext context) {
-return Container(
-height: 50,
-decoration: BoxDecoration(
-color: AppColors.white,
-borderRadius: BorderRadius.circular(11),
-border: Border.all(
-color: AppColors.primaryBlue.withValues(alpha: 0.15),
-width: 1,
-),
-boxShadow: [
-BoxShadow(
-color: AppColors.primaryBlue.withValues(alpha: 0.035),
-blurRadius: 8,
-offset: const Offset(0, 3),
-),
-],
-),
-child: TextField(
-controller: controller,
-obscureText: obscureText,
-keyboardType: keyboardType,
-textInputAction: textInputAction ?? TextInputAction.next,
-onSubmitted: onSubmitted,
-style: const TextStyle(
-fontSize: 14,
-fontWeight: FontWeight.w500,
-color: AppColors.darkTextBlue,
-),
-decoration: InputDecoration(
-border: InputBorder.none,
-isCollapsed: false,
-contentPadding: const EdgeInsets.symmetric(
-horizontal: 12,
-vertical: 14,
-),
-prefixIcon: Icon(
-prefixIcon,
-color: AppColors.darkTextBlue.withValues(alpha: 0.65),
-size: 20,
-),
-suffixIcon: suffixIcon,
-hintText: hintText,
-hintStyle: TextStyle(
-fontSize: 13,
-fontWeight: FontWeight.w500,
-color: AppColors.darkTextBlue.withValues(alpha: 0.45),
-),
-),
-),
-);
-}
-}
-
-// ============================================================================
-// BOTTOM BACKGROUND WAVE
-// ============================================================================
-
-class LoginBottomPainter extends CustomPainter {
-@override
-void paint(Canvas canvas, Size size) {
-final Paint lightBluePaint = Paint()
-..color = AppColors.primaryBlue.withValues(alpha: 0.08)
-..style = PaintingStyle.fill;
-
-final Path lightBluePath = Path();
-
-lightBluePath.moveTo(0, size.height * 0.55);
-
-lightBluePath.cubicTo(
-size.width * 0.16,
-size.height * 0.42,
-size.width * 0.29,
-size.height * 0.61,
-size.width * 0.43,
-size.height * 0.56,
-);
-
-lightBluePath.cubicTo(
-size.width * 0.60,
-size.height * 0.50,
-size.width * 0.70,
-size.height * 0.35,
-size.width * 0.84,
-size.height * 0.49,
-);
-
-lightBluePath.cubicTo(
-size.width * 0.91,
-size.height * 0.56,
-size.width * 0.96,
-size.height * 0.53,
-size.width,
-size.height * 0.47,
-);
-
-lightBluePath.lineTo(size.width, size.height);
-
-lightBluePath.lineTo(0, size.height);
-
-lightBluePath.close();
-
-canvas.drawPath(lightBluePath, lightBluePaint);
-
-final Paint secondWavePaint = Paint()
-..color = AppColors.primaryBlue.withValues(alpha: 0.045)
-..style = PaintingStyle.fill;
-
-final Path secondWavePath = Path();
-
-secondWavePath.moveTo(0, size.height * 0.70);
-
-secondWavePath.cubicTo(
-size.width * 0.20,
-size.height * 0.53,
-size.width * 0.34,
-size.height * 0.77,
-size.width * 0.51,
-size.height * 0.66,
-);
-
-secondWavePath.cubicTo(
-size.width * 0.68,
-size.height * 0.56,
-size.width * 0.81,
-size.height * 0.53,
-size.width,
-size.height * 0.63,
-);
-
-secondWavePath.lineTo(size.width, size.height);
-
-secondWavePath.lineTo(0, size.height);
-
-secondWavePath.close();
-
-canvas.drawPath(secondWavePath, secondWavePaint);
-}
-
-@override
-bool shouldRepaint(covariant CustomPainter oldDelegate) {
-return false;
-}
+    return Transform.scale(
+      scale: 0.75 + (opacity * 0.25),
+      child: Container(
+        width: 16,
+        height: 11,
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.30 + opacity * 0.55),
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(color: Colors.white.withOpacity(0.35), width: 0.5),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFBBD7FF).withOpacity(opacity * 0.22),
+              blurRadius: 5,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: Center(
+          child: Container(
+            width: 1.5,
+            height: 9,
+            color: AppColors.darkBlue.withOpacity(0.45),
+          ),
+        ),
+      ),
+    );
+  }
 }
