@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -32,6 +33,17 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   // ------------------------------------------------------------
   // HELPERS
   // ------------------------------------------------------------
+
+  // WRITES THE EDITED DETAILS BACK INTO THE ORIGINAL RESIDENT RECORD,
+  // SO EVERY OTHER SCREEN (RESIDENTS, PAYMENTS, ROOMS) SEES THE CHANGES.
+  void _syncToOriginal() {
+    try {
+      widget.student.addAll(_student);
+    } catch (_) {
+      // THE ORIGINAL MAP CANNOT BE MODIFIED. THE UPDATED DETAILS ARE STILL
+      // RETURNED TO THE PREVIOUS SCREEN WHEN THIS SCREEN CLOSES.
+    }
+  }
 
   // Today's date in DD/MM/YYYY format.
   String _currentDate() {
@@ -78,6 +90,136 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   // ------------------------------------------------------------
+  // DOCUMENTS (SAVED FROM THE ADD RESIDENT DOCUMENTS STEP)
+  // ------------------------------------------------------------
+
+  // Reads a file path from a String or from a Map holding the path.
+  String _pathFrom(dynamic value) {
+    if (value is String) return value.trim();
+
+    if (value is Map) {
+      return '${value['path'] ?? value['filePath'] ?? value['file'] ?? value['url'] ?? ''}'
+          .trim();
+    }
+
+    return '';
+  }
+
+  // Turns a stored key such as "aadhaarPath" into a readable label.
+  String _documentLabel(String key) {
+    final String lower = key.toLowerCase();
+
+    if (lower.contains('aadhaar') || lower.contains('aadhar')) {
+      return 'Aadhaar Card';
+    }
+    if (lower == 'pan' || lower.startsWith('pan')) return 'PAN Card';
+    if (lower.contains('passport')) return 'Passport';
+
+    final String cleaned = key.replaceAll(RegExp(r'(Path|Image|File)$'), '');
+
+    if (cleaned.isEmpty) return 'Document';
+
+    return '${cleaned[0].toUpperCase()}${cleaned.substring(1)}';
+  }
+
+  // All documents saved for this resident as label -> file path.
+  List<MapEntry<String, String>> _documents() {
+    final List<MapEntry<String, String>> list = [];
+
+    void add(String label, dynamic value) {
+      final String path = _pathFrom(value);
+
+      if (path.isNotEmpty) {
+        list.add(MapEntry(label, path));
+      }
+    }
+
+    // IDENTITY DOCUMENT SAVED BY THE DOCUMENTS STEP.
+    add(
+      _documentLabel('${_student['documentType'] ?? ''}'),
+      _student['documentPath'],
+    );
+
+    // FALLBACKS FOR OLDER RECORDS.
+    if (list.isEmpty) {
+      final dynamic docs =
+          _student['documents'] ?? _student['residentDocuments'];
+
+      if (docs is Map) {
+        docs.forEach((key, value) {
+          add(_documentLabel('$key'), value);
+        });
+      } else if (docs is List) {
+        for (int i = 0; i < docs.length; i++) {
+          final dynamic item = docs[i];
+
+          if (item is Map) {
+            final String label =
+                '${item['type'] ?? item['name'] ?? item['label'] ?? 'Document ${i + 1}'}';
+            add(label, item);
+          } else {
+            add('Document ${i + 1}', item);
+          }
+        }
+      }
+    }
+
+    // FALLBACK FOR RECORDS THAT SAVE EACH DOCUMENT UNDER ITS OWN KEY.
+    if (list.isEmpty) {
+      add('Aadhaar Card', _student['aadhaarPath'] ?? _student['aadhaarImage']);
+      add('PAN Card', _student['panPath'] ?? _student['panImage']);
+      add('Passport', _student['passportPath'] ?? _student['passportImage']);
+    }
+
+    return list;
+  }
+
+  // Details extracted from the uploaded identity document.
+  List<MapEntry<String, String>> _documentDetails() {
+    final dynamic details = _student['documentDetails'];
+
+    final List<MapEntry<String, String>> list = [];
+
+    if (details is Map) {
+      details.forEach((key, value) {
+        final String text = '${value ?? ''}'.trim();
+
+        if (text.isNotEmpty) {
+          list.add(MapEntry('$key', text));
+        }
+      });
+    }
+
+    return list;
+  }
+
+  // Turns a stored detail key such as "fatherName" into "Father Name".
+  String _formatLabel(String key) {
+    final String spaced = key
+        .replaceAll('_', ' ')
+        .replaceAllMapped(
+      RegExp(r'([a-z])([A-Z])'),
+          (match) => '${match[1]} ${match[2]}',
+    );
+
+    return spaced
+        .split(' ')
+        .where((word) => word.isNotEmpty)
+        .map((word) => word[0].toUpperCase() + word.substring(1))
+        .join(' ');
+  }
+
+  bool _isImagePath(String path) {
+    final String lower = path.toLowerCase();
+
+    return lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp') ||
+        lower.endsWith('.heic');
+  }
+
+  // ------------------------------------------------------------
   // PAYMENT CALCULATIONS
   // ------------------------------------------------------------
 
@@ -95,10 +237,10 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
       if (currentMonthPayment is Map) {
         return _toNumber(
-              currentMonthPayment['paid'] ??
-                  currentMonthPayment['amount'] ??
-                  currentMonthPayment['rentPaid'],
-            ) ??
+          currentMonthPayment['paid'] ??
+              currentMonthPayment['amount'] ??
+              currentMonthPayment['rentPaid'],
+        ) ??
             0;
       }
 
@@ -106,10 +248,10 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     }
 
     return _toNumber(
-          _student['rentPaid'] ??
-              _student['paidRent'] ??
-              _student['paidAmount'],
-        ) ??
+      _student['rentPaid'] ??
+          _student['paidRent'] ??
+          _student['paidAmount'],
+    ) ??
         0;
   }
 
@@ -185,6 +327,8 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       setState(() {
         _student['photoPath'] = picked.path;
       });
+
+      _syncToOriginal();
     } catch (e) {
       if (!mounted) return;
 
@@ -273,30 +417,32 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     required List<_EditField> fields,
   }) async {
     final Map<String, String>? result =
-        await showModalBottomSheet<Map<String, String>>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: AppColors.surface,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          builder: (ctx) {
-            return _EditSheet(
-              title: title,
-              fields: fields,
-              initialValues: {
-                for (final f in fields)
-                  f.key: (_student[f.key] ?? '').toString(),
-              },
-            );
+    await showModalBottomSheet<Map<String, String>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return _EditSheet(
+          title: title,
+          fields: fields,
+          initialValues: {
+            for (final f in fields)
+              f.key: (_student[f.key] ?? '').toString(),
           },
         );
+      },
+    );
 
     if (!mounted || result == null) return;
 
     setState(() {
       _student.addAll(result);
     });
+
+    _syncToOriginal();
   }
 
   // ------------------------------------------------------------
@@ -371,16 +517,16 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                     alignment: Alignment.center,
                     child: hasPhoto
                         ? ClipOval(
-                            child: SizedBox.expand(
-                              child: Image.file(
-                                File(photoPath),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) {
-                                  return Center(child: initialsText);
-                                },
-                              ),
-                            ),
-                          )
+                      child: SizedBox.expand(
+                        child: Image.file(
+                          File(photoPath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) {
+                            return Center(child: initialsText);
+                          },
+                        ),
+                      ),
+                    )
                         : initialsText,
                   ),
                 ),
@@ -455,7 +601,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     required IconData icon,
     required String title,
     required List<Widget> rows,
-    required VoidCallback onEdit,
+    VoidCallback? onEdit,
   }) {
     return Container(
       width: double.infinity,
@@ -489,18 +635,19 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                   ),
                 ),
               ),
-              InkWell(
-                onTap: onEdit,
-                borderRadius: BorderRadius.circular(20),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    color: AppColors.primaryBlue,
-                    size: 20,
+              if (onEdit != null)
+                InkWell(
+                  onTap: onEdit,
+                  borderRadius: BorderRadius.circular(20),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.edit_outlined,
+                      color: AppColors.primaryBlue,
+                      size: 20,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -562,6 +709,169 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   // ------------------------------------------------------------
+  // DOCUMENT ROW
+  // ------------------------------------------------------------
+
+  Widget _buildDocumentRow({
+    required String label,
+    required String path,
+    bool showDivider = true,
+  }) {
+    final bool isImage = _isImagePath(path);
+    final bool fileExists = File(path).existsSync();
+    final bool canOpen = isImage && fileExists;
+
+    final Widget fallbackIcon = Icon(
+      isImage ? Icons.broken_image_outlined : Icons.description_outlined,
+      color: AppColors.primaryBlue,
+      size: 24,
+    );
+
+    return Column(
+      children: [
+        InkWell(
+          onTap: canOpen ? () => _openBigImage(path) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryBlue.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  alignment: Alignment.center,
+                  child: canOpen
+                      ? Image.file(
+                    File(path),
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => fallbackIcon,
+                  )
+                      : fallbackIcon,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.darkTextBlue,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        canOpen
+                            ? 'Tap to view'
+                            : (fileExists ? 'Document uploaded' : 'File not found'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (canOpen)
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textSecondary,
+                    size: 22,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (showDivider) const Divider(height: 1, color: AppColors.border),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------
+  // DOCUMENT SECTION ROWS (DOCUMENT + EXTRACTED DETAILS)
+  // ------------------------------------------------------------
+
+  List<Widget> _buildDocumentSectionRows({
+    required List<MapEntry<String, String>> documents,
+    required List<MapEntry<String, String>> details,
+  }) {
+    if (documents.isEmpty && details.isEmpty) {
+      return [
+        _buildRow(
+          icon: Icons.description_outlined,
+          label: 'Documents',
+          value: 'Not provided',
+          showDivider: false,
+        ),
+      ];
+    }
+
+    final List<Widget> rows = [];
+
+    for (int i = 0; i < documents.length; i++) {
+      rows.add(
+        _buildDocumentRow(
+          label: documents[i].key,
+          path: documents[i].value,
+          showDivider: i != documents.length - 1 || details.isNotEmpty,
+        ),
+      );
+    }
+
+    if (details.isNotEmpty) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 2),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.document_scanner_outlined,
+                size: 18,
+                color: AppColors.primaryBlue,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${_documentLabel('${_student['documentType'] ?? ''}')} Details',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.darkTextBlue,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      for (int i = 0; i < details.length; i++) {
+        rows.add(
+          _buildRow(
+            icon: Icons.short_text_rounded,
+            label: _formatLabel(details[i].key),
+            value: details[i].value,
+            showDivider: i != details.length - 1,
+          ),
+        );
+      }
+    }
+
+    return rows;
+  }
+
+  // ------------------------------------------------------------
   // BUILD
   // ------------------------------------------------------------
 
@@ -569,11 +879,17 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   Widget build(BuildContext context) {
     final double? remaining = _remainingAmount();
     final double? remainingDeposit = _remainingDeposit();
+    final List<MapEntry<String, String>> documents = _documents();
+    final List<MapEntry<String, String>> documentDetails = _documentDetails();
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
+
+        // MAKE SURE THE ORIGINAL RECORD HOLDS THE LATEST DETAILS.
+        _syncToOriginal();
+
         Navigator.pop(context, _student);
       },
       child: Scaffold(
@@ -612,6 +928,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                         'Mobile Number',
                         Icons.phone_outlined,
                         keyboardType: TextInputType.phone,
+                        maxLength: 10,
                       ),
                       _EditField('dob', 'Date of Birth', Icons.cake_outlined),
                       _EditField('gender', 'Gender', Icons.wc_outlined),
@@ -723,6 +1040,19 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 16),
+
+                // DOCUMENTS
+                // Shows the document uploaded while adding the resident
+                // together with the details extracted from it.
+                _buildSection(
+                  icon: Icons.folder_open_outlined,
+                  title: 'Documents',
+                  rows: _buildDocumentSectionRows(
+                    documents: documents,
+                    details: documentDetails,
+                  ),
+                ),
               ],
             ),
           ),
@@ -741,13 +1071,15 @@ class _EditField {
   final String label;
   final IconData icon;
   final TextInputType keyboardType;
+  final int? maxLength;
 
   const _EditField(
-    this.key,
-    this.label,
-    this.icon, {
-    this.keyboardType = TextInputType.text,
-  });
+      this.key,
+      this.label,
+      this.icon, {
+        this.keyboardType = TextInputType.text,
+        this.maxLength,
+      });
 }
 
 // ------------------------------------------------------------
@@ -815,13 +1147,18 @@ class _EditSheetState extends State<_EditSheet> {
             ),
             const SizedBox(height: 16),
             ...widget.fields.map(
-              (f) => Padding(
+                  (f) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: TextField(
                   controller: _controllers[f.key],
                   keyboardType: f.keyboardType,
+                  maxLength: f.maxLength,
+                  inputFormatters: f.keyboardType == TextInputType.phone
+                      ? [FilteringTextInputFormatter.digitsOnly]
+                      : null,
                   decoration: InputDecoration(
                     labelText: f.label,
+                    counterText: '',
                     prefixIcon: Icon(f.icon, color: AppColors.primaryBlue),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),

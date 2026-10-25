@@ -113,7 +113,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                 child: Column(
                   children: filteredStudents.map((student) {
-                    return _buildStudentCard(student: student);
+                    return _buildDismissibleCard(student);
                   }).toList(),
                 ),
               ),
@@ -258,6 +258,147 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   }
 
   // ------------------------------------------------------------
+  // SWIPE TO DELETE
+  // ------------------------------------------------------------
+
+  // Wraps a resident card so it can be swiped left or right to delete.
+  Widget _buildDismissibleCard(Map<String, dynamic> student) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Dismissible(
+        key: ObjectKey(student),
+        direction: DismissDirection.horizontal,
+        confirmDismiss: (_) => _confirmDelete(student),
+        onDismissed: (_) => _deleteStudent(student),
+        background: _buildSwipeBackground(Alignment.centerLeft),
+        secondaryBackground: _buildSwipeBackground(Alignment.centerRight),
+        child: _buildStudentCard(student: student),
+      ),
+    );
+  }
+
+  // Red background shown behind the card while swiping.
+  Widget _buildSwipeBackground(Alignment alignment) {
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: const Color(0xFFDC2626),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.delete_outline_rounded, color: Colors.white, size: 28),
+          SizedBox(height: 4),
+          Text(
+            'Delete',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Asks the user to confirm before the resident is removed.
+  Future<bool> _confirmDelete(Map<String, dynamic> student) async {
+    final String name = (student['name'] ?? '').toString();
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text(
+            'Delete Resident?',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: AppColors.darkTextBlue,
+            ),
+          ),
+          content: Text(
+            name.isEmpty
+                ? 'This resident will be removed from the list.'
+                : '$name will be removed from the list.',
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    return confirmed ?? false;
+  }
+
+  // Removes the resident from the shared list and offers an undo.
+  void _deleteStudent(Map<String, dynamic> student) {
+    final int index = ResidentDataService.residents.indexOf(student);
+
+    if (index < 0) return;
+
+    final String name = (student['name'] ?? '').toString();
+
+    setState(() {
+      ResidentDataService.residents.remove(student);
+    });
+
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            name.isEmpty ? 'Resident deleted' : '$name deleted',
+          ),
+          behavior: SnackBarBehavior.floating,
+          // A snackbar with an action stays on screen until it is dismissed,
+          // so persist must be false for the duration to apply.
+          persist: false,
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'UNDO',
+            textColor: const Color(0xFF93C5FD),
+            onPressed: () {
+              final list = ResidentDataService.residents;
+
+              // Already restored (for example by a double tap).
+              if (list.contains(student)) return;
+
+              // Put the resident back at the same position. This works even
+              // if the user has left this screen in the meantime.
+              list.insert(index > list.length ? list.length : index, student);
+
+              if (mounted) {
+                setState(() {});
+              }
+            },
+          ),
+        ),
+      );
+  }
+
+  // ------------------------------------------------------------
   // RESIDENT CARD
   // ------------------------------------------------------------
 
@@ -274,7 +415,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         _openStudentDetails(student);
       },
       child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppColors.surface,
@@ -606,13 +746,23 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   // RESIDENT DETAILS
   // ------------------------------------------------------------
 
-  void _openStudentDetails(Map<String, dynamic> student) {
-    Navigator.push(
+  Future<void> _openStudentDetails(Map<String, dynamic> student) async {
+    final Map<String, dynamic>? updated =
+    await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
         builder: (_) => ResidentDetailsScreen(student: student),
       ),
     );
+
+    if (!mounted) return;
+
+    setState(() {
+      // Save the edited details in the shared resident record.
+      if (updated != null) {
+        student.addAll(updated);
+      }
+    });
   }
 
   // ------------------------------------------------------------

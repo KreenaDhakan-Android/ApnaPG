@@ -327,6 +327,459 @@ class _PaymentScreenState extends State<PaymentScreen> {
         '${now.year}';
   }
 
+  // ---------------------------------------------------------------------------
+  // DIALOG HELPERS (USED BY BOTH DIALOGS)
+  // ---------------------------------------------------------------------------
+
+  // CIRCULAR AVATAR (PHOTO OR INITIAL) FOR THE DIALOG HEADERS
+  Widget _dialogAvatar(Map<String, dynamic> resident, {double size = 52}) {
+    final String name = (resident['name'] ?? '').toString();
+    final String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+    final String photoPath = (resident['photoPath'] ?? '').toString();
+
+    Widget initialWidget() {
+      return Center(
+        child: Text(
+          initial,
+          style: TextStyle(
+            fontSize: size * 0.4,
+            fontWeight: FontWeight.w800,
+            color: AppColors.primaryBlue,
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: AppColors.white.withOpacity(0.55),
+          width: 2,
+        ),
+      ),
+      child: ClipOval(
+        child: photoPath.isNotEmpty
+            ? Image.file(
+          File(photoPath),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => initialWidget(),
+        )
+            : initialWidget(),
+      ),
+    );
+  }
+
+  // GRADIENT HEADER SHARED BY BOTH DIALOGS
+  Widget _dialogHeader({
+    required Map<String, dynamic> resident,
+    required String title,
+    required String subtitle,
+    required VoidCallback onClose,
+    Widget? bottom,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.primaryBlue,
+            AppColors.primaryBlue.withOpacity(0.78),
+          ],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            top: -40,
+            child: Container(
+              height: 100,
+              width: 100,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.white.withOpacity(0.10),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _dialogAvatar(resident),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.meeting_room_outlined,
+                              size: 14,
+                              color: AppColors.white.withOpacity(0.85),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.white.withOpacity(0.85),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: onClose,
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.white.withOpacity(0.18),
+                    ),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+              if (bottom != null) ...[
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: bottom,
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // SMALL PILL USED IN THE DIALOG HEADERS
+  Widget _headerPill(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.white.withOpacity(0.18),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: AppColors.white),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // SMALL LABEL + VALUE COLUMN INSIDE THE SECTION CARDS
+  Widget _miniStat(String label, String value, Color color) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // RENT / DEPOSIT SECTION CARD USED IN THE DETAILS DIALOG
+  Widget _paymentSectionCard({
+    required String title,
+    required IconData icon,
+    required int total,
+    required int received,
+    required int pending,
+  }) {
+    final bool isDone = total > 0 && pending == 0;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryBlue.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: AppColors.primaryBlue),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (isDone)
+                Container(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE7F7EF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 12,
+                        color: Colors.green,
+                      ),
+                      SizedBox(width: 3),
+                      Text(
+                        'Cleared',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _miniStat('Total', _formatAmount(total), AppColors.textPrimary),
+              _miniStat('Received', _formatAmount(received), Colors.green),
+              _miniStat(
+                'Pending',
+                _formatAmount(pending),
+                pending > 0 ? Colors.redAccent : Colors.green,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // INPUT DECORATION SHARED BY THE RECORD PAYMENT FIELDS
+  InputDecoration _dialogInputDecoration({
+    required String hint,
+    required IconData icon,
+    String? helper,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: 2,
+      hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
+      prefixIcon: Icon(icon, color: AppColors.primaryBlue, size: 20),
+      filled: true,
+      fillColor: AppColors.background,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.6),
+      ),
+    );
+  }
+
+  // SMALL SECTION LABEL INSIDE THE RECORD PAYMENT DIALOG
+  Widget _fieldLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+      ),
+    );
+  }
+
+  // ICON FOR EACH PAYMENT METHOD
+  IconData _methodIcon(String method) {
+    switch (method) {
+      case 'Cash':
+        return Icons.payments_outlined;
+      case 'UPI':
+        return Icons.qr_code_2_rounded;
+      case 'Bank Transfer':
+        return Icons.account_balance_outlined;
+      case 'Card':
+        return Icons.credit_card_rounded;
+      default:
+        return Icons.more_horiz_rounded;
+    }
+  }
+
+  // RENT / DEPOSIT SELECTABLE TILE IN THE RECORD PAYMENT DIALOG
+  Widget _paymentTypeTile({
+    required String title,
+    required String due,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primaryBlue.withOpacity(0.08)
+                : AppColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppColors.primaryBlue : AppColors.border,
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.primaryBlue
+                      : AppColors.primaryBlue.withOpacity(0.10),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: 17,
+                  color: selected ? AppColors.white : AppColors.primaryBlue,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: selected
+                            ? AppColors.primaryBlue
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Due $due',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // SHOW RESIDENT PAYMENT DETAILS WHEN THE CARD IS TAPPED
   Future<void> _showPaymentDetails(Map<String, dynamic> residentData) async {
     final Map<String, dynamic>? resident = _getResident(residentData);
@@ -345,11 +798,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
             final int rentPaid = currentAmounts['rentPaid']!;
             final int deposit = currentAmounts['deposit']!;
             final int depositPaid = currentAmounts['depositPaid']!;
+            final int total = currentAmounts['total']!;
+            final int totalPaid = currentAmounts['totalPaid']!;
             final int pending = currentAmounts['pending']!;
 
             final String status = pending == 0
                 ? 'Paid'
-                : currentAmounts['totalPaid']! > 0
+                : totalPaid > 0
                 ? 'Partial'
                 : 'Unpaid';
 
@@ -359,166 +814,193 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 ? Colors.orange
                 : Colors.redAccent;
 
-            return AlertDialog(
+            final IconData statusIcon = status == 'Paid'
+                ? Icons.check_circle_rounded
+                : status == 'Partial'
+                ? Icons.timelapse_rounded
+                : Icons.error_outline_rounded;
+
+            return Dialog(
+              backgroundColor: AppColors.white,
+              clipBehavior: Clip.antiAlias,
+              insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(24),
               ),
-              titlePadding: const EdgeInsets.fromLTRB(20, 20, 12, 8),
-              contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              title: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      (resident['name'] ?? 'Resident').toString(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              content: SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBlue.withOpacity(0.06),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: AppColors.primaryBlue.withOpacity(0.12),
-                        ),
-                      ),
-                      child: Column(
+                    _dialogHeader(
+                      resident: resident,
+                      title: (resident['name'] ?? 'Resident').toString(),
+                      subtitle:
+                      (resident['room'] ?? 'Room not assigned').toString(),
+                      onClose: () => Navigator.pop(dialogContext),
+                      bottom: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          Text(
-                            'TOTAL PENDING · ${_monthLabel(_selectedMonth).toUpperCase()}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                              color: AppColors.textSecondary,
-                            ),
+                          _headerPill(
+                            Icons.calendar_month_rounded,
+                            _monthLabel(_selectedMonth),
                           ),
-                          const SizedBox(height: 5),
-                          Text(
-                            _formatAmount(pending),
-                            style: const TextStyle(
-                              fontSize: 27,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.primaryBlue,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              status,
-                              style: TextStyle(
-                                color: statusColor,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
+                          _headerPill(statusIcon, status),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    _detailRow(
-                      'Monthly rent',
-                      _formatAmount(rent),
-                      Icons.home_outlined,
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // TOTAL PENDING CARD
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: statusColor.withOpacity(0.07),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: statusColor.withOpacity(0.22),
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'TOTAL PENDING · ${_monthLabel(_selectedMonth).toUpperCase()}',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.8,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    _formatAmount(pending),
+                                    style: TextStyle(
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w900,
+                                      color: statusColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Received ${_formatAmount(totalPaid)}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+
+                            // RENT SECTION
+                            _paymentSectionCard(
+                              title: 'Monthly rent',
+                              icon: Icons.home_outlined,
+                              total: rent,
+                              received: rentPaid,
+                              pending: currentAmounts['rentDue']!,
+                            ),
+                            const SizedBox(height: 12),
+
+                            // DEPOSIT SECTION
+                            _paymentSectionCard(
+                              title: 'Security deposit',
+                              icon: Icons.account_balance_wallet_outlined,
+                              total: deposit,
+                              received: depositPaid,
+                              pending: currentAmounts['depositDue']!,
+                            ),
+                            const SizedBox(height: 14),
+
+                            // GRAND TOTALS
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Column(
+                                children: [
+                                  _detailRow(
+                                    'Total amount',
+                                    _formatAmount(total),
+                                    Icons.receipt_long_outlined,
+                                    isBold: true,
+                                  ),
+                                  const Divider(height: 4),
+                                  _detailRow(
+                                    'Total received',
+                                    _formatAmount(totalPaid),
+                                    Icons.payments_outlined,
+                                    valueColor: Colors.green,
+                                    isBold: true,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                        ),
+                      ),
                     ),
-                    _detailRow(
-                      'Rent received',
-                      _formatAmount(rentPaid),
-                      Icons.check_circle_outline_rounded,
-                      valueColor: Colors.green,
-                    ),
-                    _detailRow(
-                      'Rent pending',
-                      _formatAmount(currentAmounts['rentDue']!),
-                      Icons.pending_actions_rounded,
-                      valueColor: Colors.redAccent,
-                    ),
-                    const Divider(height: 24),
-                    _detailRow(
-                      'Security deposit',
-                      _formatAmount(deposit),
-                      Icons.account_balance_wallet_outlined,
-                    ),
-                    _detailRow(
-                      'Deposit received',
-                      _formatAmount(depositPaid),
-                      Icons.check_circle_outline_rounded,
-                      valueColor: Colors.green,
-                    ),
-                    _detailRow(
-                      'Deposit pending',
-                      _formatAmount(currentAmounts['depositDue']!),
-                      Icons.pending_actions_rounded,
-                      valueColor: Colors.redAccent,
-                    ),
-                    const Divider(height: 24),
-                    _detailRow(
-                      'Total amount',
-                      _formatAmount(currentAmounts['total']!),
-                      Icons.receipt_long_outlined,
-                      isBold: true,
-                    ),
-                    _detailRow(
-                      'Total received',
-                      _formatAmount(currentAmounts['totalPaid']!),
-                      Icons.payments_outlined,
-                      valueColor: Colors.green,
-                      isBold: true,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: pending <= 0
+                              ? null
+                              : () async {
+                            Navigator.pop(dialogContext);
+                            await _recordPayment(residentData);
+                          },
+                          icon: Icon(
+                            pending <= 0
+                                ? Icons.check_circle_rounded
+                                : Icons.add_card_rounded,
+                          ),
+                          label: Text(
+                            pending <= 0
+                                ? 'All Payments Received'
+                                : 'Record a Payment',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            elevation: 0,
+                            backgroundColor: AppColors.primaryBlue,
+                            foregroundColor: AppColors.white,
+                            disabledBackgroundColor: Colors.grey.shade200,
+                            disabledForegroundColor: Colors.grey.shade600,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: pending <= 0
-                        ? null
-                        : () async {
-                      Navigator.pop(dialogContext);
-                      await _recordPayment(residentData);
-                    },
-                    icon: const Icon(Icons.add_card_rounded),
-                    label: const Text('Record a Payment'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryBlue,
-                      foregroundColor: AppColors.white,
-                      disabledBackgroundColor: Colors.grey.shade300,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             );
           },
         );
@@ -535,11 +1017,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
         bool isBold = false,
       }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.primaryBlue),
-          const SizedBox(width: 9),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 16, color: AppColors.primaryBlue),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               title,
@@ -554,7 +1044,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Text(
             value,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
               color: valueColor ?? AppColors.textPrimary,
             ),
@@ -567,7 +1057,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   // PENDING ROW USED INSIDE THE RECORD PAYMENT DIALOG
   Widget _pendingRow(String title, int amount, {bool isBold = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           Expanded(
@@ -576,7 +1066,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: isBold ? FontWeight.w800 : FontWeight.w500,
-                color: AppColors.textSecondary,
+                color: isBold
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
               ),
             ),
           ),
@@ -584,7 +1076,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Text(
             _formatAmount(amount),
             style: TextStyle(
-              fontSize: 13,
+              fontSize: isBold ? 15 : 13,
               fontWeight: FontWeight.w800,
               color: amount > 0 ? Colors.redAccent : Colors.green,
             ),
@@ -641,308 +1133,449 @@ class _PaymentScreenState extends State<PaymentScreen> {
               final int selectedDue =
               selectedType == 'Rent' ? rentDue : depositDue;
 
-              return AlertDialog(
+              return Dialog(
+                backgroundColor: AppColors.white,
+                clipBehavior: Clip.antiAlias,
+                insetPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(24),
                 ),
-                title: const Text(
-                  'Record a Payment',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                content: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        (resident['name'] ?? 'Resident').toString(),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                      _dialogHeader(
+                        resident: resident,
+                        title: 'Record a Payment',
+                        subtitle: (resident['name'] ?? 'Resident').toString(),
+                        onClose: () => Navigator.pop(dialogContext),
+                        bottom: _headerPill(
+                          Icons.calendar_month_rounded,
+                          _monthLabel(paymentMonth),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBlue.withOpacity(0.06),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.primaryBlue.withOpacity(0.12),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'PENDING · ${_monthLabel(paymentMonth).toUpperCase()}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                                color: AppColors.textSecondary,
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // PENDING SUMMARY
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color:
+                                  AppColors.primaryBlue.withOpacity(0.06),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color:
+                                    AppColors.primaryBlue.withOpacity(0.14),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'PENDING · ${_monthLabel(paymentMonth).toUpperCase()}',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.8,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    _pendingRow('Rent', rentDue),
+                                    _pendingRow('Security deposit', depositDue),
+                                    const Divider(height: 16),
+                                    _pendingRow(
+                                      'Total pending',
+                                      amounts['pending']!,
+                                      isBold: true,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            _pendingRow('Rent', rentDue),
-                            _pendingRow('Security deposit', depositDue),
-                            const Divider(height: 14),
-                            _pendingRow(
-                              'Total pending',
-                              amounts['pending']!,
-                              isBold: true,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Payment for',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      DropdownButtonFormField<String>(
-                        value: selectedType,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                              const SizedBox(height: 18),
+
+                              // PAYMENT FOR
+                              _fieldLabel('Payment for'),
+                              Row(
+                                children: [
+                                  for (int i = 0;
+                                  i < paymentTypes.length;
+                                  i++) ...[
+                                    if (i > 0) const SizedBox(width: 10),
+                                    _paymentTypeTile(
+                                      title: paymentTypes[i] == 'Rent'
+                                          ? 'Rent'
+                                          : 'Deposit',
+                                      due: _formatAmount(
+                                        paymentTypes[i] == 'Rent'
+                                            ? rentDue
+                                            : depositDue,
+                                      ),
+                                      icon: paymentTypes[i] == 'Rent'
+                                          ? Icons.home_outlined
+                                          : Icons
+                                          .account_balance_wallet_outlined,
+                                      selected:
+                                      selectedType == paymentTypes[i],
+                                      onTap: () {
+                                        setDialogState(() {
+                                          selectedType = paymentTypes[i];
+                                          errorMessage = null;
+                                        });
+                                      },
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+
+                              // AMOUNT
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Text(
+                                        selectedType == 'Rent'
+                                            ? 'Rent amount received'
+                                            : 'Deposit amount received',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () {
+                                      setDialogState(() {
+                                        amountController.text =
+                                            selectedDue.toString();
+                                        amountController.selection =
+                                            TextSelection.collapsed(
+                                              offset:
+                                              amountController.text.length,
+                                            );
+                                        errorMessage = null;
+                                      });
+                                    },
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primaryBlue
+                                            .withOpacity(0.10),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Text(
+                                        'Pay full',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryBlue,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              TextField(
+                                controller: amountController,
+                                keyboardType: TextInputType.number,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                                decoration: _dialogInputDecoration(
+                                  hint: 'Enter amount',
+                                  icon: Icons.currency_rupee_rounded,
+                                  helper:
+                                  'Pending ${selectedType == 'Rent' ? 'rent' : 'deposit'}: ${_formatAmount(selectedDue)} (maximum you can enter)',
+                                ),
+                                onChanged: (_) {
+                                  if (errorMessage != null) {
+                                    setDialogState(() {
+                                      errorMessage = null;
+                                    });
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 18),
+
+                              // PAYMENT METHOD
+                              _fieldLabel('Payment method'),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _paymentMethods.map((method) {
+                                  final bool isSelected =
+                                      selectedMethod == method;
+
+                                  return GestureDetector(
+                                    onTap: () {
+                                      setDialogState(() {
+                                        selectedMethod = method;
+                                      });
+                                    },
+                                    child: AnimatedContainer(
+                                      duration:
+                                      const Duration(milliseconds: 180),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? AppColors.primaryBlue
+                                            : AppColors.white,
+                                        borderRadius:
+                                        BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? AppColors.primaryBlue
+                                              : AppColors.border,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            _methodIcon(method),
+                                            size: 15,
+                                            color: isSelected
+                                                ? AppColors.white
+                                                : AppColors.primaryBlue,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            method,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: isSelected
+                                                  ? AppColors.white
+                                                  : AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // TRANSACTION REFERENCE
+                              _fieldLabel('Transaction reference (optional)'),
+                              TextField(
+                                controller: referenceController,
+                                textCapitalization:
+                                TextCapitalization.characters,
+                                decoration: _dialogInputDecoration(
+                                  hint: 'Enter transaction ID or reference',
+                                  icon: Icons.receipt_long_outlined,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // PAYMENT DATE
+                              _fieldLabel('Payment date'),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  border: Border.all(color: AppColors.border),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: 18,
+                                      color: AppColors.primaryBlue,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      paymentDate,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primaryBlue
+                                            .withOpacity(0.10),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Today',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryBlue,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (errorMessage != null) ...[
+                                const SizedBox(height: 14),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFEEEE),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.red.withOpacity(0.25),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(
+                                        Icons.error_outline_rounded,
+                                        size: 17,
+                                        color: Colors.red,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          errorMessage!,
+                                          style: const TextStyle(
+                                            color: Colors.red,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                            ],
                           ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
-                        items: paymentTypes.map((type) {
-                          return DropdownMenuItem<String>(
-                            value: type,
-                            child: Text(
-                              type == 'Rent'
-                                  ? 'Rent - ${_monthLabel(paymentMonth)}'
-                                  : 'Security deposit',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setDialogState(() {
-                              selectedType = value;
-                              errorMessage = null;
-                            });
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        selectedType == 'Rent'
-                            ? 'Rent amount received'
-                            : 'Deposit amount received',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 7),
-                      TextField(
-                        controller: amountController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          hintText: 'Enter amount',
-                          helperText:
-                          'Pending ${selectedType == 'Rent' ? 'rent' : 'deposit'}: ${_formatAmount(selectedDue)} (maximum you can enter)',
-                          prefixIcon: const Icon(
-                            Icons.currency_rupee_rounded,
-                            color: AppColors.primaryBlue,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onChanged: (_) {
-                          if (errorMessage != null) {
-                            setDialogState(() {
-                              errorMessage = null;
-                            });
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Payment method',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      DropdownButtonFormField<String>(
-                        value: selectedMethod,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
-                        items: _paymentMethods.map((method) {
-                          return DropdownMenuItem<String>(
-                            value: method,
-                            child: Text(method),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setDialogState(() {
-                              selectedMethod = value;
-                            });
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Transaction reference (optional)',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      TextField(
-                        controller: referenceController,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: InputDecoration(
-                          hintText: 'Enter transaction ID or reference',
-                          prefixIcon: const Icon(
-                            Icons.receipt_long_outlined,
-                            color: AppColors.primaryBlue,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Payment date',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          border: Border.all(color: AppColors.border),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
                         child: Row(
                           children: [
-                            const Icon(
-                              Icons.calendar_today_outlined,
-                              size: 18,
-                              color: AppColors.primaryBlue,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              paymentDate,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  Navigator.pop(dialogContext);
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.textSecondary,
+                                  side: BorderSide(color: AppColors.border),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Cancel',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ),
-                            const Spacer(),
-                            const Text(
-                              'Today',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  elevation: 0,
+                                  backgroundColor: AppColors.primaryBlue,
+                                  foregroundColor: AppColors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  final int? enteredAmount = int.tryParse(
+                                    amountController.text
+                                        .replaceAll(',', '')
+                                        .trim(),
+                                  );
+
+                                  if (enteredAmount == null ||
+                                      enteredAmount <= 0) {
+                                    setDialogState(() {
+                                      errorMessage =
+                                      'Please enter a valid amount.';
+                                    });
+                                    return;
+                                  }
+
+                                  if (enteredAmount > selectedDue) {
+                                    setDialogState(() {
+                                      errorMessage =
+                                      'Amount cannot exceed the pending ${selectedType == 'Rent' ? 'rent' : 'deposit'} of ${_formatAmount(selectedDue)}.';
+                                    });
+                                    return;
+                                  }
+
+                                  Navigator.pop(
+                                    dialogContext,
+                                    <String, dynamic>{
+                                      'type': selectedType,
+                                      'amount': enteredAmount,
+                                      'method': selectedMethod,
+                                      'reference':
+                                      referenceController.text.trim(),
+                                      'date': paymentDate,
+                                    },
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 19,
+                                ),
+                                label: const Text(
+                                  'Save Payment',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      if (errorMessage != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          errorMessage!,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext);
-                    },
-                    child: const Text('Cancel'),
-                  ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryBlue,
-                      foregroundColor: AppColors.white,
-                    ),
-                    onPressed: () {
-                      final int? enteredAmount = int.tryParse(
-                        amountController.text.replaceAll(',', '').trim(),
-                      );
-
-                      if (enteredAmount == null || enteredAmount <= 0) {
-                        setDialogState(() {
-                          errorMessage = 'Please enter a valid amount.';
-                        });
-                        return;
-                      }
-
-                      if (enteredAmount > selectedDue) {
-                        setDialogState(() {
-                          errorMessage =
-                          'Amount cannot exceed the pending ${selectedType == 'Rent' ? 'rent' : 'deposit'} of ${_formatAmount(selectedDue)}.';
-                        });
-                        return;
-                      }
-
-                      Navigator.pop(dialogContext, <String, dynamic>{
-                        'type': selectedType,
-                        'amount': enteredAmount,
-                        'method': selectedMethod,
-                        'reference': referenceController.text.trim(),
-                        'date': paymentDate,
-                      });
-                    },
-                    child: const Text('Save Payment'),
-                  ),
-                ],
               );
             },
           );

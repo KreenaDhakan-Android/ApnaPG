@@ -33,7 +33,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
   final TextEditingController _rentController = TextEditingController();
   final TextEditingController _depositController = TextEditingController();
   final TextEditingController _depositPaidController =
-  TextEditingController(text: '0');
+  TextEditingController();
 
   @override
   void initState() {
@@ -165,7 +165,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
 
     _rentController.text = '';
     _depositController.text = '';
-    _depositPaidController.text = '0';
+    _depositPaidController.text = '';
 
     if (rooms.isEmpty) {
       return;
@@ -202,10 +202,10 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
           '$deposit'.replaceAll('₹', '').trim();
     }
 
-    _depositPaidController.text = '0';
+    _depositPaidController.text = '';
   }
 
-  // ADD ROOM WHEN NO ROOM IS AVAILABLE
+  // ADD ROOM (ALWAYS AVAILABLE)
 
   Future<void> _addRoom() async {
     final room = await Navigator.push<Map<String, dynamic>>(
@@ -1229,52 +1229,16 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
                           ),
                           const SizedBox(height: 18),
                           if (rooms.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
                                 vertical: 12,
                               ),
-                              child: Column(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'No available rooms found. Add a room to continue.',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 46,
-                                    child: OutlinedButton.icon(
-                                      onPressed: _addRoom,
-                                      icon: const Icon(
-                                        Icons.add_rounded,
-                                        size: 20,
-                                      ),
-                                      label: const Text(
-                                        'Add Room',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor:
-                                        AppColors.primaryBlue,
-                                        side: const BorderSide(
-                                          color: AppColors.primaryBlue,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                          BorderRadius.circular(10),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                'No available rooms found. Add a room to continue.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             )
                           else
@@ -1288,6 +1252,40 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
                                 ),
                               ),
                             ),
+
+                          // ADD ROOM BUTTON - always visible so the owner
+                          // can add a new room even if other rooms have
+                          // free beds.
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              onPressed: _addRoom,
+                              icon: const Icon(
+                                Icons.add_rounded,
+                                size: 20,
+                              ),
+                              label: const Text(
+                                'Add Room',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor:
+                                AppColors.primaryBlue,
+                                side: const BorderSide(
+                                  color: AppColors.primaryBlue,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius:
+                                  BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),

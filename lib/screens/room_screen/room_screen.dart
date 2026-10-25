@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/add_room_screen/add_room_screen.dart';
+import 'package:apna_pg/screens/room_details_screen/room_details_screen.dart';
 import 'package:apna_pg/services/room_data_service.dart';
 
 class RoomScreen extends StatefulWidget {
@@ -87,6 +88,20 @@ class _RoomScreenState extends State<RoomScreen> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  // Opens the details screen of the tapped room.
+  Future<void> _openRoomDetails(Map<String, dynamic> room) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RoomDetailsScreen(room: room),
+      ),
+    );
+
+    // Refresh in case the resident data changed while away.
+    if (!mounted) return;
+    setState(() {});
   }
 
   @override
@@ -307,7 +322,11 @@ class _RoomScreenState extends State<RoomScreen> {
                 ...rooms.map(
                       (room) => Padding(
                     padding: const EdgeInsets.only(bottom: 14),
-                    child: _roomCard(room),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _openRoomDetails(room),
+                      child: _roomCard(room),
+                    ),
                   ),
                 ),
             ],
@@ -460,6 +479,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget _roomCard(Map<String, dynamic> room) {
     final int beds = room['beds'] as int;
     final int occupied = room['occupied'] as int;
+    final int vacant = beds > occupied ? beds - occupied : 0;
     final bool isFull = room['status'] == 'Full';
 
     final Color statusColor = isFull ? _fullColor : _availableColor;
@@ -467,18 +487,18 @@ class _RoomScreenState extends State<RoomScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: statusColor.withOpacity(0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -486,145 +506,211 @@ class _RoomScreenState extends State<RoomScreen> {
               // Colored status accent on the left edge.
               Container(width: 5, color: statusColor),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(15),
-                  child: Column(
-                    children: [
-                      Row(
+                child: Stack(
+                  children: [
+                    // Soft decorative circle in the corner.
+                    Positioned(
+                      right: -28,
+                      top: -34,
+                      child: Container(
+                        height: 100,
+                        width: 100,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: statusColor.withOpacity(0.06),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(15),
+                      child: Column(
                         children: [
-                          Container(
-                            height: 50,
-                            width: 50,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  AppColors.primaryBlue.withOpacity(0.16),
-                                  AppColors.primaryBlue.withOpacity(0.06),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              Icons.meeting_room_outlined,
-                              color: AppColors.primaryBlue,
-                              size: 26,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Room ${room['roomNumber']}',
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.darkTextBlue,
+                          Row(
+                            children: [
+                              Container(
+                                height: 52,
+                                width: 52,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      AppColors.primaryBlue,
+                                      AppColors.primaryBlue.withOpacity(0.72),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.layers_outlined,
-                                      size: 14,
-                                      color: AppColors.textSecondary,
+                                  borderRadius: BorderRadius.circular(15),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.primaryBlue
+                                          .withOpacity(0.28),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
                                     ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        room['floor'].toString(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.meeting_room_outlined,
+                                  color: AppColors.textWhite,
+                                  size: 26,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Room ${room['roomNumber']}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.darkTextBlue,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.background,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.layers_outlined,
+                                            size: 13,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              room['floor'].toString(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color:
+                                                AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: statusColor.withOpacity(0.25),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  height: 6,
-                                  width: 6,
-                                  decoration: BoxDecoration(
-                                    color: statusColor,
-                                    shape: BoxShape.circle,
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withOpacity(0.10),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: statusColor.withOpacity(0.25),
                                   ),
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  room['status'].toString(),
-                                  style: TextStyle(
-                                    color: statusColor,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isFull
+                                          ? Icons.block_rounded
+                                          : Icons.check_circle_rounded,
+                                      size: 13,
+                                      color: statusColor,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      room['status'].toString(),
+                                      style: TextStyle(
+                                        color: statusColor,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          // Three small stat tiles: type, occupied, vacant.
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: _roomStat(
+                                  icon: Icons.bed_outlined,
+                                  label: 'Type',
+                                  value: room['type'].toString(),
+                                  color: AppColors.primaryBlue,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 4,
+                                child: _roomStat(
+                                  icon: Icons.people_outline_rounded,
+                                  label: 'Occupied',
+                                  value: '$occupied/$beds',
+                                  color: AppColors.primaryBlue,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 4,
+                                child: _roomStat(
+                                  icon: Icons.event_available_outlined,
+                                  label: 'Vacant',
+                                  value: vacant.toString(),
+                                  color: vacant > 0
+                                      ? _availableColor
+                                      : _fullColor,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 12),
+
+                          // Tap hint: the whole card opens the room details.
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                'View details',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryBlue,
+                                ),
+                              ),
+                              SizedBox(width: 4),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 14,
+                                color: AppColors.primaryBlue,
+                              ),
+                            ],
                           ),
                         ],
                       ),
-
-                      const SizedBox(height: 14),
-
-                      const Divider(height: 1, color: AppColors.border),
-
-                      const SizedBox(height: 12),
-
-                      Row(
-                        children: [
-                          Flexible(
-                            child: _bedInfo(
-                              icon: Icons.bed_outlined,
-                              label: room['type'].toString(),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          _bedInfo(
-                            icon: Icons.people_outline_rounded,
-                            label: '$occupied/$beds beds',
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: LinearProgressIndicator(
-                          value: beds == 0 ? 0 : occupied / beds,
-                          minHeight: 7,
-                          backgroundColor: AppColors.border,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            isFull ? _fullColor : AppColors.primaryBlue,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -634,29 +720,49 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Widget _bedInfo({required IconData icon, required String label}) {
+  Widget _roomStat({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
+        color: color.withOpacity(0.07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.14)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: AppColors.primaryBlue),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-              ),
+          Icon(icon, size: 17, color: color),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

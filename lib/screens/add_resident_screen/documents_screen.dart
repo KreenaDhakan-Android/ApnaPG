@@ -31,6 +31,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   String? _passportDocument;
   String? _photoDocument;
 
+  // Paths of the uploaded identity documents
+  String? _aadhaarPath;
+  String? _panPath;
+  String? _passportPath;
+
   // Path of the passport size photo
   String? _photoPath;
 
@@ -77,10 +82,28 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   // ------------------------------------------------------------
 
   Future<void> _goToNextStep() async {
-    // Add the passport size photo path to the resident data.
+    // Only the details that were actually extracted are saved.
+    final Map<String, String> savedDetails = {};
+
+    final Map<String, String?>? selectedDetails = _getSelectedDetails();
+
+    if (selectedDetails != null) {
+      selectedDetails.forEach((key, value) {
+        if ((value ?? '').trim().isNotEmpty) {
+          savedDetails[key] = value!.trim();
+        }
+      });
+    }
+
+    // Add the passport size photo path and the identity document
+    // information to the resident data.
     final Map<String, dynamic> residentDataWithPhoto = {
       ...widget.residentData,
       'photoPath': _photoPath,
+      'documentType': _selectedDocumentType,
+      'documentName': _getSelectedDocument(),
+      'documentPath': _getSelectedDocumentPath(),
+      'documentDetails': savedDetails,
     };
 
     final result = await Navigator.push(
@@ -114,6 +137,23 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         return _panDocument;
       case 'passport':
         return _passportDocument;
+      default:
+        return null;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // GET SELECTED DOCUMENT PATH
+  // ------------------------------------------------------------
+
+  String? _getSelectedDocumentPath() {
+    switch (_selectedDocumentType) {
+      case 'aadhaar':
+        return _aadhaarPath;
+      case 'pan':
+        return _panPath;
+      case 'passport':
+        return _passportPath;
       default:
         return null;
     }
@@ -529,6 +569,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       if (details != null) {
         setState(() {
           _aadhaarDocument = fileName;
+          _aadhaarPath = documentPath;
           _aadhaarDetails = details;
         });
 
@@ -557,6 +598,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       if (details != null) {
         setState(() {
           _panDocument = fileName;
+          _panPath = documentPath;
           _panDetails = details;
         });
 
@@ -585,6 +627,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       if (details != null) {
         setState(() {
           _passportDocument = fileName;
+          _passportPath = documentPath;
           _passportDetails = details;
         });
 
@@ -1449,12 +1492,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             setState(() {
                               if (documentType == 'aadhaar') {
                                 _aadhaarDocument = null;
+                                _aadhaarPath = null;
                                 _aadhaarDetails = null;
                               } else if (documentType == 'pan') {
                                 _panDocument = null;
+                                _panPath = null;
                                 _panDetails = null;
                               } else if (documentType == 'passport') {
                                 _passportDocument = null;
+                                _passportPath = null;
                                 _passportDetails = null;
                               }
                             });
