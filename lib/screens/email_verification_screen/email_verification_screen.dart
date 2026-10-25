@@ -168,7 +168,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     // Navigate to PG setup screen after verification.
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const PgSetupScreen()),
+      MaterialPageRoute(builder: (context) => const PGSetupScreen()),
     );
   }
 
@@ -207,9 +207,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
         height: 46,
         margin: EdgeInsets.only(right: index == 3 ? 0 : 7),
         decoration: BoxDecoration(
-          color: hasFocus
-              ? AppColors.primaryBlue.withOpacity(0.045)
-              : AppColors.background,
+          color: const Color(0xFFF3FAFF),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: hasFocus
@@ -328,7 +326,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppColors.primaryOrange,
+                color: Colors.green,
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.background, width: 3),
                 boxShadow: [
@@ -382,11 +380,25 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF5F9FF),
       body: Stack(
         children: [
-          // SUBTLE BACKGROUND DECORATION
+          // LIGHT BLUEISH BACKGROUND GRADIENT
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFFF5F9FF),
+                  Color(0xFFF8FAFC),
+                  Color(0xFFEAF3FF),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
 
+          // SUBTLE BACKGROUND DECORATION
           Positioned(
             top: -75,
             right: -70,
@@ -419,32 +431,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                 children: [
                   const SizedBox(height: 12),
 
-                  // BACK BUTTON AND BRAND
+                  // BRAND
                   Row(
                     children: [
-                      Material(
-                        color: AppColors.surface,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () {
-                            Navigator.pop(context);
-                          },
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Icon(
-                              Icons.arrow_back_rounded,
-                              color: AppColors.textPrimary,
-                              size: 21,
-                            ),
-                          ),
-                        ),
-                      ),
                       const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(

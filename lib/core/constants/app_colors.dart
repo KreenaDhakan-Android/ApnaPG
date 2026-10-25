@@ -45,5 +45,7 @@ static const Color textWhite = Color(0xFFFFFFFF);
 
 // Primary Text
 static const Color textPrimary = Color(0xFF1E3A5F);
-}
 
+// Success
+static const Color success = Color(0xFF2E7D32);
+}

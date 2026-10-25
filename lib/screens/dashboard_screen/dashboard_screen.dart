@@ -1,0 +1,2110 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/widgets/app_bottom_navigation.dart';
+import 'package:apna_pg/services/resident_data_service.dart';
+import 'package:apna_pg/services/pg_data_service.dart';
+
+import 'package:apna_pg/screens/room_screen/room_screen.dart';
+import 'package:apna_pg/screens/residents_screen/residents_screen.dart';
+import 'package:apna_pg/screens/payment_screen/payment_screen.dart';
+import 'package:apna_pg/screens/warden_screen/warden_screen.dart';
+import 'package:apna_pg/screens/pg_setup_screen/pg_setup_screen.dart';
+import 'package:apna_pg/screens/complaints_screen/complaints_screen.dart';
+import 'package:apna_pg/screens/notices_screen/notices_screen.dart';
+import 'package:apna_pg/screens/expense_screen/expense_screen.dart';
+import 'package:apna_pg/screens/pg_configuration_screen/pg_configuration_screen.dart';
+import 'package:apna_pg/screens/notifications_screen/notifications_screen.dart';
+
+class DashboardScreen extends StatefulWidget {
+  final Map<String, dynamic>? pgData;
+
+  const DashboardScreen({super.key, this.pgData});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  int _currentIndex = 0;
+
+  // PG list and selected index are stored in a shared service,
+  // so previous PGs are not lost when the dashboard is rebuilt
+  List<Map<String, dynamic>> get _pgList => PgDataService.pgs;
+
+  int get _selectedPgIndex => PgDataService.selectedIndex;
+  set _selectedPgIndex(int value) => PgDataService.selectedIndex = value;
+
+  String _selectedPg = '';
+  String _selectedAddress = '';
+  String _selectedContact = '';
+  String _selectedRooms = '0';
+  String _selectedStudents = '0';
+  String _selectedWardens = '0';
+  String _selectedBeds = '0';
+  String _selectedCoverImage = '';
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.pgData != null) {
+      // A new PG was passed in: add it to the saved list and select it
+      _selectedPgIndex = PgDataService.addOrUpdate(widget.pgData!);
+    }
+
+    // Restore the selection if previous PGs already exist
+    if (_pgList.isNotEmpty) {
+      if (_selectedPgIndex < 0 || _selectedPgIndex >= _pgList.length) {
+        _selectedPgIndex = 0;
+      }
+      _updateSelectedPgDetails(_pgList[_selectedPgIndex]);
+    }
+  }
+
+  // UPDATE SELECTED PG DETAILS
+  void _updateSelectedPgDetails(Map<String, dynamic> pgData) {
+    _selectedPg = pgData['pgName']?.toString() ?? '';
+
+    _selectedAddress = [
+      pgData['address']?.toString() ?? '',
+      pgData['city']?.toString() ?? '',
+      pgData['state']?.toString() ?? '',
+      pgData['pinCode']?.toString() ?? '',
+    ].where((value) => value.isNotEmpty).join(', ');
+
+    _selectedContact = pgData['contactNumber']?.toString() ?? '';
+    _selectedRooms = pgData['totalRooms']?.toString() ?? '0';
+    _selectedBeds = pgData['totalBeds']?.toString() ?? '0';
+    _selectedStudents = ResidentDataService.residents.length.toString();
+    _selectedWardens = pgData['wardens']?.toString() ?? '0';
+
+    // First PG photo is the cover photo
+    final images = pgData['pgImages'];
+    final coverPhoto = pgData['coverPhoto']?.toString() ?? '';
+
+    _selectedCoverImage = coverPhoto.isNotEmpty
+        ? coverPhoto
+        : (images is List && images.isNotEmpty)
+        ? images.first.toString()
+        : '';
+  }
+
+  // SELECT PG
+  void _selectPg(int index) {
+    setState(() {
+      _selectedPgIndex = index;
+      _updateSelectedPgDetails(_pgList[index]);
+    });
+  }
+
+  // OPEN PG SELECTOR
+  void _showPgSelector() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'Select PG',
+                    style: TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Choose the property you want to manage.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  if (_pgList.isEmpty)
+                    _buildEmptyPgState()
+                  else
+                    ...List.generate(_pgList.length, (index) {
+                      final pg = _pgList[index];
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _buildPgOption(
+                          index: index,
+                          name: pg['pgName']?.toString() ?? '',
+                          location: [
+                            pg['city']?.toString() ?? '',
+                            pg['state']?.toString() ?? '',
+                          ].where((value) => value.isNotEmpty).join(', '),
+                        ),
+                      );
+                    }),
+
+                  const SizedBox(height: 8),
+
+                  _buildAddPgButton(
+                    onTap: () async {
+                      Navigator.pop(sheetContext);
+
+                      final result = await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const PGSetupScreen(),
+                        ),
+                      );
+
+                      if (result != null && mounted) {
+                        final pgData = Map<String, dynamic>.from(result);
+
+                        setState(() {
+                          _selectedPgIndex = PgDataService.addOrUpdate(pgData);
+                          _updateSelectedPgDetails(_pgList[_selectedPgIndex]);
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // EMPTY PG STATE
+  Widget _buildEmptyPgState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Column(
+        children: [
+          Icon(
+            Icons.apartment_rounded,
+            size: 48,
+            color: AppColors.primaryBlue,
+          ),
+          SizedBox(height: 12),
+          Text(
+            'No PG added yet',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          SizedBox(height: 5),
+          Text(
+            'Add your first PG to get started.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // PG OPTION
+  Widget _buildPgOption({
+    required int index,
+    required String name,
+    required String location,
+  }) {
+    final isSelected = _selectedPgIndex == index;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        _selectPg(index);
+        Navigator.pop(context);
+      },
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primaryBlue.withOpacity(0.07)
+              : AppColors.background,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected ? AppColors.primaryBlue : AppColors.border,
+          ),
+        ),
+        child: Row(
+          children: [
+            _iconBox(
+              icon: Icons.apartment_rounded,
+              color: AppColors.primaryBlue,
+              background: AppColors.primaryBlue.withOpacity(0.10),
+              size: 48,
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    location.isEmpty ? 'Location not added' : location,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isSelected)
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.primaryBlue,
+                size: 25,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ADD NEW PG BUTTON
+  Widget _buildAddPgButton({required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(17),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: AppColors.primaryBlue.withOpacity(0.07),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(
+            color: AppColors.primaryBlue.withOpacity(0.20),
+          ),
+        ),
+        child: const Row(
+          children: [
+            Icon(
+              Icons.add_circle_outline_rounded,
+              color: AppColors.primaryBlue,
+              size: 27,
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Add New PG',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: AppColors.textSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // COMMON ICON CONTAINER
+  Widget _iconBox({
+    required IconData icon,
+    required Color color,
+    required Color background,
+    double size = 46,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(size * 0.32),
+      ),
+      child: Icon(
+        icon,
+        color: color,
+        size: size * 0.52,
+      ),
+    );
+  }
+
+  // SECTION HEADING
+  Widget _sectionHeading({
+    required String title,
+    required String subtitle,
+    Widget? trailing,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 4,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.primaryBlue,
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null) trailing,
+      ],
+    );
+  }
+
+  // STATISTICS CARD
+  Widget _summaryCard({
+    required String title,
+    required String value,
+    required IconData icon,
+    required Color iconBackground,
+    required Color iconColor,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: iconColor.withOpacity(0.07),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: iconColor.withOpacity(0.14),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: iconColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: iconColor.withOpacity(0.30),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 21,
+                  ),
+                ),
+                Icon(
+                  Icons.trending_up_rounded,
+                  size: 18,
+                  color: iconColor.withOpacity(0.55),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 30,
+                height: 1,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                letterSpacing: -0.8,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // MANAGEMENT CARD
+  Widget _managementCard({
+    required String title,
+    required String description,
+    required IconData icon,
+    required Color iconBackground,
+    required Color iconColor,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openModule(title),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
+          ),
+          child: Row(
+            children: [
+              _iconBox(
+                icon: icon,
+                color: iconColor,
+                background: iconBackground,
+                size: 48,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.border,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // OPEN MANAGEMENT MODULE
+  void _openModule(String title) {
+    if (title == 'Rooms') {
+      setState(() => _currentIndex = 1);
+      return;
+    }
+
+    if (title == 'Students') {
+      setState(() => _currentIndex = 2);
+      return;
+    }
+
+    if (title == 'Payments') {
+      setState(() => _currentIndex = 3);
+      return;
+    }
+
+    if (title == 'Wardens') {
+      setState(() => _currentIndex = 4);
+      return;
+    }
+
+    if (title == 'Complaints') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ComplaintsScreen(),
+        ),
+      );
+      return;
+    }
+
+    if (title == 'Notices') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const NoticesScreen(),
+        ),
+      );
+      return;
+    }
+
+    if (title == 'Expenses') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ExpenseScreen(),
+        ),
+      );
+      return;
+    }
+
+    if (title == 'PG Setup') {
+      _editPgSetup();
+      return;
+    }
+
+    if (title == 'Configuration') {
+      _editPgConfiguration();
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$title screen selected'),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
+
+  // EDIT PG SETUP
+  Future<void> _editPgSetup() async {
+    if (_selectedPgIndex < 0 || _selectedPgIndex >= _pgList.length) {
+      _showNoPgMessage();
+      return;
+    }
+
+    final index = _selectedPgIndex;
+    final selectedPgData = Map<String, dynamic>.from(_pgList[index]);
+
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PGSetupScreen(
+          pgName: selectedPgData['pgName']?.toString() ?? '',
+          address: selectedPgData['address']?.toString() ?? '',
+          state: selectedPgData['state']?.toString() ?? '',
+          city: selectedPgData['city']?.toString() ?? '',
+          pinCode: selectedPgData['pinCode']?.toString() ?? '',
+          contactNumber:
+          selectedPgData['contactNumber']?.toString() ?? '',
+          pgImages: (selectedPgData['pgImages'] as List?)
+              ?.map((image) => image.toString())
+              .toList(),
+          isEditMode: true,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      final updatedPgData = Map<String, dynamic>.from(result);
+
+      setState(() {
+        _pgList[index] = {
+          ..._pgList[index],
+          ...updatedPgData,
+        };
+
+        if (_selectedPgIndex == index) {
+          _updateSelectedPgDetails(_pgList[index]);
+        }
+      });
+    }
+  }
+
+  // EDIT PG CONFIGURATION
+  Future<void> _editPgConfiguration() async {
+    if (_selectedPgIndex < 0 || _selectedPgIndex >= _pgList.length) {
+      _showNoPgMessage();
+      return;
+    }
+
+    final index = _selectedPgIndex;
+    final pg = Map<String, dynamic>.from(_pgList[index]);
+
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PGConfigurationScreen(
+          pgName: pg['pgName']?.toString() ?? '',
+          address: pg['address']?.toString() ?? '',
+          state: pg['state']?.toString() ?? '',
+          city: pg['city']?.toString() ?? '',
+          pinCode: pg['pinCode']?.toString() ?? '',
+          contactNumber: pg['contactNumber']?.toString() ?? '',
+          isEditMode: true,
+          totalRooms: pg['totalRooms']?.toString() ?? '',
+          totalBeds: pg['totalBeds']?.toString() ?? '',
+          pgType: pg['pgType']?.toString() ?? 'Boys PG',
+          foodType: pg['foodType']?.toString() ?? 'No Food',
+          singleRoom: pg['singleRoom'] == true,
+          doubleRoom: pg['doubleRoom'] == true,
+          tripleRoom: pg['tripleRoom'] == true,
+          fourPlusRoom: pg['fourPlusRoom'] == true,
+          wifi: pg['wifi'] == true,
+          food: pg['food'] == true,
+          laundry: pg['laundry'] == true,
+          parking: pg['parking'] == true,
+          ac: pg['ac'] == true,
+          cctv: pg['cctv'] == true,
+          housekeeping: pg['housekeeping'] == true,
+          powerBackup: pg['powerBackup'] == true,
+          hotWater: pg['hotWater'] == true,
+          lift: pg['lift'] == true,
+          refrigerator: pg['refrigerator'] == true,
+          washingMachine: pg['washingMachine'] == true,
+          water24x7: pg['water24x7'] == true,
+          security: pg['security'] == true,
+          students: ResidentDataService.residents.length.toString(),
+          wardens: pg['wardens']?.toString() ?? '0',
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      final updatedPgData = Map<String, dynamic>.from(result);
+
+      setState(() {
+        _pgList[index] = {
+          ..._pgList[index],
+          ...updatedPgData,
+        };
+
+        if (_selectedPgIndex == index) {
+          _updateSelectedPgDetails(_pgList[index]);
+        }
+      });
+    }
+  }
+
+  // NO PG SELECTED MESSAGE
+  void _showNoPgMessage() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Please add or select a PG first.'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.primaryBlue,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
+
+  // OPEN NOTIFICATIONS
+  void _openNotifications() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const NotificationsScreen(),
+      ),
+    );
+  }
+
+  // EXISTING DRAWER ITEM
+  Widget _drawerItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    Color? iconColor,
+  }) {
+    final color = iconColor ?? AppColors.primaryBlue;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // EXISTING DRAWER SECTION LABEL
+  Widget _drawerLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: 4,
+        bottom: 10,
+        top: 4,
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.2,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  // DRAWER COVER IMAGE
+  Widget _drawerCoverImage(String path) {
+    final placeholder = Container(
+      color: Colors.white.withOpacity(0.12),
+      child: Icon(
+        Icons.apartment_rounded,
+        color: Colors.white.withOpacity(0.6),
+        size: 34,
+      ),
+    );
+
+    if (path.startsWith('http')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => placeholder,
+      );
+    }
+
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => placeholder,
+    );
+  }
+
+  // MODERN SIDE DRAWER
+  Widget _buildDrawer() {
+    return Drawer(
+      width: 320,
+      backgroundColor: AppColors.background,
+      child: SafeArea(
+        child: Column(
+          children: [
+            // PREMIUM HEADER
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.primaryBlue,
+                    AppColors.darkBlue,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryBlue.withOpacity(0.22),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: -50,
+                      top: -55,
+                      child: Container(
+                        width: 160,
+                        height: 160,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withOpacity(0.06),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: -45,
+                      bottom: -65,
+                      child: Container(
+                        width: 150,
+                        height: 150,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withOpacity(0.04),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // BRAND AND CLOSE BUTTON
+                          Row(
+                            children: [
+                              Container(
+                                width: 43,
+                                height: 43,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: const Icon(
+                                  Icons.apartment_rounded,
+                                  color: AppColors.primaryBlue,
+                                  size: 25,
+                                ),
+                              ),
+                              const SizedBox(width: 11),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'ApnaPG',
+                                      style: TextStyle(
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                        letterSpacing: -0.5,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Property Management',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Material(
+                                color: Colors.white.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(12),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => Navigator.pop(context),
+                                  child: const SizedBox(
+                                    width: 34,
+                                    height: 34,
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      color: Colors.white,
+                                      size: 19,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 17),
+
+                          // PG COVER PHOTO
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(17),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 132,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _selectedCoverImage.isNotEmpty
+                                      ? _drawerCoverImage(_selectedCoverImage)
+                                      : Container(
+                                    color:
+                                    Colors.white.withOpacity(0.12),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.apartment_rounded,
+                                        color: Colors.white,
+                                        size: 58,
+                                      ),
+                                    ),
+                                  ),
+
+                                  // BOTTOM IMAGE GRADIENT
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    height: 62,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Colors.transparent,
+                                            Colors.black.withOpacity(0.48),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  // COVER LABEL
+                                  Positioned(
+                                    left: 11,
+                                    bottom: 11,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                        Colors.white.withOpacity(0.94),
+                                        borderRadius:
+                                        BorderRadius.circular(20),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.home_work_rounded,
+                                            size: 13,
+                                            color: AppColors.primaryBlue,
+                                          ),
+                                          SizedBox(width: 5),
+                                          Text(
+                                            'MY PROPERTY',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.7,
+                                              color: AppColors.primaryBlue,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          // SELECTED PROPERTY DETAILS
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _selectedPg.isEmpty
+                                          ? 'No PG Selected'
+                                          : _selectedPg,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.location_on_outlined,
+                                          size: 13,
+                                          color: Colors.white
+                                              .withOpacity(0.75),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            _selectedAddress.isEmpty
+                                                ? 'Add a property to get started'
+                                                : _selectedAddress,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              color: Colors.white
+                                                  .withOpacity(0.8),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.verified_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // SCROLLABLE MENU
+            Expanded(
+              child: ListView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                children: [
+                  // PROPERTY MANAGEMENT
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 10,
+                      bottom: 12,
+                      top: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        const Text(
+                          'PROPERTY MANAGEMENT',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.home_work_outlined,
+                    title: 'PG Setup',
+                    subtitle: 'Edit property information',
+                    iconColor: AppColors.primaryBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openModule('PG Setup');
+                    },
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.tune_rounded,
+                    title: 'Configuration',
+                    subtitle: 'Rooms, beds and facilities',
+                    iconColor: AppColors.primaryBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openModule('Configuration');
+                    },
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // DAILY OPERATIONS
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 10,
+                      bottom: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        const Text(
+                          'DAILY OPERATIONS',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.report_problem_outlined,
+                    title: 'Complaints',
+                    subtitle: 'View and manage complaints',
+                    iconColor: Colors.red,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openModule('Complaints');
+                    },
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.campaign_outlined,
+                    title: 'Notices',
+                    subtitle: 'Manage student notices',
+                    iconColor: Colors.orange,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openModule('Notices');
+                    },
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.bar_chart_rounded,
+                    title: 'Expenses',
+                    subtitle: 'Track property expenses',
+                    iconColor: Colors.purple,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openModule('Expenses');
+                    },
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // OTHER
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 10,
+                      bottom: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        const Text(
+                          'OTHER',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'Notifications',
+                    subtitle: 'View recent notifications',
+                    iconColor: AppColors.primaryBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openNotifications();
+                    },
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.swap_horiz_rounded,
+                    title: 'Switch PG',
+                    subtitle: 'Select another property',
+                    iconColor: AppColors.primaryBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showPgSelector();
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            // FOOTER
+            Container(
+              margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 13,
+                vertical: 12,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(17),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryBlue.withOpacity(0.09),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.shield_outlined,
+                      color: AppColors.primaryBlue,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ApnaPG',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Manage • Connect • Grow',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Colors.green,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // MODERN DRAWER MENU TILE
+  Widget _modernDrawerTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 11,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.border.withOpacity(0.8),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: iconColor.withOpacity(0.09),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: iconColor,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 27,
+                  height: 27,
+                  decoration: const BoxDecoration(
+                    color: AppColors.background,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ROUND TOP BAR BUTTON
+  Widget _topBarButton({
+    required Widget child,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.surface,
+      shape: const CircleBorder(
+        side: BorderSide(color: AppColors.border),
+      ),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  // DASHBOARD HEADER
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _topBarButton(
+                onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                child: const Icon(
+                  Icons.menu_rounded,
+                  color: AppColors.textPrimary,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome back 👋',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Manage your PG',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _topBarButton(
+                onTap: _openNotifications,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Icon(
+                      Icons.notifications_none_rounded,
+                      color: AppColors.textPrimary,
+                      size: 25,
+                    ),
+                    Positioned(
+                      top: 11,
+                      right: 12,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryOrange,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.surface,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _buildPgInformationCard(),
+        ],
+      ),
+    );
+  }
+
+  // SELECTED PG INFORMATION CARD
+  Widget _buildPgInformationCard() {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(28),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: _showPgSelector,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.primaryBlue,
+                AppColors.darkBlue,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryBlue.withOpacity(0.28),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -30,
+                  top: -30,
+                  child: Container(
+                    width: 130,
+                    height: 130,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withOpacity(0.07),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 40,
+                  bottom: -45,
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withOpacity(0.05),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.16),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.apartment_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'SELECTED PROPERTY',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.3,
+                                    color: Colors.white.withOpacity(0.7),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _selectedPg.isEmpty
+                                      ? 'No PG Selected'
+                                      : _selectedPg,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.16),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 16,
+                            color: Colors.white.withOpacity(0.85),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _selectedAddress.isEmpty
+                                  ? 'Add a PG to get started'
+                                  : _selectedAddress,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.35,
+                                color: Colors.white.withOpacity(0.9),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 15,
+                            color: Colors.white.withOpacity(0.85),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _selectedContact.isEmpty
+                                  ? 'No contact number'
+                                  : _selectedContact,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.white.withOpacity(0.9),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // DASHBOARD BODY
+  Widget _buildDashboard() {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(),
+
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 26, 18, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionHeading(
+                      title: 'Overview',
+                      subtitle: 'Your PG at a glance',
+                    ),
+
+                    const SizedBox(height: 15),
+
+                    Row(
+                      children: [
+                        _summaryCard(
+                          title: 'Total Rooms',
+                          value: _selectedRooms,
+                          icon: Icons.meeting_room_rounded,
+                          iconBackground:
+                          AppColors.primaryBlue.withOpacity(0.10),
+                          iconColor: AppColors.primaryBlue,
+                        ),
+                        const SizedBox(width: 12),
+                        _summaryCard(
+                          title: 'Total Beds',
+                          value: _selectedBeds,
+                          icon: Icons.bed_rounded,
+                          iconBackground: Colors.green.withOpacity(0.10),
+                          iconColor: Colors.green,
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    Row(
+                      children: [
+                        _summaryCard(
+                          title: 'Students',
+                          value:
+                          ResidentDataService.residents.length.toString(),
+                          icon: Icons.people_alt_rounded,
+                          iconBackground: Colors.purple.withOpacity(0.10),
+                          iconColor: Colors.purple,
+                        ),
+                        const SizedBox(width: 12),
+                        _summaryCard(
+                          title: 'Wardens',
+                          value: _selectedWardens,
+                          icon: Icons.badge_rounded,
+                          iconBackground:
+                          AppColors.primaryOrange.withOpacity(0.12),
+                          iconColor: AppColors.primaryOrange,
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 30),
+
+                    _sectionHeading(
+                      title: 'Quick Access',
+                      subtitle: 'Your frequently used tools',
+                      trailing: TextButton(
+                        onPressed: () {
+                          _scaffoldKey.currentState?.openDrawer();
+                        },
+                        child: const Text(
+                          'More',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 15),
+
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: AppColors.border,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primaryBlue.withOpacity(0.04),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          _managementCard(
+                            title: 'Rooms',
+                            description: 'Manage rooms and beds',
+                            icon: Icons.meeting_room_rounded,
+                            iconBackground:
+                            AppColors.primaryBlue.withOpacity(0.10),
+                            iconColor: AppColors.primaryBlue,
+                          ),
+                          const Divider(
+                            height: 1,
+                            indent: 74,
+                            endIndent: 12,
+                          ),
+                          _managementCard(
+                            title: 'Students',
+                            description: 'Manage PG residents',
+                            icon: Icons.people_alt_rounded,
+                            iconBackground: Colors.blue.withOpacity(0.10),
+                            iconColor: Colors.blue,
+                          ),
+                          const Divider(
+                            height: 1,
+                            indent: 74,
+                            endIndent: 12,
+                          ),
+                          _managementCard(
+                            title: 'Wardens',
+                            description: 'Manage PG wardens',
+                            icon: Icons.badge_rounded,
+                            iconBackground: Colors.purple.withOpacity(0.10),
+                            iconColor: Colors.purple,
+                          ),
+                          const Divider(
+                            height: 1,
+                            indent: 74,
+                            endIndent: 12,
+                          ),
+                          _managementCard(
+                            title: 'Payments',
+                            description: 'Track fees and payments',
+                            icon: Icons.currency_rupee_rounded,
+                            iconBackground: Colors.green.withOpacity(0.10),
+                            iconColor: Colors.green,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // ACCESS TO OTHER MODULES THROUGH THE DRAWER
+                    Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(24),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () {
+                          _scaffoldKey.currentState?.openDrawer();
+                        },
+                        child: Ink(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: AppColors.darkBlue,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(
+                            children: [
+                              _iconBox(
+                                icon: Icons.grid_view_rounded,
+                                color: AppColors.darkBlue,
+                                background: Colors.white,
+                                size: 46,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'More management tools',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Complaints, notices, expenses and settings',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        height: 1.4,
+                                        color:
+                                        Colors.white.withOpacity(0.75),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: AppColors.darkBlue,
+                                  size: 19,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // BUILD
+  @override
+  Widget build(BuildContext context) {
+    Widget body;
+
+    if (_currentIndex == 0) {
+      body = _buildDashboard();
+    } else if (_currentIndex == 1) {
+      body = const RoomScreen();
+    } else if (_currentIndex == 2) {
+      body = const ResidentsScreen();
+    } else if (_currentIndex == 3) {
+      body = const PaymentScreen();
+    } else {
+      body = const WardenScreen();
+    }
+
+    // Light dashboard header, so dark status bar icons on dashboard tab
+    final isDashboard = _currentIndex == 0;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor:
+        isDashboard ? AppColors.background : AppColors.primaryBlue,
+        statusBarIconBrightness:
+
+
+        isDashboard ? Brightness.dark : Brightness.light,
+        statusBarBrightness:
+        isDashboard ? Brightness.light : Brightness.dark,
+      ),
+      child: Scaffold(
+        key: _scaffoldKey,
+        drawer: _buildDrawer(),
+        body: body,
+        bottomNavigationBar: AppBottomNavigation(
+          currentIndex: _currentIndex,
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+        ),
+      ),
+    );
+  }
+}

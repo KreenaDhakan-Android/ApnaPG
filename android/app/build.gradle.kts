@@ -1,3 +1,4 @@
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -47,3 +48,16 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Required for Aadhaar Hindi (Devanagari) OCR.
+dependencies {
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+}
+
+
+
+
+
+
+
+

@@ -1,6 +1,8 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:apna_pg/screens/login_screen/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -19,7 +21,17 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    // Change the selected dot every 500 milliseconds
+    // Blue status bar theme
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarColor: Color(0xFF06498E),
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
+
+    // Loading dot animation
     dotTimer = Timer.periodic(
       const Duration(milliseconds: 500),
           (timer) {
@@ -31,7 +43,7 @@ class _SplashScreenState extends State<SplashScreen> {
       },
     );
 
-    // Move to Login screen after 2 seconds
+    // Navigate to login screen after 2 seconds
     WidgetsBinding.instance.addPostFrameCallback((_) {
       navigationTimer = Timer(
         const Duration(seconds: 2),
@@ -59,91 +71,114 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     final Size screenSize = MediaQuery.sizeOf(context);
 
+    final double width = screenSize.width;
+    final double height = screenSize.height;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFCF8),
+      backgroundColor: const Color(0xFFF8FCFF),
       body: Stack(
         children: [
-          // =========================================================
-          // TOP WAVES
-          // =========================================================
+          // =====================================================
+          // SOFT BACKGROUND GRADIENT
+          // =====================================================
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFFF8FCFF),
+                  Color(0xFFFFFFFF),
+                  Color(0xFFEAF6FF),
+                ],
+              ),
+            ),
+          ),
+
+          // =====================================================
+          // TOP BLUE WAVES
+          // =====================================================
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: SizedBox(
-              height: screenSize.height * 0.19,
+              height: height * 0.18,
               child: CustomPaint(
                 painter: TopWavePainter(),
               ),
             ),
           ),
 
-          // =========================================================
-          // SOFT BACKGROUND CIRCLES
-          // =========================================================
+          // =====================================================
+          // BACKGROUND DECORATIVE CIRCLES
+          // =====================================================
           Positioned(
-            top: screenSize.height * 0.09,
+            top: height * 0.10,
             right: -55,
-            child: Container(
-              width: 125,
-              height: 125,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFEAF4FB).withValues(alpha: 0.65),
-              ),
-            ),
-          ),
-
-          Positioned(
-            top: screenSize.height * 0.45,
-            left: -70,
             child: Container(
               width: 145,
               height: 145,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFFFF4DF).withValues(alpha: 0.65),
+                color: const Color(0xFFD9EEFF)
+                    .withValues(alpha: 0.65),
               ),
             ),
           ),
 
           Positioned(
-            bottom: screenSize.height * 0.23,
-            right: -35,
+            top: height * 0.35,
+            left: -65,
             child: Container(
-              width: 90,
-              height: 90,
+              width: 125,
+              height: 125,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFEAF4FB).withValues(alpha: 0.7),
+                color: const Color(0xFFE3F3FF)
+                    .withValues(alpha: 0.65),
               ),
             ),
           ),
 
-          // =========================================================
-          // CENTER LOGO
-          // =========================================================
+          Positioned(
+            bottom: height * 0.30,
+            right: -35,
+            child: Container(
+              width: 95,
+              height: 95,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFDCEFFF)
+                    .withValues(alpha: 0.65),
+              ),
+            ),
+          ),
+
+          // =====================================================
+          // CENTER APNAPG LOGO
+          // =====================================================
           Positioned(
             left: 0,
             right: 0,
-            top: screenSize.height * 0.235,
+            top: height * 0.265,
             child: Center(
               child: Image.asset(
                 'assets/images/app_logo.png',
-                width: screenSize.width * 0.65,
-                height: screenSize.width * 0.65,
+                width: width * 0.72,
+                height: width * 0.72,
                 fit: BoxFit.contain,
               ),
             ),
           ),
 
-          // =========================================================
-          // LOADING DOTS
-          // =========================================================
+          // =====================================================
+          // ANIMATED BLUE LOADING DOTS
+          // =====================================================
           Positioned(
             left: 0,
             right: 0,
-            top: screenSize.height * 0.61,
+            top: height * 0.585,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
@@ -152,16 +187,32 @@ class _SplashScreenState extends State<SplashScreen> {
                   final bool isSelected = selectedDot == index;
 
                   return AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOut,
-                    margin: const EdgeInsets.symmetric(horizontal: 7),
-                    width: isSelected ? 38 : 12,
-                    height: 12,
+                    duration: const Duration(
+                      milliseconds: 250,
+                    ),
+                    curve: Curves.easeInOut,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                    ),
+                    width: isSelected ? 16 : 12,
+                    height: isSelected ? 16 : 12,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(30),
+                      shape: BoxShape.circle,
                       color: isSelected
-                          ? const Color(0xFFFF9215)
-                          : const Color(0xFF71B8E6),
+                          ? const Color(0xFF009DFF)
+                          : index == 0
+                          ? const Color(0xFF0756AC)
+                          : const Color(0xFF8CCFFF),
+                      boxShadow: isSelected
+                          ? [
+                        BoxShadow(
+                          color: const Color(0xFF009DFF)
+                              .withValues(alpha: 0.25),
+                          blurRadius: 10,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                          : [],
                     ),
                   );
                 },
@@ -169,111 +220,90 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
           ),
 
-          // =========================================================
-          // BOTTOM BUILDING ILLUSTRATION + WAVES
-          // =========================================================
+          // =====================================================
+          // BOTTOM PG BUILDING + BLUE WAVES
+          // =====================================================
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
             child: SizedBox(
-              height: screenSize.height * 0.42,
+              height: height * 0.42,
               child: CustomPaint(
                 painter: BottomWavePainter(),
               ),
             ),
           ),
 
-          // =========================================================
+          // =====================================================
           // FOOTER
-          // =========================================================
+          // =====================================================
           Positioned(
+            bottom: 35,
             left: 12,
             right: 12,
-            bottom: 24,
-            child: SizedBox(
-              width: double.infinity,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 85,
-                        height: 1,
-                        color: Colors.white.withValues(alpha: 0.85),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Text(
+                      'Manage',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.2,
                       ),
+                    ),
 
-                      const SizedBox(width: 28),
+                    SizedBox(width: 16),
 
-                      const Text(
-                        'Manage',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 2.2,
-                          color: Colors.white,
-                        ),
+                    Text(
+                      '•',
+                      style: TextStyle(
+                        color: Color(0xFF16A8FF),
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                       ),
+                    ),
 
-                      const SizedBox(width: 17),
+                    SizedBox(width: 16),
 
-                      const Text(
-                        '•',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFFFA62B),
-                        ),
+                    Text(
+                      'Connect',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.2,
                       ),
+                    ),
 
-                      const SizedBox(width: 17),
+                    SizedBox(width: 16),
 
-                      const Text(
-                        'Connect',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 2.2,
-                          color: Colors.white,
-                        ),
+                    Text(
+                      '•',
+                      style: TextStyle(
+                        color: Color(0xFF16A8FF),
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                       ),
+                    ),
 
-                      const SizedBox(width: 17),
+                    SizedBox(width: 16),
 
-                      const Text(
-                        '•',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFFFA62B),
-                        ),
+                    Text(
+                      'Grow',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.2,
                       ),
-
-                      const SizedBox(width: 17),
-
-                      const Text(
-                        'Grow',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 2.2,
-                          color: Colors.white,
-                        ),
-                      ),
-
-                      const SizedBox(width: 28),
-
-                      Container(
-                        width: 85,
-                        height: 1,
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -285,169 +315,84 @@ class _SplashScreenState extends State<SplashScreen> {
 }
 
 // =============================================================
-// TOP WAVE
+// TOP WAVE PAINTER
 // =============================================================
 
 class TopWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // ---------------------------------------------------------
-    // DARK BLUE BASE WAVE
-    // ---------------------------------------------------------
-    final bluePaint = Paint()
+    final double w = size.width;
+    final double h = size.height;
+
+    // Light blue outer wave
+    final lightPath = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, h * 0.30)
+      ..cubicTo(
+        w * 0.70,
+        h * 0.22,
+        w * 0.42,
+        h * 0.90,
+        0,
+        h,
+      )
+      ..close();
+
+    canvas.drawPath(
+      lightPath,
+      Paint()
+        ..color = const Color(0xFF19A8FF),
+    );
+
+    // Main dark blue wave
+    final darkPath = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.87, 0)
+      ..cubicTo(
+        w * 0.66,
+        h * 0.35,
+        w * 0.35,
+        h * 0.95,
+        0,
+        h * 0.84,
+      )
+      ..close();
+
+    final darkPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color(0xFF075A9D),
-          Color(0xFF0D6CB4),
+          Color(0xFF043F84),
+          Color(0xFF0756AC),
+          Color(0xFF0875D1),
         ],
       ).createShader(
-        Rect.fromLTWH(
-          0,
-          0,
-          size.width,
-          size.height,
-        ),
+        Rect.fromLTWH(0, 0, w, h),
       );
 
-    final bluePath = Path();
+    canvas.drawPath(darkPath, darkPaint);
 
-    bluePath.moveTo(0, 0);
-
-    bluePath.lineTo(size.width * 0.62, 0);
-
-    bluePath.cubicTo(
-      size.width * 0.50,
-      size.height * 0.25,
-      size.width * 0.37,
-      size.height * 0.58,
-      0,
-      size.height * 0.72,
-    );
-
-    bluePath.lineTo(0, 0);
-
-    bluePath.close();
-
-    canvas.drawPath(bluePath, bluePaint);
-
-    // ---------------------------------------------------------
-    // LIGHT BLUE INNER WAVE
-    // ---------------------------------------------------------
-    final lightBluePaint = Paint()
-      ..color = const Color(0xFFE3F0F8)
-      ..style = PaintingStyle.fill;
-
-    final lightBluePath = Path();
-
-    lightBluePath.moveTo(0, size.height * 0.67);
-
-    lightBluePath.cubicTo(
-      size.width * 0.28,
-      size.height * 0.62,
-      size.width * 0.45,
-      size.height * 0.45,
-      size.width * 0.67,
-      0,
-    );
-
-    lightBluePath.lineTo(size.width, 0);
-
-    lightBluePath.lineTo(size.width, size.height * 0.12);
-
-    lightBluePath.cubicTo(
-      size.width * 0.70,
-      size.height * 0.14,
-      size.width * 0.48,
-      size.height * 0.37,
-      size.width * 0.24,
-      size.height * 0.59,
-    );
-
-    lightBluePath.cubicTo(
-      size.width * 0.13,
-      size.height * 0.68,
-      size.width * 0.05,
-      size.height * 0.69,
-      0,
-      size.height * 0.69,
-    );
-
-    lightBluePath.close();
+    // Soft highlight wave
+    final highlightPath = Path()
+      ..moveTo(w * 0.72, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, h * 0.12)
+      ..cubicTo(
+        w * 0.85,
+        h * 0.08,
+        w * 0.75,
+        h * 0.15,
+        w * 0.62,
+        h * 0.32,
+      )
+      ..close();
 
     canvas.drawPath(
-      lightBluePath,
-      lightBluePaint,
-    );
-
-    // ---------------------------------------------------------
-    // ORANGE WAVE
-    // ---------------------------------------------------------
-    final orangePaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFFFA800),
-          Color(0xFFFF8F00),
-        ],
-      ).createShader(
-        Rect.fromLTWH(
-          0,
-          0,
-          size.width,
-          size.height,
-        ),
-      );
-
-    final orangePath = Path();
-
-    orangePath.moveTo(size.width * 0.63, 0);
-
-    orangePath.cubicTo(
-      size.width * 0.52,
-      size.height * 0.20,
-      size.width * 0.40,
-      size.height * 0.45,
-      size.width * 0.24,
-      size.height * 0.57,
-    );
-
-    orangePath.cubicTo(
-      size.width * 0.14,
-      size.height * 0.64,
-      size.width * 0.06,
-      size.height * 0.69,
-      0,
-      size.height * 0.71,
-    );
-
-    orangePath.lineTo(0, size.height * 0.78);
-
-    orangePath.cubicTo(
-      size.width * 0.22,
-      size.height * 0.68,
-      size.width * 0.43,
-      size.height * 0.47,
-      size.width * 0.57,
-      size.height * 0.24,
-    );
-
-    orangePath.cubicTo(
-      size.width * 0.65,
-      size.height * 0.12,
-      size.width * 0.69,
-      size.height * 0.05,
-      size.width * 0.73,
-      0,
-    );
-
-    orangePath.close();
-
-    canvas.drawPath(
-      orangePath,
-      orangePaint,
+      highlightPath,
+      Paint()
+        ..color = const Color(0xFF0D8FE8),
     );
   }
 
@@ -458,515 +403,411 @@ class TopWavePainter extends CustomPainter {
 }
 
 // =============================================================
-// BOTTOM WAVE
+// BOTTOM WAVE PAINTER
 // =============================================================
 
 class BottomWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // ---------------------------------------------------------
-    // LIGHT BLUE BACKGROUND WAVE
-    // ---------------------------------------------------------
-    final lightBluePaint = Paint()
-      ..color = const Color(0xFFE5F2FA)
-      ..style = PaintingStyle.fill;
+    final double w = size.width;
+    final double h = size.height;
 
-    final lightBluePath = Path();
+    // =========================================================
+    // LIGHT BLUE BACKGROUND
+    // =========================================================
 
-    lightBluePath.moveTo(0, size.height * 0.37);
-
-    lightBluePath.cubicTo(
-      size.width * 0.15,
-      size.height * 0.48,
-      size.width * 0.23,
-      size.height * 0.72,
-      size.width * 0.42,
-      size.height * 0.66,
-    );
-
-    lightBluePath.cubicTo(
-      size.width * 0.59,
-      size.height * 0.61,
-      size.width * 0.64,
-      size.height * 0.43,
-      size.width * 0.80,
-      size.height * 0.55,
-    );
-
-    lightBluePath.cubicTo(
-      size.width * 0.89,
-      size.height * 0.62,
-      size.width * 0.94,
-      size.height * 0.57,
-      size.width,
-      size.height * 0.51,
-    );
-
-    lightBluePath.lineTo(size.width, size.height);
-
-    lightBluePath.lineTo(0, size.height);
-
-    lightBluePath.close();
+    final backgroundPath = Path()
+      ..moveTo(0, h * 0.52)
+      ..cubicTo(
+        w * 0.25,
+        h * 0.47,
+        w * 0.43,
+        h * 0.62,
+        w * 0.65,
+        h * 0.51,
+      )
+      ..cubicTo(
+        w * 0.83,
+        h * 0.43,
+        w * 0.93,
+        h * 0.53,
+        w,
+        h * 0.47,
+      )
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
 
     canvas.drawPath(
-      lightBluePath,
-      lightBluePaint,
+      backgroundPath,
+      Paint()
+        ..color = const Color(0xFFE2F3FF),
     );
 
-    // ---------------------------------------------------------
-    // BUILDING ILLUSTRATION
-    // ---------------------------------------------------------
-    _drawBuildings(
+    // =========================================================
+    // DISTANT CITY SKYLINE
+    // =========================================================
+
+    _drawSkyline(canvas, size);
+
+    // =========================================================
+    // MAIN PG BUILDING
+    // =========================================================
+
+    _drawMainBuilding(canvas, size);
+
+    // =========================================================
+    // TREES
+    // =========================================================
+
+    _drawTree(
       canvas,
-      size,
+      Offset(w * 0.23, h * 0.77),
+      w * 0.055,
     );
 
-    // ---------------------------------------------------------
-    // ORANGE WAVE
-    // ---------------------------------------------------------
-    final orangePaint = Paint()
-      ..color = const Color(0xFFFFA000)
-      ..style = PaintingStyle.fill;
-
-    final orangePath = Path();
-
-    orangePath.moveTo(0, size.height * 0.80);
-
-    orangePath.cubicTo(
-      size.width * 0.18,
-      size.height * 0.72,
-      size.width * 0.35,
-      size.height * 0.91,
-      size.width * 0.54,
-      size.height * 0.85,
+    _drawTree(
+      canvas,
+      Offset(w * 0.82, h * 0.77),
+      w * 0.065,
     );
 
-    orangePath.cubicTo(
-      size.width * 0.73,
-      size.height * 0.79,
-      size.width * 0.86,
-      size.height * 0.72,
-      size.width,
-      size.height * 0.61,
-    );
+    // =========================================================
+    // BRIGHT BLUE WAVE
+    // =========================================================
 
-    orangePath.lineTo(
-      size.width,
-      size.height * 0.73,
-    );
-
-    orangePath.cubicTo(
-      size.width * 0.84,
-      size.height * 0.84,
-      size.width * 0.69,
-      size.height * 0.94,
-      size.width * 0.52,
-      size.height * 0.96,
-    );
-
-    orangePath.cubicTo(
-      size.width * 0.31,
-      size.height,
-      size.width * 0.14,
-      size.height * 0.84,
-      0,
-      size.height * 0.90,
-    );
-
-    orangePath.close();
+    final brightWave = Path()
+      ..moveTo(0, h * 0.80)
+      ..cubicTo(
+        w * 0.20,
+        h * 0.75,
+        w * 0.38,
+        h * 0.98,
+        w * 0.58,
+        h * 0.93,
+      )
+      ..cubicTo(
+        w * 0.78,
+        h * 0.89,
+        w * 0.91,
+        h * 0.78,
+        w,
+        h * 0.70,
+      )
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
 
     canvas.drawPath(
-      orangePath,
-      orangePaint,
+      brightWave,
+      Paint()
+        ..color = const Color(0xFF0D9AF4),
     );
 
-    // ---------------------------------------------------------
+    // =========================================================
     // DARK BLUE WAVE
-    // ---------------------------------------------------------
-    final bluePaint = Paint()
+    // =========================================================
+
+    final darkWave = Path()
+      ..moveTo(0, h * 0.86)
+      ..cubicTo(
+        w * 0.20,
+        h * 0.79,
+        w * 0.39,
+        h * 1.02,
+        w * 0.59,
+        h * 0.96,
+      )
+      ..cubicTo(
+        w * 0.79,
+        h * 0.92,
+        w * 0.91,
+        h * 0.81,
+        w,
+        h * 0.76,
+      )
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+
+    final darkPaint = Paint()
       ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
         colors: [
-          Color(0xFF075D9F),
-          Color(0xFF0A467D),
+          Color(0xFF0756AC),
+          Color(0xFF043F84),
         ],
       ).createShader(
-        Rect.fromLTWH(
-          0,
-          size.height * 0.72,
-          size.width,
-          size.height * 0.28,
-        ),
+        Rect.fromLTWH(0, h * 0.75, w, h * 0.25),
       );
 
-    final bluePath = Path();
+    canvas.drawPath(darkWave, darkPaint);
 
-    bluePath.moveTo(0, size.height * 0.86);
+    // =========================================================
+    // LOWER DEEP BLUE WAVE
+    // =========================================================
 
-    bluePath.cubicTo(
-      size.width * 0.18,
-      size.height * 0.76,
-      size.width * 0.34,
-      size.height * 0.96,
-      size.width * 0.55,
-      size.height * 0.90,
-    );
-
-    bluePath.cubicTo(
-      size.width * 0.76,
-      size.height * 0.85,
-      size.width * 0.88,
-      size.height * 0.73,
-      size.width,
-      size.height * 0.67,
-    );
-
-    bluePath.lineTo(size.width, size.height);
-
-    bluePath.lineTo(0, size.height);
-
-    bluePath.close();
-
-    canvas.drawPath(
-      bluePath,
-      bluePaint,
-    );
-
-    // ---------------------------------------------------------
-    // DARKER BLUE LOWER WAVE
-    // ---------------------------------------------------------
-    final darkBluePaint = Paint()
-      ..color = const Color(0xFF084C86)
-      ..style = PaintingStyle.fill;
-
-    final darkBluePath = Path();
-
-    darkBluePath.moveTo(0, size.height * 0.93);
-
-    darkBluePath.cubicTo(
-      size.width * 0.22,
-      size.height * 0.81,
-      size.width * 0.39,
-      size.height,
-      size.width * 0.60,
-      size.height * 0.93,
-    );
-
-    darkBluePath.cubicTo(
-      size.width * 0.77,
-      size.height * 0.88,
-      size.width * 0.89,
-      size.height * 0.80,
-      size.width,
-      size.height * 0.75,
-    );
-
-    darkBluePath.lineTo(
-      size.width,
-      size.height,
-    );
-
-    darkBluePath.lineTo(
-      0,
-      size.height,
-    );
-
-    darkBluePath.close();
+    final deepWave = Path()
+      ..moveTo(0, h * 0.93)
+      ..cubicTo(
+        w * 0.25,
+        h * 0.84,
+        w * 0.43,
+        h * 1.04,
+        w * 0.64,
+        h * 0.97,
+      )
+      ..cubicTo(
+        w * 0.80,
+        h * 0.92,
+        w * 0.92,
+        h * 0.88,
+        w,
+        h * 0.85,
+      )
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
 
     canvas.drawPath(
-      darkBluePath,
-      darkBluePaint,
+      deepWave,
+      Paint()
+        ..color = const Color(0xFF06498E),
     );
   }
 
   // ===========================================================
-  // BUILDING ILLUSTRATION
+  // CITY SKYLINE
   // ===========================================================
 
-  void _drawBuildings(
-      Canvas canvas,
-      Size size,
-      ) {
+  void _drawSkyline(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+
+    final skylinePaint = Paint()
+      ..color = const Color(0xFFC9E7FA);
+
+    final buildings = [
+      [0.00, 0.60, 0.08, 0.20],
+      [0.08, 0.55, 0.07, 0.25],
+      [0.17, 0.63, 0.08, 0.17],
+      [0.27, 0.57, 0.07, 0.23],
+      [0.35, 0.64, 0.06, 0.16],
+      [0.72, 0.60, 0.07, 0.20],
+      [0.81, 0.54, 0.08, 0.26],
+      [0.91, 0.61, 0.09, 0.19],
+    ];
+
+    for (final building in buildings) {
+      canvas.drawRect(
+        Rect.fromLTWH(
+          w * building[0],
+          h * building[1],
+          w * building[2],
+          h * building[3],
+        ),
+        skylinePaint,
+      );
+    }
+  }
+
+  // ===========================================================
+  // MAIN MODERN PG BUILDING
+  // ===========================================================
+
+  void _drawMainBuilding(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+
     final buildingPaint = Paint()
-      ..color = const Color(0xFFD0E8F6)
-      ..style = PaintingStyle.fill;
+      ..color = const Color(0xFFB5DDF7);
+
+    final sidePaint = Paint()
+      ..color = const Color(0xFF91C9EE);
+
+    final roofPaint = Paint()
+      ..color = const Color(0xFF58A9E8);
 
     final windowPaint = Paint()
-      ..color = const Color(0xFFF4FBFF)
-      ..style = PaintingStyle.fill;
+      ..color = const Color(0xFF75BCEC);
 
-    final baseY = size.height * 0.84;
+    final glassPaint = Paint()
+      ..color = const Color(0xFFDDF3FF);
 
-    // ---------------------------------------------------------
-    // LEFT BUILDING
-    // ---------------------------------------------------------
-    final leftBuildingX = size.width * 0.59;
-    final leftBuildingWidth = size.width * 0.13;
-    final leftBuildingHeight = size.height * 0.25;
+    final double x = w * 0.35;
+    final double y = h * 0.48;
+    final double bw = w * 0.34;
+    final double bh = h * 0.32;
 
-    final leftBuilding = Rect.fromLTWH(
-      leftBuildingX,
-      baseY - leftBuildingHeight,
-      leftBuildingWidth,
-      leftBuildingHeight,
-    );
-
+    // Main building body
     canvas.drawRect(
-      leftBuilding,
+      Rect.fromLTWH(x, y, bw, bh),
       buildingPaint,
     );
 
-    final leftRoof = Path();
-
-    leftRoof.moveTo(
-      leftBuildingX - size.width * 0.018,
-      baseY - leftBuildingHeight,
-    );
-
-    leftRoof.lineTo(
-      leftBuildingX + leftBuildingWidth / 2,
-      baseY - leftBuildingHeight - size.height * 0.055,
-    );
-
-    leftRoof.lineTo(
-      leftBuildingX + leftBuildingWidth + size.width * 0.018,
-      baseY - leftBuildingHeight,
-    );
-
-    leftRoof.close();
-
-    canvas.drawPath(
-      leftRoof,
-      buildingPaint,
-    );
-
-    _drawWindow(
-      canvas,
-      windowPaint,
-      leftBuildingX + leftBuildingWidth * 0.22,
-      baseY - leftBuildingHeight * 0.67,
-      leftBuildingWidth * 0.22,
-      leftBuildingWidth * 0.28,
-    );
-
-    _drawWindow(
-      canvas,
-      windowPaint,
-      leftBuildingX + leftBuildingWidth * 0.58,
-      baseY - leftBuildingHeight * 0.67,
-      leftBuildingWidth * 0.22,
-      leftBuildingWidth * 0.28,
-    );
-
-    _drawWindow(
-      canvas,
-      windowPaint,
-      leftBuildingX + leftBuildingWidth * 0.22,
-      baseY - leftBuildingHeight * 0.35,
-      leftBuildingWidth * 0.22,
-      leftBuildingWidth * 0.28,
-    );
-
-    // ---------------------------------------------------------
-    // CENTER MAIN BUILDING
-    // ---------------------------------------------------------
-    final centerBuildingX = size.width * 0.72;
-    final centerBuildingWidth = size.width * 0.16;
-    final centerBuildingHeight = size.height * 0.38;
-
-    final centerBuilding = Rect.fromLTWH(
-      centerBuildingX,
-      baseY - centerBuildingHeight,
-      centerBuildingWidth,
-      centerBuildingHeight,
-    );
-
+    // Side building
     canvas.drawRect(
-      centerBuilding,
-      buildingPaint,
+      Rect.fromLTWH(
+        x + bw,
+        y + h * 0.045,
+        w * 0.13,
+        bh - h * 0.045,
+      ),
+      sidePaint,
     );
 
-    final centerRoof = Path();
+    // Main roof
+    final roofPath = Path()
+      ..moveTo(x - w * 0.025, y)
+      ..lineTo(x + bw * 0.50, y - h * 0.065)
+      ..lineTo(x + bw + w * 0.025, y)
+      ..lineTo(x + bw + w * 0.025, y + h * 0.025)
+      ..lineTo(x + bw * 0.50, y - h * 0.040)
+      ..lineTo(x - w * 0.025, y + h * 0.025)
+      ..close();
 
-    centerRoof.moveTo(
-      centerBuildingX - size.width * 0.025,
-      baseY - centerBuildingHeight,
-    );
+    canvas.drawPath(roofPath, roofPaint);
 
-    centerRoof.lineTo(
-      centerBuildingX + centerBuildingWidth / 2,
-      baseY - centerBuildingHeight - size.height * 0.075,
-    );
+    // Floor separators
+    for (int i = 1; i <= 2; i++) {
+      final double floorY = y + bh * (i / 3);
 
-    centerRoof.lineTo(
-      centerBuildingX + centerBuildingWidth + size.width * 0.025,
-      baseY - centerBuildingHeight,
-    );
+      canvas.drawRect(
+        Rect.fromLTWH(
+          x,
+          floorY,
+          bw,
+          h * 0.008,
+        ),
+        roofPaint,
+      );
+    }
 
-    centerRoof.close();
-
-    canvas.drawPath(
-      centerRoof,
-      buildingPaint,
-    );
-
-    // Center building windows
+    // Windows
     for (int row = 0; row < 3; row++) {
       for (int column = 0; column < 2; column++) {
-        _drawWindow(
-          canvas,
+        final double wx =
+            x + bw * (0.15 + column * 0.45);
+
+        final double wy =
+            y + bh * (0.10 + row * 0.30);
+
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              wx,
+              wy,
+              bw * 0.25,
+              bh * 0.16,
+            ),
+            const Radius.circular(2),
+          ),
           windowPaint,
-          centerBuildingX +
-              centerBuildingWidth * 0.20 +
-              column * centerBuildingWidth * 0.42,
-          baseY -
-              centerBuildingHeight * 0.78 +
-              row * centerBuildingHeight * 0.22,
-          centerBuildingWidth * 0.20,
-          centerBuildingWidth * 0.25,
+        );
+
+        canvas.drawRect(
+          Rect.fromLTWH(
+            wx + bw * 0.025,
+            wy + bh * 0.015,
+            bw * 0.20,
+            bh * 0.13,
+          ),
+          glassPaint,
         );
       }
     }
 
-    // ---------------------------------------------------------
-    // RIGHT BUILDING
-    // ---------------------------------------------------------
-    final rightBuildingX = size.width * 0.84;
-    final rightBuildingWidth = size.width * 0.12;
-    final rightBuildingHeight = size.height * 0.28;
-
-    final rightBuilding = Rect.fromLTWH(
-      rightBuildingX,
-      baseY - rightBuildingHeight,
-      rightBuildingWidth,
-      rightBuildingHeight,
+    // Main entrance
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          x + bw * 0.36,
+          y + bh * 0.78,
+          bw * 0.28,
+          bh * 0.22,
+        ),
+        const Radius.circular(3),
+      ),
+      roofPaint,
     );
-
-    canvas.drawRect(
-      rightBuilding,
-      buildingPaint,
-    );
-
-    final rightRoof = Path();
-
-    rightRoof.moveTo(
-      rightBuildingX - size.width * 0.015,
-      baseY - rightBuildingHeight,
-    );
-
-    rightRoof.lineTo(
-      rightBuildingX + rightBuildingWidth / 2,
-      baseY - rightBuildingHeight - size.height * 0.055,
-    );
-
-    rightRoof.lineTo(
-      rightBuildingX + rightBuildingWidth + size.width * 0.015,
-      baseY - rightBuildingHeight,
-    );
-
-    rightRoof.close();
-
-    canvas.drawPath(
-      rightRoof,
-      buildingPaint,
-    );
-
-    _drawWindow(
-      canvas,
-      windowPaint,
-      rightBuildingX + rightBuildingWidth * 0.20,
-      baseY - rightBuildingHeight * 0.70,
-      rightBuildingWidth * 0.22,
-      rightBuildingWidth * 0.28,
-    );
-
-    _drawWindow(
-      canvas,
-      windowPaint,
-      rightBuildingX + rightBuildingWidth * 0.58,
-      baseY - rightBuildingHeight * 0.70,
-      rightBuildingWidth * 0.22,
-      rightBuildingWidth * 0.28,
-    );
-
-    _drawWindow(
-      canvas,
-      windowPaint,
-      rightBuildingX + rightBuildingWidth * 0.20,
-      baseY - rightBuildingHeight * 0.39,
-      rightBuildingWidth * 0.22,
-      rightBuildingWidth * 0.28,
-    );
-
-    // ---------------------------------------------------------
-    // SMALL TREE
-    // ---------------------------------------------------------
-    final treeTrunkPaint = Paint()
-      ..color = const Color(0xFFBCDDED)
-      ..style = PaintingStyle.fill;
-
-    final treeLeafPaint = Paint()
-      ..color = const Color(0xFFC7E4F3)
-      ..style = PaintingStyle.fill;
-
-    final treeX = size.width * 0.55;
-    final treeBaseY = baseY;
 
     canvas.drawRect(
       Rect.fromLTWH(
-        treeX - 2,
-        treeBaseY - size.height * 0.15,
-        4,
-        size.height * 0.15,
+        x + bw * 0.39,
+        y + bh * 0.81,
+        bw * 0.22,
+        bh * 0.19,
       ),
-      treeTrunkPaint,
+      glassPaint,
     );
 
-    canvas.drawCircle(
-      Offset(
-        treeX,
-        treeBaseY - size.height * 0.18,
-      ),
-      size.width * 0.035,
-      treeLeafPaint,
-    );
-
-    canvas.drawCircle(
-      Offset(
-        treeX - size.width * 0.025,
-        treeBaseY - size.height * 0.14,
-      ),
-      size.width * 0.038,
-      treeLeafPaint,
-    );
-
-    canvas.drawCircle(
-      Offset(
-        treeX + size.width * 0.025,
-        treeBaseY - size.height * 0.14,
-      ),
-      size.width * 0.038,
-      treeLeafPaint,
-    );
+    // Side building windows
+    for (int i = 0; i < 2; i++) {
+      canvas.drawRect(
+        Rect.fromLTWH(
+          x + bw + w * 0.035,
+          y + h * (0.10 + i * 0.09),
+          w * 0.06,
+          h * 0.045,
+        ),
+        glassPaint,
+      );
+    }
   }
 
-  void _drawWindow(
+  // ===========================================================
+  // TREE ILLUSTRATION
+  // ===========================================================
+
+  void _drawTree(
       Canvas canvas,
-      Paint paint,
-      double left,
-      double top,
-      double width,
-      double height,
+      Offset position,
+      double radius,
       ) {
+    final trunkPaint = Paint()
+      ..color = const Color(0xFF69B4E7);
+
+    final leafPaint = Paint()
+      ..color = const Color(0xFF55A9E7);
+
+    // Tree trunk
     canvas.drawRect(
       Rect.fromLTWH(
-        left,
-        top,
-        width,
-        height,
+        position.dx - radius * 0.10,
+        position.dy - radius * 1.8,
+        radius * 0.20,
+        radius * 1.8,
       ),
-      paint,
+      trunkPaint,
+    );
+
+    // Tree leaves
+    canvas.drawCircle(
+      Offset(
+        position.dx,
+        position.dy - radius * 2.5,
+      ),
+      radius,
+      leafPaint,
+    );
+
+    canvas.drawCircle(
+      Offset(
+        position.dx - radius * 0.65,
+        position.dy - radius * 1.9,
+      ),
+      radius * 0.85,
+      leafPaint,
+    );
+
+    canvas.drawCircle(
+      Offset(
+        position.dx + radius * 0.65,
+        position.dy - radius * 1.9,
+      ),
+      radius * 0.85,
+      leafPaint,
     );
   }
 
