@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,14 +6,23 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/data/room_store.dart';
 
 class ResidentDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> student;
 
-  const ResidentDetailsScreen({super.key, required this.student});
+  // ROOMS USED TO SHOW THE AVAILABLE ROOMS AND BEDS WHILE EDITING STAY DETAILS.
+  final List<Map<String, dynamic>> rooms;
+
+  const ResidentDetailsScreen({
+    super.key,
+    required this.student,
+    this.rooms = const [],
+  });
 
   @override
-  State<ResidentDetailsScreen> createState() => _ResidentDetailsScreenState();
+  State<ResidentDetailsScreen> createState() =>
+      _ResidentDetailsScreenState();
 }
 
 class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
@@ -24,7 +34,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     super.initState();
     _student = Map<String, dynamic>.from(widget.student);
 
-    // AUTO-DETECT THE DATE OF JOINING WHEN IT IS NOT SAVED YET.
     if ('${_student['joiningDate'] ?? ''}'.trim().isEmpty) {
       _student['joiningDate'] = _currentDate();
     }
@@ -34,18 +43,14 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   // HELPERS
   // ------------------------------------------------------------
 
-  // WRITES THE EDITED DETAILS BACK INTO THE ORIGINAL RESIDENT RECORD,
-  // SO EVERY OTHER SCREEN (RESIDENTS, PAYMENTS, ROOMS) SEES THE CHANGES.
   void _syncToOriginal() {
     try {
       widget.student.addAll(_student);
     } catch (_) {
-      // THE ORIGINAL MAP CANNOT BE MODIFIED. THE UPDATED DETAILS ARE STILL
-      // RETURNED TO THE PREVIOUS SCREEN WHEN THIS SCREEN CLOSES.
+      // UPDATED DETAILS ARE STILL RETURNED WHEN THIS SCREEN CLOSES.
     }
   }
 
-  // Today's date in DD/MM/YYYY format.
   String _currentDate() {
     final DateTime now = DateTime.now();
 
@@ -54,7 +59,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
         '${now.year}';
   }
 
-  // Current month in yyyy-MM format.
   String _currentMonthKey() {
     final DateTime now = DateTime.now();
 
@@ -90,10 +94,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   // ------------------------------------------------------------
-  // DOCUMENTS (SAVED FROM THE ADD RESIDENT DOCUMENTS STEP)
+  // DOCUMENTS
   // ------------------------------------------------------------
 
-  // Reads a file path from a String or from a Map holding the path.
   String _pathFrom(dynamic value) {
     if (value is String) return value.trim();
 
@@ -105,7 +108,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return '';
   }
 
-  // Turns a stored key such as "aadhaarPath" into a readable label.
   String _documentLabel(String key) {
     final String lower = key.toLowerCase();
 
@@ -122,7 +124,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return '${cleaned[0].toUpperCase()}${cleaned.substring(1)}';
   }
 
-  // All documents saved for this resident as label -> file path.
   List<MapEntry<String, String>> _documents() {
     final List<MapEntry<String, String>> list = [];
 
@@ -134,13 +135,11 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       }
     }
 
-    // IDENTITY DOCUMENT SAVED BY THE DOCUMENTS STEP.
     add(
       _documentLabel('${_student['documentType'] ?? ''}'),
       _student['documentPath'],
     );
 
-    // FALLBACKS FOR OLDER RECORDS.
     if (list.isEmpty) {
       final dynamic docs =
           _student['documents'] ?? _student['residentDocuments'];
@@ -164,7 +163,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       }
     }
 
-    // FALLBACK FOR RECORDS THAT SAVE EACH DOCUMENT UNDER ITS OWN KEY.
     if (list.isEmpty) {
       add('Aadhaar Card', _student['aadhaarPath'] ?? _student['aadhaarImage']);
       add('PAN Card', _student['panPath'] ?? _student['panImage']);
@@ -174,7 +172,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return list;
   }
 
-  // Details extracted from the uploaded identity document.
   List<MapEntry<String, String>> _documentDetails() {
     final dynamic details = _student['documentDetails'];
 
@@ -193,7 +190,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return list;
   }
 
-  // Turns a stored detail key such as "fatherName" into "Father Name".
   String _formatLabel(String key) {
     final String spaced = key
         .replaceAll('_', ' ')
@@ -223,15 +219,12 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   // PAYMENT CALCULATIONS
   // ------------------------------------------------------------
 
-  // Rent paid for the CURRENT month.
-  // Reads the monthly payment record maintained by PaymentScreen.
-  // If monthly records exist, a new month starts with zero paid.
-  // Older records without monthly payment data use the aggregate fields.
   double _rentPaid() {
     final dynamic monthlyPayments = _student['monthlyRentPayments'];
 
     if (monthlyPayments is Map && monthlyPayments.isNotEmpty) {
-      final dynamic currentMonthPayment = monthlyPayments[_currentMonthKey()];
+      final dynamic currentMonthPayment =
+      monthlyPayments[_currentMonthKey()];
 
       if (currentMonthPayment == null) return 0;
 
@@ -255,7 +248,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
         0;
   }
 
-  // Remaining rent = monthly rent - rent paid.
   double? _remainingAmount() {
     final double? rent = _toNumber(
       _student['rent'] ?? _student['monthlyRent'] ?? _student['rentAmount'],
@@ -268,13 +260,10 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return remaining > 0 ? remaining : 0;
   }
 
-  // Security deposit already paid.
-  // PaymentScreen manages and updates this amount.
   double _depositPaid() {
     return _toNumber(_student['depositPaid'] ?? _student['paidDeposit']) ?? 0;
   }
 
-  // Remaining security deposit = total deposit - deposit paid.
   double? _remainingDeposit() {
     final double? deposit = _toNumber(
       _student['deposit'] ?? _student['depositAmount'],
@@ -287,7 +276,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return remaining > 0 ? remaining : 0;
   }
 
-  // Total outstanding = remaining rent + remaining security deposit.
   double _totalOutstanding() {
     return (_remainingAmount() ?? 0) + (_remainingDeposit() ?? 0);
   }
@@ -301,7 +289,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   String _getInitials(String name) {
     final parts = name.trim().split(' ');
 
-    if (parts.length >= 2 && parts.first.isNotEmpty && parts.last.isNotEmpty) {
+    if (parts.length >= 2 &&
+        parts.first.isNotEmpty &&
+        parts.last.isNotEmpty) {
       return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
     }
 
@@ -332,8 +322,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Could not pick image')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not pick image')),
+      );
     }
   }
 
@@ -428,6 +419,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
         return _EditSheet(
           title: title,
           fields: fields,
+          rooms: widget.rooms.isNotEmpty ? widget.rooms : RoomStore.rooms,
           initialValues: {
             for (final f in fields)
               f.key: (_student[f.key] ?? '').toString(),
@@ -774,7 +766,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                       Text(
                         canOpen
                             ? 'Tap to view'
-                            : (fileExists ? 'Document uploaded' : 'File not found'),
+                            : (fileExists
+                            ? 'Document uploaded'
+                            : 'File not found'),
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: AppColors.textSecondary,
@@ -799,7 +793,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   // ------------------------------------------------------------
-  // DOCUMENT SECTION ROWS (DOCUMENT + EXTRACTED DETAILS)
+  // DOCUMENT SECTION ROWS
   // ------------------------------------------------------------
 
   List<Widget> _buildDocumentSectionRows({
@@ -877,19 +871,16 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final double? remaining = _remainingAmount();
-    final double? remainingDeposit = _remainingDeposit();
     final List<MapEntry<String, String>> documents = _documents();
-    final List<MapEntry<String, String>> documentDetails = _documentDetails();
+    final List<MapEntry<String, String>> documentDetails =
+    _documentDetails();
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
 
-        // MAKE SURE THE ORIGINAL RECORD HOLDS THE LATEST DETAILS.
         _syncToOriginal();
-
         Navigator.pop(context, _student);
       },
       child: Scaffold(
@@ -903,7 +894,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
           foregroundColor: AppColors.textWhite,
           elevation: 0,
           shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(20),
+            ),
           ),
         ),
         body: SafeArea(
@@ -922,7 +915,11 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                   onEdit: () => _editSection(
                     title: 'Personal Information',
                     fields: const [
-                      _EditField('name', 'Full Name', Icons.badge_outlined),
+                      _EditField(
+                        'name',
+                        'Full Name',
+                        Icons.badge_outlined,
+                      ),
                       _EditField(
                         'phone',
                         'Mobile Number',
@@ -930,8 +927,18 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                         keyboardType: TextInputType.phone,
                         maxLength: 10,
                       ),
-                      _EditField('dob', 'Date of Birth', Icons.cake_outlined),
-                      _EditField('gender', 'Gender', Icons.wc_outlined),
+                      _EditField(
+                        'dob',
+                        'Date of Birth',
+                        Icons.cake_outlined,
+                        type: _FieldType.dateOfBirth,
+                      ),
+                      _EditField(
+                        'gender',
+                        'Gender',
+                        Icons.wc_outlined,
+                        type: _FieldType.gender,
+                      ),
                     ],
                   ),
                   rows: [
@@ -967,12 +974,23 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                   onEdit: () => _editSection(
                     title: 'Stay Details',
                     fields: const [
-                      _EditField('room', 'Room', Icons.meeting_room_outlined),
-                      _EditField('bed', 'Bed', Icons.bed_outlined),
+                      _EditField(
+                        'room',
+                        'Room',
+                        Icons.meeting_room_outlined,
+                        type: _FieldType.room,
+                      ),
+                      _EditField(
+                        'bed',
+                        'Bed',
+                        Icons.bed_outlined,
+                        type: _FieldType.bed,
+                      ),
                       _EditField(
                         'joiningDate',
                         'Date of Joining (DD/MM/YYYY)',
                         Icons.event_available_outlined,
+                        type: _FieldType.joiningDate,
                       ),
                     ],
                   ),
@@ -980,12 +998,18 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                     _buildRow(
                       icon: Icons.meeting_room_outlined,
                       label: 'Room',
-                      value: _text(_student['room'], fallback: 'Not assigned'),
+                      value: _text(
+                        _student['room'],
+                        fallback: 'Not assigned',
+                      ),
                     ),
                     _buildRow(
                       icon: Icons.bed_outlined,
                       label: 'Bed',
-                      value: _text(_student['bed'], fallback: 'Not assigned'),
+                      value: _text(
+                        _student['bed'],
+                        fallback: 'Not assigned',
+                      ),
                     ),
                     _buildRow(
                       icon: Icons.event_available_outlined,
@@ -998,8 +1022,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                 const SizedBox(height: 16),
 
                 // PAYMENT DETAILS
-                // Only monthly rent and security deposit are shown.
-                // Actual payments are managed by the PaymentScreen.
                 _buildSection(
                   icon: Icons.account_balance_wallet_outlined,
                   title: 'Payment Details',
@@ -1043,8 +1065,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                 const SizedBox(height: 16),
 
                 // DOCUMENTS
-                // Shows the document uploaded while adding the resident
-                // together with the details extracted from it.
                 _buildSection(
                   icon: Icons.folder_open_outlined,
                   title: 'Documents',
@@ -1066,12 +1086,22 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 // EDIT FIELD MODEL
 // ------------------------------------------------------------
 
+enum _FieldType {
+  text,
+  dateOfBirth,
+  joiningDate,
+  gender,
+  room,
+  bed,
+}
+
 class _EditField {
   final String key;
   final String label;
   final IconData icon;
   final TextInputType keyboardType;
   final int? maxLength;
+  final _FieldType type;
 
   const _EditField(
       this.key,
@@ -1079,22 +1109,25 @@ class _EditField {
       this.icon, {
         this.keyboardType = TextInputType.text,
         this.maxLength,
+        this.type = _FieldType.text,
       });
 }
 
 // ------------------------------------------------------------
-// EDIT SHEET (owns and disposes its own controllers)
+// EDIT SHEET
 // ------------------------------------------------------------
 
 class _EditSheet extends StatefulWidget {
   final String title;
   final List<_EditField> fields;
   final Map<String, String> initialValues;
+  final List<Map<String, dynamic>> rooms;
 
   const _EditSheet({
     required this.title,
     required this.fields,
     required this.initialValues,
+    this.rooms = const [],
   });
 
   @override
@@ -1104,13 +1137,17 @@ class _EditSheet extends StatefulWidget {
 class _EditSheetState extends State<_EditSheet> {
   late final Map<String, TextEditingController> _controllers;
 
+  static const List<String> _genders = ['Male', 'Female', 'Other'];
+
   @override
   void initState() {
     super.initState();
 
     _controllers = {
       for (final f in widget.fields)
-        f.key: TextEditingController(text: widget.initialValues[f.key] ?? ''),
+        f.key: TextEditingController(
+          text: widget.initialValues[f.key] ?? '',
+        ),
     };
   }
 
@@ -1121,6 +1158,505 @@ class _EditSheetState extends State<_EditSheet> {
     }
 
     super.dispose();
+  }
+
+  // ----------------------------------------------------------
+  // DATE HELPERS
+  // ----------------------------------------------------------
+
+  String _formatDate(DateTime date) {
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.year}';
+  }
+
+  DateTime? _parseDate(String text) {
+    final List<String> parts = text.trim().split('/');
+
+    if (parts.length != 3) return null;
+
+    final int? day = int.tryParse(parts[0]);
+    final int? month = int.tryParse(parts[1]);
+    final int? year = int.tryParse(parts[2]);
+
+    if (day == null || month == null || year == null) return null;
+
+    try {
+      final DateTime date = DateTime(year, month, day);
+
+      if (date.day != day || date.month != month || date.year != year) {
+        return null;
+      }
+
+      return date;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _pickDate(_EditField field) async {
+    final DateTime now = DateTime.now();
+    final bool isDob = field.type == _FieldType.dateOfBirth;
+
+    final DateTime firstDate = isDob ? DateTime(1940) : DateTime(2000);
+    final DateTime lastDate =
+    isDob ? now : DateTime(now.year + 1, 12, 31);
+
+    DateTime initial = _parseDate(_controllers[field.key]!.text) ??
+        (isDob
+            ? DateTime(now.year - 20, now.month, now.day)
+            : now);
+
+    if (initial.isBefore(firstDate)) initial = firstDate;
+    if (initial.isAfter(lastDate)) initial = lastDate;
+
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: isDob ? 'Select Date of Birth' : 'Select Date of Joining',
+    );
+
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _controllers[field.key]!.text = _formatDate(picked);
+    });
+  }
+
+  // ----------------------------------------------------------
+  // ROOM + BED HELPERS
+  // ----------------------------------------------------------
+
+  String? get _roomKey {
+    for (final f in widget.fields) {
+      if (f.type == _FieldType.room) return f.key;
+    }
+    return null;
+  }
+
+  String? get _bedKey {
+    for (final f in widget.fields) {
+      if (f.type == _FieldType.bed) return f.key;
+    }
+    return null;
+  }
+
+  String _roomName(Map<String, dynamic> room) {
+    return '${room['room'] ?? room['roomNumber'] ?? room['number'] ?? room['name'] ?? ''}'
+        .trim();
+  }
+
+  // SUPPORT LISTS CONTAINING STRINGS, NUMBERS OR BED MAPS.
+  List<String> _stringList(dynamic value) {
+    if (value is! List) return [];
+
+    return value
+        .map((e) {
+      if (e is Map) {
+        return '${e['bed'] ?? e['bedNumber'] ?? e['number'] ?? e['name'] ?? ''}'
+            .trim();
+      }
+
+      return '$e'.trim();
+    })
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  // "2" AND "Bed 2" REFER TO THE SAME BED.
+  String _normalizeBed(String bed) {
+    return bed.trim().toLowerCase().replaceFirst(
+      RegExp(r'^bed\s*'),
+      '',
+    );
+  }
+
+  // RETURNS FREE BEDS, INCLUDING THE CURRENT RESIDENT'S OWN BED.
+  List<String> _availableBeds(Map<String, dynamic> room) {
+    final String name = _roomName(room);
+
+    final String ownRoom =
+    (widget.initialValues[_roomKey ?? ''] ?? '').trim();
+    final String ownBed =
+    (widget.initialValues[_bedKey ?? ''] ?? '').trim();
+
+    final dynamic bedsValue = room['beds'] ??
+        room['bedNumbers'] ??
+        room['totalBeds'] ??
+        room['capacity'];
+
+    final dynamic availableValue = room['availableBeds'];
+    final dynamic occupiedValue = room['occupiedBeds'];
+
+    List<String> allBeds = [];
+
+    if (bedsValue is List) {
+      allBeds = _stringList(bedsValue);
+    } else {
+      final int total = int.tryParse('$bedsValue'.trim()) ?? 0;
+
+      if (total > 0) {
+        allBeds = List<String>.generate(
+          total,
+              (i) => 'Bed ${i + 1}',
+        );
+      }
+    }
+
+    // SUPPORT NUMERIC AVAILABLE-BED COUNTS.
+    if (allBeds.isEmpty && availableValue is num && availableValue > 0) {
+      allBeds = List<String>.generate(
+        availableValue.toInt(),
+            (i) => 'Bed ${i + 1}',
+      );
+    }
+
+    final List<String> occupied = _stringList(occupiedValue);
+
+    final int occupiedCount =
+        int.tryParse('${room['occupied'] ?? ''}'.trim()) ??
+            int.tryParse('${room['occupiedCount'] ?? ''}'.trim()) ??
+            0;
+
+    List<String> freeBeds;
+
+    // WHEN EXPLICIT AVAILABLE-BED NAMES EXIST, USE THEM DIRECTLY.
+    if (availableValue is List) {
+      freeBeds = _stringList(availableValue);
+    } else if (allBeds.isNotEmpty) {
+      freeBeds = allBeds.where((bed) {
+        return !occupied.any(
+              (occupiedBed) =>
+          _normalizeBed(occupiedBed) == _normalizeBed(bed),
+        );
+      }).toList();
+
+      // USE OCCUPIED COUNT WHEN OCCUPIED BED NAMES ARE NOT AVAILABLE.
+      if (occupied.isEmpty && occupiedCount > 0) {
+        final int freeCount =
+        (allBeds.length - occupiedCount).clamp(0, allBeds.length);
+
+        freeBeds = freeCount == 0
+            ? []
+            : allBeds.take(freeCount).toList();
+      }
+    } else {
+      freeBeds = [];
+    }
+
+    // KEEP THE CURRENT RESIDENT'S OWN BED AVAILABLE FOR EDITING.
+    if (name == ownRoom && ownBed.isNotEmpty) {
+      final bool alreadyIncluded = freeBeds.any(
+            (bed) => _normalizeBed(bed) == _normalizeBed(ownBed),
+      );
+
+      if (!alreadyIncluded) {
+        freeBeds.insert(0, ownBed);
+      }
+    }
+
+    return freeBeds;
+  }
+
+  // SHOW ALL ROOMS WITH VACANT BEDS, PLUS THE CURRENT ROOM.
+  List<Map<String, dynamic>> _availableRooms() {
+    final String ownRoom =
+    (widget.initialValues[_roomKey ?? ''] ?? '').trim();
+
+    return widget.rooms.where((room) {
+      final String name = _roomName(room);
+
+      if (name.isEmpty) return false;
+
+      // THE CURRENT ROOM MUST REMAIN SELECTABLE.
+      if (name == ownRoom) return true;
+
+      // OTHER ROOMS ARE SHOWN IF THEY HAVE FREE BEDS.
+      return _availableBeds(room).isNotEmpty;
+    }).toList();
+  }
+
+  Map<String, dynamic>? _roomByName(String name) {
+    for (final room in widget.rooms) {
+      if (_roomName(room) == name) return room;
+    }
+    return null;
+  }
+
+  // ----------------------------------------------------------
+  // FIELD WIDGETS
+  // ----------------------------------------------------------
+
+  InputDecoration _decoration(_EditField f, {Widget? suffixIcon}) {
+    return InputDecoration(
+      labelText: f.label,
+      counterText: '',
+      prefixIcon: Icon(f.icon, color: AppColors.primaryBlue),
+      suffixIcon: suffixIcon,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+    );
+  }
+
+  Widget _label(_EditField f) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(f.icon, size: 20, color: AppColors.primaryBlue),
+          const SizedBox(width: 10),
+          Text(
+            f.label,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.darkTextBlue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextField(_EditField f) {
+    return TextField(
+      controller: _controllers[f.key],
+      keyboardType: f.keyboardType,
+      maxLength: f.maxLength,
+      inputFormatters: f.keyboardType == TextInputType.phone
+          ? [FilteringTextInputFormatter.digitsOnly]
+          : null,
+      decoration: _decoration(f),
+    );
+  }
+
+  Widget _buildDateField(_EditField f) {
+    return TextField(
+      controller: _controllers[f.key],
+      readOnly: true,
+      onTap: () => _pickDate(f),
+      decoration: _decoration(
+        f,
+        suffixIcon: IconButton(
+          icon: const Icon(
+            Icons.calendar_month_outlined,
+            color: AppColors.primaryBlue,
+          ),
+          onPressed: () => _pickDate(f),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGenderField(_EditField f) {
+    final String current = _controllers[f.key]!.text.trim().toLowerCase();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(f),
+        Row(
+          children: _genders.map((gender) {
+            final bool selected = current == gender.toLowerCase();
+
+            return Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  setState(() {
+                    _controllers[f.key]!.text = gender;
+                  });
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        size: 22,
+                        color: selected
+                            ? AppColors.primaryBlue
+                            : AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          gender,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: AppColors.darkTextBlue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _chip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: selected ? AppColors.textWhite : AppColors.darkTextBlue,
+        ),
+      ),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: AppColors.primaryBlue,
+      backgroundColor: AppColors.surface,
+      side: BorderSide(
+        color: selected ? AppColors.primaryBlue : AppColors.border,
+      ),
+      onSelected: (_) => onTap(),
+    );
+  }
+
+  Widget _hint(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 12.5,
+        color: AppColors.textSecondary,
+      ),
+    );
+  }
+
+  // AVAILABLE ROOMS.
+  Widget _buildRoomField(_EditField f) {
+    final List<Map<String, dynamic>> rooms = _availableRooms();
+    final String selectedRoom = _controllers[f.key]!.text.trim();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(f),
+        if (rooms.isEmpty)
+          _hint('No rooms available')
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: rooms.map((room) {
+              final String name = _roomName(room);
+
+              return _chip(
+                label: '$name  •  ${_availableBeds(room).length} free',
+                selected: name == selectedRoom,
+                onTap: () {
+                  setState(() {
+                    _controllers[f.key]!.text = name;
+
+                    // CLEAR THE BED IF IT IS NOT AVAILABLE IN THE NEW ROOM.
+                    final String? bedKey = _bedKey;
+
+                    if (bedKey != null) {
+                      final String bed =
+                      _controllers[bedKey]!.text.trim();
+
+                      if (!_availableBeds(room).any(
+                            (availableBed) =>
+                        _normalizeBed(availableBed) ==
+                            _normalizeBed(bed),
+                      )) {
+                        _controllers[bedKey]!.text = '';
+                      }
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+      ],
+    );
+  }
+
+  // AVAILABLE BEDS OF THE SELECTED ROOM.
+  Widget _buildBedField(_EditField f) {
+    final String? roomKey = _roomKey;
+
+    final String selectedRoom =
+    roomKey == null ? '' : _controllers[roomKey]!.text.trim();
+
+    final Map<String, dynamic>? room =
+    selectedRoom.isEmpty ? null : _roomByName(selectedRoom);
+
+    final String selectedBed = _controllers[f.key]!.text.trim();
+
+    Widget content;
+
+    if (widget.rooms.isEmpty) {
+      content = _hint('No beds available');
+    } else if (room == null) {
+      content = _hint('Select a room first');
+    } else {
+      final List<String> beds = _availableBeds(room);
+
+      content = beds.isEmpty
+          ? _hint('No beds available in this room')
+          : Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: beds.map((bed) {
+          final bool selected =
+              _normalizeBed(bed) == _normalizeBed(selectedBed);
+
+          return _chip(
+            label: bed,
+            selected: selected,
+            onTap: () {
+              setState(() {
+                _controllers[f.key]!.text = bed;
+              });
+            },
+          );
+        }).toList(),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(f),
+        content,
+      ],
+    );
+  }
+
+  Widget _buildField(_EditField f) {
+    switch (f.type) {
+      case _FieldType.dateOfBirth:
+      case _FieldType.joiningDate:
+        return _buildDateField(f);
+      case _FieldType.gender:
+        return _buildGenderField(f);
+      case _FieldType.room:
+        return _buildRoomField(f);
+      case _FieldType.bed:
+        return _buildBedField(f);
+      case _FieldType.text:
+        return _buildTextField(f);
+    }
   }
 
   @override
@@ -1149,22 +1685,7 @@ class _EditSheetState extends State<_EditSheet> {
             ...widget.fields.map(
                   (f) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: TextField(
-                  controller: _controllers[f.key],
-                  keyboardType: f.keyboardType,
-                  maxLength: f.maxLength,
-                  inputFormatters: f.keyboardType == TextInputType.phone
-                      ? [FilteringTextInputFormatter.digitsOnly]
-                      : null,
-                  decoration: InputDecoration(
-                    labelText: f.label,
-                    counterText: '',
-                    prefixIcon: Icon(f.icon, color: AppColors.primaryBlue),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
+                child: _buildField(f),
               ),
             ),
             const SizedBox(height: 4),

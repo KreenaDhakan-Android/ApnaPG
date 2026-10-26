@@ -4,7 +4,14 @@ import 'package:apna_pg/core/constants/app_colors.dart';
 class AddExpenseScreen extends StatefulWidget {
   final List<String> categories;
 
-  const AddExpenseScreen({super.key, required this.categories});
+  // WHEN AN EXPENSE IS GIVEN, THE SCREEN OPENS IN EDIT MODE WITH ITS DETAILS.
+  final Expense? initialExpense;
+
+  const AddExpenseScreen({
+    super.key,
+    required this.categories,
+    this.initialExpense,
+  });
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -44,7 +51,32 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     if (_categories.isNotEmpty) {
       _newCategory = _categories.first;
     }
+
+    // EDIT MODE: FILL THE FORM WITH THE EXPENSE THAT IS BEING EDITED.
+    final expense = widget.initialExpense;
+
+    if (expense != null) {
+      _titleController.text = expense.title;
+
+      _amountController.text = expense.amount == expense.amount.roundToDouble()
+          ? expense.amount.toInt().toString()
+          : expense.amount.toString();
+
+      _notesController.text = expense.notes;
+
+      if (!_categories.any((item) => item == expense.category)) {
+        _categories.add(expense.category);
+      }
+
+      _newCategory = expense.category;
+
+      _newExpenseDate = expense.date;
+
+      _newExpensePaid = expense.isPaid;
+    }
   }
+
+  bool get _isEditing => widget.initialExpense != null;
 
   @override
   void dispose() {
@@ -118,21 +150,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: AppColors.textSecondary, size: 20),
+      prefixIcon: Icon(icon, color: AppColors.primaryBlue, size: 21),
       filled: true,
       fillColor: AppColors.background,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
       hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppColors.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppColors.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
       ),
     );
@@ -144,14 +176,27 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   Widget _fieldLabel(String label) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        ),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 16,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -187,7 +232,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     }
 
     final alreadyExists = _categories.any(
-      (item) => item.toLowerCase() == category.toLowerCase(),
+          (item) => item.toLowerCase() == category.toLowerCase(),
     );
 
     if (alreadyExists) {
@@ -216,325 +261,551 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.primaryBlue,
+        foregroundColor: AppColors.textWhite,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: 72,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(24),
+            ),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.primaryBlue,
+                AppColors.primaryBlue.withOpacity(0.78),
+              ],
+            ),
+          ),
+        ),
         leading: IconButton(
           onPressed: () {
             Navigator.pop(context);
           },
           icon: const Icon(
             Icons.arrow_back_rounded,
-            color: AppColors.textPrimary,
+            color: AppColors.textWhite,
           ),
         ),
-        title: const Text(
-          'Add New Expense',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _isEditing ? 'Edit Expense' : 'Add New Expense',
+              style: const TextStyle(
+                color: AppColors.textWhite,
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              _isEditing
+                  ? 'Update the details of this expense.'
+                  : 'Enter the details of your PG expense.',
+              style: const TextStyle(
+                color: AppColors.textWhite,
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
         ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Add New Expense',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
-              ),
-
-              const SizedBox(height: 6),
-
-              const Text(
-                'Enter the details of your PG expense.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-
-              const SizedBox(height: 22),
-
-              // ==================================================
-              // EXPENSE NAME
-              // ==================================================
-              _fieldLabel('Expense Name'),
-
-              TextField(
-                controller: _titleController,
-                textCapitalization: TextCapitalization.words,
-                decoration: _inputDecoration(
-                  hint: 'e.g. Electricity Bill',
-                  icon: Icons.receipt_long_rounded,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // ==================================================
-              // AMOUNT
-              // ==================================================
-              _fieldLabel('Amount (₹)'),
-
-              TextField(
-                controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: _inputDecoration(
-                  hint: 'Enter amount',
-                  icon: Icons.currency_rupee_rounded,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // ==================================================
-              // CATEGORY
-              // ==================================================
-              _fieldLabel('Category'),
-
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _newCategory.isNotEmpty ? _newCategory : null,
-                      isExpanded: true,
-                      menuMaxHeight: 300,
-                      decoration: _inputDecoration(
-                        hint: 'Select category',
-                        icon: Icons.category_rounded,
-                      ),
-                      items: _categories.map((category) {
-                        return DropdownMenuItem<String>(
-                          value: category,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 8,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ==================================================
+                    // CARD HEADER
+                    // ==================================================
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                AppColors.primaryBlue.withOpacity(0.18),
+                                AppColors.primaryBlue.withOpacity(0.06),
+                              ],
                             ),
-                            child: Text(
-                              category,
-                              overflow: TextOverflow.ellipsis,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.receipt_long_rounded,
+                            color: AppColors.primaryBlue,
+                            size: 25,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Expense Information',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            _newCategory = value;
-                          });
-                        }
-                      },
+                        ),
+                      ],
                     ),
-                  ),
 
-                  const SizedBox(width: 10),
+                    const SizedBox(height: 16),
 
-                  Material(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      onTap: () {
-                        _newCategoryController.clear();
+                    const Divider(height: 1, color: AppColors.border),
 
-                        showDialog<void>(
-                          context: context,
-                          builder: (dialogContext) {
-                            return AlertDialog(
-                              backgroundColor: AppColors.surface,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              title: const Text(
-                                'Create Category',
-                                style: TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              content: TextField(
-                                controller: _newCategoryController,
-                                textCapitalization: TextCapitalization.words,
-                                autofocus: true,
-                                decoration: _inputDecoration(
-                                  hint: 'Enter category name',
-                                  icon: Icons.category_outlined,
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () {
-                                    Navigator.pop(dialogContext);
-                                  },
-                                  child: const Text(
-                                    'Cancel',
-                                    style: TextStyle(
-                                      color: AppColors.textSecondary,
+                    const SizedBox(height: 22),
+
+                    // ==================================================
+                    // EXPENSE NAME
+                    // ==================================================
+                    _fieldLabel('Expense Name'),
+
+                    TextField(
+                      controller: _titleController,
+                      textCapitalization: TextCapitalization.words,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textPrimary,
+                      ),
+                      decoration: _inputDecoration(
+                        hint: 'e.g. Electricity Bill',
+                        icon: Icons.receipt_long_rounded,
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // ==================================================
+                    // AMOUNT
+                    // ==================================================
+                    _fieldLabel('Amount (₹)'),
+
+                    TextField(
+                      controller: _amountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                      decoration: _inputDecoration(
+                        hint: 'Enter amount',
+                        icon: Icons.currency_rupee_rounded,
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // ==================================================
+                    // CATEGORY
+                    // ==================================================
+                    _fieldLabel('Category'),
+
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: _newCategory.isNotEmpty ? _newCategory : null,
+                            isExpanded: true,
+                            menuMaxHeight: 300,
+                            borderRadius: BorderRadius.circular(16),
+                            icon: const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                            decoration: _inputDecoration(
+                              hint: 'Select category',
+                              icon: Icons.category_rounded,
+                            ),
+                            selectedItemBuilder: (context) {
+                              return _categories.map((category) {
+                                return Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    category,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                );
+                              }).toList();
+                            },
+                            items: _categories.map((category) {
+                              return DropdownMenuItem<String>(
+                                value: category,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    category,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      color: AppColors.textPrimary,
                                     ),
                                   ),
                                 ),
-                                ElevatedButton(
-                                  onPressed: () {
-                                    _createNewCategory(dialogContext);
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primaryBlue,
-                                    foregroundColor: AppColors.surface,
-                                  ),
-                                  child: const Text('Create'),
-                                ),
-                              ],
-                            );
-                          },
+                              );
+                            }).toList(),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() {
+                                  _newCategory = value;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(width: 10),
+
+                        Material(
+                          color: AppColors.primaryBlue.withOpacity(0.10),
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            onTap: () {
+                              _newCategoryController.clear();
+
+                              showDialog<void>(
+                                context: context,
+                                builder: (dialogContext) {
+                                  return AlertDialog(
+                                    backgroundColor: AppColors.surface,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(22),
+                                    ),
+                                    title: Row(
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primaryBlue
+                                                .withOpacity(0.10),
+                                            borderRadius:
+                                            BorderRadius.circular(12),
+                                          ),
+                                          child: const Icon(
+                                            Icons.category_rounded,
+                                            color: AppColors.primaryBlue,
+                                            size: 22,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        const Expanded(
+                                          child: Text(
+                                            'Create Category',
+                                            style: TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 17,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    content: TextField(
+                                      controller: _newCategoryController,
+                                      textCapitalization:
+                                      TextCapitalization.words,
+                                      autofocus: true,
+                                      decoration: _inputDecoration(
+                                        hint: 'Enter category name',
+                                        icon: Icons.category_outlined,
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () {
+                                          Navigator.pop(dialogContext);
+                                        },
+                                        child: const Text(
+                                          'Cancel',
+                                          style: TextStyle(
+                                            color: AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () {
+                                          _createNewCategory(dialogContext);
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                          AppColors.primaryBlue,
+                                          foregroundColor: AppColors.surface,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                            BorderRadius.circular(12),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Create',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: const SizedBox(
+                              width: 54,
+                              height: 56,
+                              child: Icon(
+                                Icons.add_rounded,
+                                color: AppColors.primaryBlue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // ==================================================
+                    // EXPENSE DATE
+                    // ==================================================
+                    _fieldLabel('Expense Date'),
+
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _newExpenseDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2100),
                         );
+
+                        if (picked != null && mounted) {
+                          setState(() {
+                            _newExpenseDate = picked;
+                          });
+                        }
                       },
-                      borderRadius: BorderRadius.circular(12),
-                      child: const SizedBox(
-                        width: 52,
-                        height: 56,
-                        child: Icon(
-                          Icons.add_rounded,
-                          color: AppColors.primaryBlue,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.calendar_month_rounded,
+                              color: AppColors.primaryBlue,
+                              size: 21,
+                            ),
+
+                            const SizedBox(width: 12),
+
+                            Expanded(
+                              child: Text(
+                                _formatDate(_newExpenseDate),
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
 
-              const SizedBox(height: 16),
+                    const SizedBox(height: 20),
 
-              // ==================================================
-              // EXPENSE DATE
-              // ==================================================
-              _fieldLabel('Expense Date'),
+                    // ==================================================
+                    // NOTES
+                    // ==================================================
+                    _fieldLabel('Notes (Optional)'),
 
-              InkWell(
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: _newExpenseDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                  );
-
-                  if (picked != null && mounted) {
-                    setState(() {
-                      _newExpenseDate = picked;
-                    });
-                  }
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 15,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.calendar_month_rounded,
-                        color: AppColors.primaryBlue,
+                    TextField(
+                      controller: _notesController,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textPrimary,
                       ),
+                      decoration: _inputDecoration(
+                        hint: 'Add a short description',
+                        icon: Icons.notes_rounded,
+                      ),
+                    ),
 
-                      const SizedBox(width: 12),
+                    const SizedBox(height: 22),
 
-                      Expanded(
-                        child: Text(
-                          _formatDate(_newExpenseDate),
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w500,
-                          ),
+                    // ==================================================
+                    // PAYMENT STATUS
+                    // ==================================================
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _newExpensePaid
+                            ? AppColors.primaryBlue.withOpacity(0.06)
+                            : AppColors.background,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: _newExpensePaid
+                              ? AppColors.primaryBlue.withOpacity(0.30)
+                              : AppColors.border,
                         ),
                       ),
-
-                      const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: AppColors.textSecondary,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryBlue.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              _newExpensePaid
+                                  ? Icons.check_circle_rounded
+                                  : Icons.schedule_rounded,
+                              color: AppColors.primaryBlue,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Payment completed',
+                                  style: TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                SizedBox(height: 3),
+                                Text(
+                                  'Turn off if the expense is still pending.',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: _newExpensePaid,
+                            activeThumbColor: AppColors.primaryBlue,
+                            onChanged: (value) {
+                              setState(() {
+                                _newExpensePaid = value;
+                              });
+                            },
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
 
-              const SizedBox(height: 16),
-
-              // ==================================================
-              // NOTES
-              // ==================================================
-              _fieldLabel('Notes (Optional)'),
-
-              TextField(
-                controller: _notesController,
-                maxLines: 2,
-                decoration: _inputDecoration(
-                  hint: 'Add a short description',
-                  icon: Icons.notes_rounded,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // ==================================================
-              // PAYMENT STATUS
-              // ==================================================
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Payment completed',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: const Text(
-                  'Turn off if the expense is still pending.',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-                value: _newExpensePaid,
-                activeThumbColor: AppColors.primaryBlue,
-                onChanged: (value) {
-                  setState(() {
-                    _newExpensePaid = value;
-                  });
-                },
-              ),
-
-              const SizedBox(height: 18),
+              const SizedBox(height: 26),
 
               // ==================================================
               // SAVE EXPENSE
               // ==================================================
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _saveExpense,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Save Expense'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryBlue,
-                    foregroundColor: AppColors.surface,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryBlue.withOpacity(0.35),
+                      blurRadius: 16,
+                      offset: const Offset(0, 7),
+                    ),
+                  ],
+                ),
+                child: SizedBox(
+                  height: 56,
+                  child: ElevatedButton.icon(
+                    onPressed: _saveExpense,
+                    icon: Icon(
+                      _isEditing ? Icons.check_rounded : Icons.add_rounded,
+                      size: 22,
+                    ),
+                    label: Text(
+                      _isEditing ? 'Update Expense' : 'Save Expense',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryBlue,
+                      foregroundColor: AppColors.surface,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                   ),
                 ),

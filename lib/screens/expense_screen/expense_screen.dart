@@ -1,8 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/expense_screen/add_expense_screen/add_expense_screen.dart';
+import 'package:apna_pg/screens/expense_screen/all_expenses_screen/all_expenses_screen.dart';
 
 class ExpenseScreen extends StatefulWidget {
   const ExpenseScreen({super.key});
@@ -52,28 +54,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     return _monthExpenses.fold(0, (sum, expense) => sum + expense.amount);
   }
 
-  double _categoryTotal(String category) {
-    return _monthExpenses
-        .where((expense) => expense.category == category)
-        .fold(0, (sum, expense) => sum + expense.amount);
-  }
-
-  double get _foodExpenses =>
-      _categoryTotal('Food & Mess') + _categoryTotal('Groceries');
-
-  double get _utilityExpenses => _categoryTotal('Utilities');
-
-  double get _otherExpenses {
-    return _monthExpenses
-        .where(
-          (expense) =>
-              expense.category != 'Food & Mess' &&
-              expense.category != 'Groceries' &&
-              expense.category != 'Utilities',
-        )
-        .fold(0, (sum, expense) => sum + expense.amount);
-  }
-
   // ============================================================
   // FORMAT CURRENCY
   // ============================================================
@@ -89,7 +69,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     final formattedRemaining = remaining.replaceAllMapped(
       RegExp(r'\B(?=(\d{2})+(?!\d))'),
-      (match) => ',',
+          (match) => ',',
     );
 
     return '₹$formattedRemaining,$lastThree';
@@ -191,7 +171,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       setState(() {
         for (final category in result.categories) {
           final alreadyExists = _categories.any(
-            (item) => item.toLowerCase() == category.toLowerCase(),
+                (item) => item.toLowerCase() == category.toLowerCase(),
           );
 
           if (!alreadyExists) {
@@ -210,6 +190,41 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       });
 
       _showMessage('Expense added successfully.');
+    }
+  }
+
+  // ============================================================
+  // OPEN ALL EXPENSES SCREEN
+  // ============================================================
+
+  Future<void> _openAllExpensesScreen() async {
+    final result = await Navigator.push<AllExpensesResult>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AllExpensesScreen(
+          expenses: List<Expense>.from(_expenses),
+          categories: List<String>.from(_categories),
+        ),
+      ),
+    );
+
+    // THE ALL EXPENSES SCREEN RETURNS THE UPDATED LIST WHEN AN EXPENSE IS EDITED.
+    if (result != null && mounted) {
+      setState(() {
+        for (final category in result.categories) {
+          final alreadyExists = _categories.any(
+                (item) => item.toLowerCase() == category.toLowerCase(),
+          );
+
+          if (!alreadyExists) {
+            _categories.add(category);
+          }
+        }
+
+        _expenses
+          ..clear()
+          ..addAll(result.expenses);
+      });
     }
   }
 
@@ -383,8 +398,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 20, 18, 100),
                     children: [
                       _buildMonthSelector(),
-                      const SizedBox(height: 20),
-                      _buildSummaryCards(),
                       const SizedBox(height: 28),
                       _buildExpenseListHeader(),
                       const SizedBox(height: 14),
@@ -617,133 +630,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   // ============================================================
-  // SUMMARY CARDS
-  // ============================================================
-
-  Widget _buildSummaryCards() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Expense Overview',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _summaryCard(
-                title: 'Food & Mess',
-                amount: _foodExpenses,
-                icon: Icons.restaurant_rounded,
-                background: const Color(0xFFEFF6FF),
-                iconColor: AppColors.primaryBlue,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _summaryCard(
-                title: 'Utilities',
-                amount: _utilityExpenses,
-                icon: Icons.bolt_rounded,
-                background: AppColors.background,
-                iconColor: AppColors.primaryBlue,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _summaryCard(
-                title: 'Others',
-                amount: _otherExpenses,
-                icon: Icons.receipt_long_rounded,
-                background: AppColors.background,
-                iconColor: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _summaryCard(
-                title: 'Pending',
-                amount: _monthExpenses
-                    .where((expense) => !expense.isPaid)
-                    .fold(0, (sum, expense) => sum + expense.amount),
-                icon: Icons.pending_actions_rounded,
-                background: const Color(0xFFEFF6FF),
-                iconColor: AppColors.primaryBlue,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ============================================================
-  // SUMMARY CARD
-  // ============================================================
-
-  Widget _summaryCard({
-    required String title,
-    required double amount,
-    required IconData icon,
-    required Color background,
-    required Color iconColor,
-  }) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 120),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: iconColor, size: 21),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 5),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              _formatCurrency(amount),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
   // EXPENSE LIST HEADER
   // ============================================================
 
@@ -779,6 +665,19 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               ),
             ),
           ),
+        TextButton(
+          onPressed: _openAllExpensesScreen,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.primaryBlue,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            minimumSize: const Size(0, 36),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text(
+            'View All',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+        ),
       ],
     );
   }
@@ -930,20 +829,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           const SizedBox(height: 7),
           const Text(
             'Try selecting another month or category, '
-            'or add a new expense.',
+                'or add a new expense.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 13,
               height: 1.5,
             ),
-          ),
-          const SizedBox(height: 16),
-          TextButton.icon(
-            onPressed: _openAddExpenseScreen,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add Expense'),
-            style: TextButton.styleFrom(foregroundColor: AppColors.primaryBlue),
           ),
         ],
       ),

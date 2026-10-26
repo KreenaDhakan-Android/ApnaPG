@@ -13,62 +13,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   // NOTIFICATIONS
   // ------------------------------------------------------------
 
-  final List<Map<String, dynamic>> _notifications = [
-    {
-      'title': 'Payment Due',
-      'message': 'Rahul Sharma has a pending payment of ₹8,500.',
-      'time': '10 min ago',
-      'icon': Icons.currency_rupee_rounded,
-      'iconColor': Colors.orange,
-      'iconBackground': const Color(0xFFFFF3E0),
-      'isRead': false,
-    },
-    {
-      'title': 'New Student Added',
-      'message': 'A new student has been successfully added to Sunrise PG.',
-      'time': '1 hour ago',
-      'icon': Icons.person_add_alt_1_rounded,
-      'iconColor': Colors.green,
-      'iconBackground': const Color(0xFFE8F5E9),
-      'isRead': false,
-    },
-    {
-      'title': 'Room Assignment',
-      'message': 'Room 204 - Bed 2 has been assigned to Priya Patel.',
-      'time': '3 hours ago',
-      'icon': Icons.bed_rounded,
-      'iconColor': Colors.blue,
-      'iconBackground': const Color(0xFFE3F2FD),
-      'isRead': false,
-    },
-    {
-      'title': 'New Complaint',
-      'message': 'A new complaint has been submitted by Ankit Verma.',
-      'time': 'Yesterday',
-      'icon': Icons.report_problem_outlined,
-      'iconColor': Colors.red,
-      'iconBackground': const Color(0xFFFFEBEE),
-      'isRead': true,
-    },
-    {
-      'title': 'New Notice',
-      'message': 'A new notice has been posted for all PG residents.',
-      'time': 'Yesterday',
-      'icon': Icons.campaign_outlined,
-      'iconColor': Colors.purple,
-      'iconBackground': const Color(0xFFF3E5F5),
-      'isRead': true,
-    },
-    {
-      'title': 'Document Reminder',
-      'message': 'Aadhaar document is pending for Sneha Joshi.',
-      'time': '2 days ago',
-      'icon': Icons.description_outlined,
-      'iconColor': Colors.teal,
-      'iconBackground': const Color(0xFFE0F2F1),
-      'isRead': true,
-    },
-  ];
+  final List<Map<String, dynamic>> _notifications = [];
 
   // ------------------------------------------------------------
   // MARK ALL AS READ

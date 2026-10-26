@@ -123,10 +123,34 @@ class _NoticesScreenState extends State<NoticesScreen> {
 
     if (!mounted) return;
 
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Notice deleted successfully'),
+      SnackBar(
+        content: const Text('Notice deleted successfully'),
         behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'UNDO',
+          textColor: Colors.white,
+          onPressed: () {
+            if (!mounted) return;
+
+            setState(() {
+              if (!_notices.contains(notice)) {
+                _notices.add(notice);
+              }
+            });
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Notice restored successfully'),
+                backgroundColor: AppColors.primaryBlue,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          },
+        ),
       ),
     );
   }

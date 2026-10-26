@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/data/room_store.dart';
 
 class AddRoomScreen extends StatefulWidget {
   const AddRoomScreen({super.key});
@@ -59,6 +60,9 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
       'occupied': 0,
       'status': 'Available',
     };
+
+    // SAVE THE ROOM SO THE RESIDENT SCREEN CAN SHOW IT AS AN AVAILABLE ROOM.
+    RoomStore.add(room);
 
     Navigator.pop(context, room);
   }

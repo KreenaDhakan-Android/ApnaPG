@@ -13,79 +13,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
 
   String _selectedFilter = 'All';
 
-  final List<PGComplaint> _complaints = [
-    PGComplaint(
-      id: '1',
-      title: 'Room Maintenance Issue',
-      description: 'Fan in my room is not working properly since 2 days.',
-      studentName: 'Riya Sharma',
-      roomNumber: '101',
-      date: DateTime(2026, 9, 30),
-      time: '10:15 AM',
-      status: ComplaintStatus.pending,
-      icon: Icons.bed_rounded,
-      iconColor: AppColors.primaryOrange,
-      iconBackground: const Color(0xFFFFF0E2),
-      assignedTo: 'Warden',
-    ),
-    PGComplaint(
-      id: '2',
-      title: 'Food Quality',
-      description: 'The food quality is not good for the last 2 days.',
-      studentName: 'Anjali Verma',
-      roomNumber: '203',
-      date: DateTime(2026, 9, 29),
-      time: '04:32 PM',
-      status: ComplaintStatus.inProgress,
-      icon: Icons.restaurant_rounded,
-      iconColor: AppColors.primaryBlue,
-      iconBackground: const Color(0xFFEFF6FF),
-      assignedTo: 'Warden',
-    ),
-    PGComplaint(
-      id: '3',
-      title: 'Wi-Fi Not Working',
-      description: 'Internet is not working in the common area.',
-      studentName: 'Vikas Kumar',
-      roomNumber: '105',
-      date: DateTime(2026, 9, 28),
-      time: '11:20 AM',
-      status: ComplaintStatus.resolved,
-      icon: Icons.wifi_rounded,
-      iconColor: const Color(0xFF16A34A),
-      iconBackground: const Color(0xFFE5F7E8),
-      assignedTo: 'Warden',
-      resolutionNote: 'Router restarted and internet connection restored.',
-    ),
-    PGComplaint(
-      id: '4',
-      title: 'Cleanliness Issue',
-      description: 'Room cleaning is not done properly.',
-      studentName: 'Sneha Patel',
-      roomNumber: '202',
-      date: DateTime(2026, 9, 27),
-      time: '06:45 PM',
-      status: ComplaintStatus.pending,
-      icon: Icons.cleaning_services_rounded,
-      iconColor: AppColors.primaryOrange,
-      iconBackground: const Color(0xFFFFF0E2),
-      assignedTo: 'Warden',
-    ),
-    PGComplaint(
-      id: '5',
-      title: 'Security Concern',
-      description: 'A stranger was seen near the gate at night.',
-      studentName: 'Aditya Singh',
-      roomNumber: '106',
-      date: DateTime(2026, 9, 26),
-      time: '09:30 PM',
-      status: ComplaintStatus.inProgress,
-      icon: Icons.shield_rounded,
-      iconColor: AppColors.darkBlue,
-      iconBackground: const Color(0xFFEFF6FF),
-      assignedTo: 'Warden',
-    ),
-  ];
+  // Hardcoded sample complaint data removed.
+  // Connect this list to the actual complaint data source.
+  final List<PGComplaint> _complaints = [];
 
   List<PGComplaint> get _filteredComplaints {
     final query = _searchController.text.trim().toLowerCase();
@@ -96,9 +26,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
 
       final matchesSearch =
           complaint.title.toLowerCase().contains(query) ||
-          complaint.description.toLowerCase().contains(query) ||
-          complaint.studentName.toLowerCase().contains(query) ||
-          complaint.roomNumber.toLowerCase().contains(query);
+              complaint.description.toLowerCase().contains(query) ||
+              complaint.studentName.toLowerCase().contains(query) ||
+              complaint.roomNumber.toLowerCase().contains(query);
 
       return matchesFilter && matchesSearch;
     }).toList();
@@ -128,7 +58,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             final currentComplaint = _complaints.firstWhere(
-              (item) => item.id == complaint.id,
+                  (item) => item.id == complaint.id,
             );
 
             final isResolved =
@@ -253,7 +183,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                         icon: Icons.calendar_today_outlined,
                         label: 'Submitted on',
                         value:
-                            '${_formatDate(currentComplaint.date)} • ${currentComplaint.time}',
+                        '${_formatDate(currentComplaint.date)} • ${currentComplaint.time}',
                       ),
                       const SizedBox(height: 14),
                       _DetailRow(
@@ -325,7 +255,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                               Expanded(
                                 child: Text(
                                   'The warden is responsible for handling this complaint. '
-                                  'As the PG owner, you can resolve it if it remains unresolved.',
+                                      'As the PG owner, you can resolve it if it remains unresolved.',
                                   style: TextStyle(
                                     fontSize: 12,
                                     height: 1.5,
@@ -347,7 +277,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                     ComplaintStatus.resolved;
                                 currentComplaint.assignedTo = 'PG Owner';
                                 currentComplaint.resolutionNote =
-                                    'Resolved by the PG owner.';
+                                'Resolved by the PG owner.';
                               });
 
                               setSheetState(() {});
@@ -451,9 +381,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                     ),
                     trailing: _selectedFilter == filter
                         ? Icon(
-                            Icons.check_circle_rounded,
-                            color: AppColors.primaryBlue,
-                          )
+                      Icons.check_circle_rounded,
+                      color: AppColors.primaryBlue,
+                    )
                         : null,
                     onTap: () {
                       setState(() => _selectedFilter = filter);
@@ -481,7 +411,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
             Expanded(
               child: CustomScrollView(
                 keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
+                ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(
@@ -617,12 +547,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                               ),
                               suffixIcon: _searchController.text.isNotEmpty
                                   ? IconButton(
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() {});
-                                      },
-                                      icon: const Icon(Icons.close_rounded),
-                                    )
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {});
+                                },
+                                icon: const Icon(Icons.close_rounded),
+                              )
                                   : null,
                               filled: true,
                               fillColor: AppColors.surface,
