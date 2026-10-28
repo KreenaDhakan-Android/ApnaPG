@@ -4,7 +4,6 @@ import 'package:apna_pg/screens/dashboard_screen/dashboard_screen.dart';
 
 class PGConfigurationScreen extends StatefulWidget {
   // PG SETUP DATA
-
   final String pgName;
   final String address;
   final String state;
@@ -17,11 +16,9 @@ class PGConfigurationScreen extends StatefulWidget {
   final String? coverPhoto;
 
   // EDIT MODE
-
   final bool isEditMode;
 
   // EXISTING PG CONFIGURATION DATA
-
   final String? totalRooms;
   final String? totalBeds;
 
@@ -47,6 +44,9 @@ class PGConfigurationScreen extends StatefulWidget {
   final bool? washingMachine;
   final bool? water24x7;
   final bool? security;
+
+  // CUSTOM FACILITIES
+  final List<String>? customFacilities;
 
   final String? students;
   final String? wardens;
@@ -84,41 +84,41 @@ class PGConfigurationScreen extends StatefulWidget {
     this.washingMachine,
     this.water24x7,
     this.security,
+    this.customFacilities,
     this.students,
     this.wardens,
   });
 
   @override
-  State<PGConfigurationScreen> createState() => _PGConfigurationScreenState();
+  State<PGConfigurationScreen> createState() =>
+      _PGConfigurationScreenState();
 }
 
 class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   // APNAPG THEME
-
   static const Color _screenBackground = Color(0xFFF5F9FF);
   static const Color _primaryLight = Color(0xFFEAF3FF);
   static const Color _fieldBackground = Color(0xFFF3FAFF);
 
   // CONTROLLERS
-
-  final TextEditingController totalRoomsController = TextEditingController();
-
-  final TextEditingController totalBedsController = TextEditingController();
+  final TextEditingController totalRoomsController =
+  TextEditingController();
+  final TextEditingController totalBedsController =
+  TextEditingController();
+  final TextEditingController customFacilityController =
+  TextEditingController();
 
   // PG TYPE
-
   String selectedPGType = 'Boys PG';
   String selectedFoodType = 'No Food';
 
   // ROOM TYPES
-
   bool singleRoom = false;
   bool doubleRoom = false;
   bool tripleRoom = false;
   bool fourPlusRoom = false;
 
   // FACILITIES
-
   bool wifi = false;
   bool food = false;
   bool laundry = false;
@@ -134,11 +134,21 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   bool water24x7 = false;
   bool security = false;
 
-  // INITIALIZE EDIT DATA
+  // CUSTOM FACILITIES
+  List<String> customFacilities = [];
+  final Set<String> selectedCustomFacilities = {};
 
+  // INITIALIZE EDIT DATA
   @override
   void initState() {
     super.initState();
+
+    customFacilities = List<String>.from(
+      widget.customFacilities ?? [],
+    );
+
+    // Existing custom facilities are selected by default.
+    selectedCustomFacilities.addAll(customFacilities);
 
     if (widget.isEditMode) {
       totalRoomsController.text = widget.totalRooms ?? '';
@@ -173,13 +183,72 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   void dispose() {
     totalRoomsController.dispose();
     totalBedsController.dispose();
+    customFacilityController.dispose();
     super.dispose();
   }
 
-  // INCREMENT ROOMS OR BEDS
+  // ADD CUSTOM FACILITY
+  void _addCustomFacility() {
+    final facility = customFacilityController.text.trim();
 
+    if (facility.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a facility name'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final alreadyExists = customFacilities.any(
+          (item) => item.toLowerCase() == facility.toLowerCase(),
+    );
+
+    if (alreadyExists) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This facility has already been added'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      customFacilities.add(facility);
+
+      // Automatically select the newly added facility.
+      selectedCustomFacilities.add(facility);
+
+      customFacilityController.clear();
+    });
+
+    FocusScope.of(context).unfocus();
+  }
+
+  // REMOVE CUSTOM FACILITY
+  void _removeCustomFacility(String facility) {
+    setState(() {
+      customFacilities.remove(facility);
+      selectedCustomFacilities.remove(facility);
+    });
+  }
+
+  // TOGGLE CUSTOM FACILITY
+  void _toggleCustomFacility(String facility, bool? value) {
+    setState(() {
+      if (value ?? false) {
+        selectedCustomFacilities.add(facility);
+      } else {
+        selectedCustomFacilities.remove(facility);
+      }
+    });
+  }
+
+  // INCREMENT ROOMS OR BEDS
   void _incrementValue(TextEditingController controller) {
-    int currentValue = int.tryParse(controller.text.trim()) ?? 0;
+    final currentValue = int.tryParse(controller.text.trim()) ?? 0;
 
     setState(() {
       controller.text = (currentValue + 1).toString();
@@ -187,17 +256,16 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // DECREMENT ROOMS OR BEDS
-
   void _decrementValue(TextEditingController controller) {
-    int currentValue = int.tryParse(controller.text.trim()) ?? 0;
+    final currentValue = int.tryParse(controller.text.trim()) ?? 0;
 
     setState(() {
-      controller.text = (currentValue > 0 ? currentValue - 1 : 0).toString();
+      controller.text =
+          (currentValue > 0 ? currentValue - 1 : 0).toString();
     });
   }
 
   // CREATE / UPDATE PG
-
   void _createPG() {
     final Map<String, dynamic> pgData = {
       'pgName': widget.pgName,
@@ -239,20 +307,23 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
       'water24x7': water24x7,
       'security': security,
 
+      // CUSTOM FACILITIES
+      'customFacilities': List<String>.from(customFacilities),
+      'selectedCustomFacilities':
+      List<String>.from(selectedCustomFacilities),
+
       // PRESERVE EXISTING VALUES WHEN EDITING
       'students': widget.isEditMode ? (widget.students ?? '0') : '0',
       'wardens': widget.isEditMode ? (widget.wardens ?? '0') : '0',
     };
 
     // EDIT MODE
-
     if (widget.isEditMode) {
       Navigator.pop(context, pgData);
       return;
     }
 
     // CREATE MODE - NAVIGATE TO DASHBOARD
-
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
@@ -263,7 +334,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // INPUT DECORATION
-
   InputDecoration _inputDecoration({
     required String label,
     required IconData icon,
@@ -282,11 +352,21 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
         fontSize: 13,
         fontWeight: FontWeight.w600,
       ),
-      hintStyle: const TextStyle(color: AppColors.textLight, fontSize: 13),
-      prefixIcon: Icon(icon, color: AppColors.primaryBlue, size: 21),
+      hintStyle: const TextStyle(
+        color: AppColors.textLight,
+        fontSize: 13,
+      ),
+      prefixIcon: Icon(
+        icon,
+        color: AppColors.primaryBlue,
+        size: 21,
+      ),
       filled: true,
       fillColor: _fieldBackground,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 16,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppColors.border),
@@ -297,13 +377,15 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+        borderSide: const BorderSide(
+          color: AppColors.primaryBlue,
+          width: 1.5,
+        ),
       ),
     );
   }
 
   // SECTION HEADING
-
   Widget _sectionHeading({
     required String title,
     required String subtitle,
@@ -327,7 +409,11 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
               ),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon, color: AppColors.primaryBlue, size: 23),
+            child: Icon(
+              icon,
+              color: AppColors.primaryBlue,
+              size: 23,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -359,7 +445,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // SECTION CARD
-
   Widget _sectionCard({required Widget child}) {
     return Container(
       width: double.infinity,
@@ -367,7 +452,9 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border.withOpacity(0.8)),
+        border: Border.all(
+          color: AppColors.border.withOpacity(0.8),
+        ),
         boxShadow: [
           BoxShadow(
             color: AppColors.primaryBlue.withOpacity(0.09),
@@ -381,7 +468,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // STEPPER BUTTON (+ / -)
-
   Widget _stepButton({
     required IconData icon,
     required VoidCallback onPressed,
@@ -414,7 +500,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // ROOM TYPE CARD
-
   Widget _roomTypeCard({
     required String title,
     required String subtitle,
@@ -458,7 +543,9 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
         secondary: Icon(
           icon,
           size: 24,
-          color: value ? AppColors.primaryBlue : AppColors.textSecondary,
+          color: value
+              ? AppColors.primaryBlue
+              : AppColors.textSecondary,
         ),
         title: Text(
           title,
@@ -480,7 +567,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // FACILITY CARD
-
   Widget _facilityCard({
     required String title,
     required bool value,
@@ -557,8 +643,124 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
     );
   }
 
-  // BUILD
+  // CUSTOM FACILITY CARD
+  // Displays in the same grid as the predefined facility checkboxes.
+  Widget _customFacilityCard(String facility) {
+    final isSelected = selectedCustomFacilities.contains(facility);
 
+    return Expanded(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? _primaryLight : AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primaryBlue.withOpacity(0.5)
+                : AppColors.border,
+          ),
+          boxShadow: isSelected
+              ? [
+            BoxShadow(
+              color: AppColors.primaryBlue.withOpacity(0.12),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ]
+              : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 7,
+              vertical: 5,
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: Checkbox(
+                    value: isSelected,
+                    onChanged: (value) {
+                      _toggleCustomFacility(facility, value);
+                    },
+                    activeColor: AppColors.primaryBlue,
+                    materialTapTargetSize:
+                    MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      _toggleCustomFacility(facility, !isSelected);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(
+                        facility,
+                        maxLines: 2,
+                        softWrap: true,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.darkTextBlue,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _removeCustomFacility(facility),
+                  tooltip: 'Remove facility',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 26,
+                    minHeight: 30,
+                  ),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: AppColors.textSecondary,
+                    size: 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // BUILD CUSTOM FACILITIES IN THE SAME TWO-COLUMN GRID
+  List<Widget> _buildCustomFacilityRows() {
+    final List<Widget> rows = [];
+
+    for (int i = 0; i < customFacilities.length; i += 2) {
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _customFacilityCard(customFacilities[i]),
+            const SizedBox(width: 9),
+            if (i + 1 < customFacilities.length)
+              _customFacilityCard(customFacilities[i + 1])
+            else
+              const Spacer(),
+          ],
+        ),
+      );
+    }
+
+    return rows;
+  }
+
+  // BUILD
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -566,7 +768,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
       body: Stack(
         children: [
           // APNAPG LIGHT BLUE GRADIENT BACKGROUND
-
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -582,7 +783,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
           ),
 
           // SUBTLE BACKGROUND DECORATION
-
           Positioned(
             top: -90,
             right: -80,
@@ -617,7 +817,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // HEADER
-
                   Row(
                     children: [
                       Container(
@@ -629,7 +828,8 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                           border: Border.all(color: AppColors.border),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primaryBlue.withOpacity(0.12),
+                              color:
+                              AppColors.primaryBlue.withOpacity(0.12),
                               blurRadius: 12,
                               offset: const Offset(0, 5),
                             ),
@@ -677,7 +877,8 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                           color: AppColors.primaryBlue.withOpacity(0.08),
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(
-                            color: AppColors.primaryBlue.withOpacity(0.18),
+                            color:
+                            AppColors.primaryBlue.withOpacity(0.18),
                           ),
                         ),
                         child: const Row(
@@ -706,7 +907,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 27),
 
                   // PAGE TITLE
-
                   Text(
                     widget.isEditMode
                         ? 'Edit PG Configuration'
@@ -735,7 +935,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 24),
 
                   // PROPERTY TYPE
-
                   _sectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -782,7 +981,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 17),
 
                   // ROOMS AND BEDS
-
                   _sectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -794,7 +992,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                         ),
 
                         // TOTAL ROOMS
-
                         Row(
                           children: [
                             Expanded(
@@ -836,7 +1033,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                         const SizedBox(height: 15),
 
                         // TOTAL BEDS
-
                         Row(
                           children: [
                             Expanded(
@@ -881,14 +1077,14 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 17),
 
                   // ROOM TYPES
-
                   _sectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _sectionHeading(
                           title: 'Room Types',
-                          subtitle: 'Select the room arrangements available',
+                          subtitle:
+                          'Select the room arrangements available',
                           icon: Icons.door_sliding_outlined,
                         ),
                         _roomTypeCard(
@@ -942,7 +1138,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 17),
 
                   // FOOD OPTIONS
-
                   _sectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -993,7 +1188,8 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                             color: _fieldBackground,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: AppColors.primaryBlue.withOpacity(0.12),
+                              color:
+                              AppColors.primaryBlue.withOpacity(0.12),
                             ),
                           ),
                           child: const Row(
@@ -1025,17 +1221,63 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 17),
 
                   // FACILITIES
-
                   _sectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _sectionHeading(
                           title: 'Facilities',
-                          subtitle: 'Select all amenities available at your PG',
+                          subtitle:
+                          'Select all amenities available at your PG',
                           icon: Icons.checklist_rounded,
                         ),
 
+                        // ADD CUSTOM FACILITY
+                        // New facilities appear in the checkbox grid below.
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: customFacilityController,
+                                textCapitalization:
+                                TextCapitalization.words,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) => _addCustomFacility(),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.darkTextBlue,
+                                ),
+                                decoration: _inputDecoration(
+                                  label: 'Add a facility',
+                                  hintText: 'e.g. Gym, Library, Garden',
+                                  icon: Icons.add_home_work_outlined,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              height: 55,
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryBlue,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: IconButton(
+                                onPressed: _addCustomFacility,
+                                tooltip: 'Add facility',
+                                icon: const Icon(
+                                  Icons.add_rounded,
+                                  color: AppColors.white,
+                                  size: 25,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // PREDEFINED FACILITIES
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1210,6 +1452,12 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                             ),
                           ],
                         ),
+
+                        // CUSTOM FACILITIES APPEAR IN THE SAME GRID
+                        if (customFacilities.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          ..._buildCustomFacilityRows(),
+                        ],
                       ],
                     ),
                   ),
@@ -1217,7 +1465,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 25),
 
                   // CREATE / SAVE BUTTON
-
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
@@ -1238,7 +1485,8 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                           backgroundColor: AppColors.primaryBlue,
                           foregroundColor: AppColors.white,
                           elevation: 0,
-                          shadowColor: AppColors.primaryBlue.withOpacity(0.2),
+                          shadowColor:
+                          AppColors.primaryBlue.withOpacity(0.2),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -1254,7 +1502,9 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                               const SizedBox(width: 10),
                             ],
                             Text(
-                              widget.isEditMode ? 'Save Changes' : 'Create PG',
+                              widget.isEditMode
+                                  ? 'Save Changes'
+                                  : 'Create PG',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -1277,7 +1527,6 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                   const SizedBox(height: 15),
 
                   // FOOTER
-
                   Center(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1296,7 +1545,8 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.textSecondary.withOpacity(0.9),
+                              color: AppColors.textSecondary
+                                  .withOpacity(0.9),
                             ),
                           ),
                         ),

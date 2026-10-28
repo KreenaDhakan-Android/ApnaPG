@@ -1,6 +1,6 @@
 
 import 'package:flutter/material.dart';
-
+import 'package:apna_pg/screens/add_warden_screen/warden_document_screen.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 
 class BasicWardenInfo extends StatefulWidget {
@@ -11,41 +11,53 @@ class BasicWardenInfo extends StatefulWidget {
 }
 
 class _BasicWardenInfoState extends State<BasicWardenInfo> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  // ------------------------------------------------------------
+  // CONTROLLERS
+  // ------------------------------------------------------------
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _dobController = TextEditingController();
 
-  DateTime? _dateOfBirth;
+  // ------------------------------------------------------------
+  // GENDER VALUES
+  // ------------------------------------------------------------
+
   String? _selectedGender;
 
-  static const Color _lightBlue = Color(0xFFEFF6FF);
+  final List<String> _genderOptions = ['Male', 'Female', 'Other'];
+
+  // ------------------------------------------------------------
+  // DISPOSE
+  // ------------------------------------------------------------
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _dobController.dispose();
+
     super.dispose();
   }
 
   // ------------------------------------------------------------
-  // DATE OF BIRTH PICKER
+  // DATE PICKER
   // ------------------------------------------------------------
 
-  Future<void> _pickDateOfBirth() async {
-    final DateTime now = DateTime.now();
-
-    final DateTime? date = await showDatePicker(
+  Future<void> _selectDateOfBirth() async {
+    final DateTime? selectedDate = await showDatePicker(
       context: context,
-      initialDate: _dateOfBirth ?? DateTime(now.year - 18, now.month, now.day),
-      firstDate: DateTime(1900),
-      lastDate: now,
+      initialDate: DateTime(1990),
+      firstDate: DateTime(1950),
+      lastDate: DateTime.now(),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
+            colorScheme: const ColorScheme.light(
               primary: AppColors.primaryBlue,
+              onPrimary: AppColors.textWhite,
               surface: AppColors.surface,
+              onSurface: AppColors.textPrimary,
             ),
           ),
           child: child!,
@@ -53,530 +65,471 @@ class _BasicWardenInfoState extends State<BasicWardenInfo> {
       },
     );
 
-    if (date != null && mounted) {
+    if (selectedDate != null) {
       setState(() {
-        _dateOfBirth = date;
+        _dobController.text =
+        '${selectedDate.day.toString().padLeft(2, '0')} / '
+            '${selectedDate.month.toString().padLeft(2, '0')} / '
+            '${selectedDate.year}';
       });
     }
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
   }
 
   // ------------------------------------------------------------
   // NEXT BUTTON
   // ------------------------------------------------------------
 
-  void _continue() {
-    if (!_formKey.currentState!.validate()) return;
-
-    if (_dateOfBirth == null) {
-      _showMessage('Please select the date of birth.');
-      return;
-    }
-
-    if (_selectedGender == null) {
-      _showMessage('Please select the gender.');
-      return;
-    }
-
-    final Map<String, dynamic> wardenInfo = {
+  Future<void> _goToNextStep() async {
+    final Map<String, dynamic> wardenData = {
       'name': _nameController.text.trim(),
       'phone': _phoneController.text.trim(),
-      'dateOfBirth': _dateOfBirth!,
-      'gender': _selectedGender!,
+      'dob': _dobController.text.trim(),
+      'gender': _selectedGender,
     };
 
-    Navigator.pop(context, wardenInfo);
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => WardenDocumentScreen(wardenData: wardenData),
+      ),
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (result != null) {
+      Navigator.pop(context, result);
+    }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+  // ------------------------------------------------------------
+  // REQUIRED LABEL
+  // ------------------------------------------------------------
+
+  Widget _fieldLabel({required String title, bool required = true}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: RichText(
+        text: TextSpan(
+          children: [
+            TextSpan(
+              text: title,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (required)
+              const TextSpan(
+                text: ' *',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.red,
+                ),
+              ),
+          ],
         ),
-        margin: const EdgeInsets.all(16),
       ),
     );
   }
 
   // ------------------------------------------------------------
-  // INPUT DECORATION
+  // INPUT DECORATION (shared by text + date field)
   // ------------------------------------------------------------
 
-  InputDecoration _decoration({
-    required String hint,
-    required IconData icon,
+  InputDecoration _inputDecoration({
+    required String hintText,
+    Widget? suffixIcon,
   }) {
     return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(
-        color: AppColors.textSecondary,
+      hintText: hintText,
+      hintStyle: const TextStyle(
         fontSize: 13,
+        color: AppColors.textLight,
       ),
-      prefixIcon: Icon(
-        icon,
-        size: 21,
-        color: AppColors.textSecondary,
-      ),
-      filled: true,
-      fillColor: AppColors.background,
+      suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 14,
-        vertical: 16,
+        vertical: 12,
       ),
+      filled: true,
+      fillColor: const Color(0xFFF3FAFF),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+          width: 1,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+          width: 1,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(
           color: AppColors.primaryBlue,
-          width: 1.5,
-        ),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: Colors.red),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: Colors.red,
-          width: 1.5,
+          width: 1.3,
         ),
       ),
     );
   }
 
-  Widget _field({
-    required String label,
-    required String hint,
+  // ------------------------------------------------------------
+  // TEXT FIELD
+  // ------------------------------------------------------------
+
+  Widget _textField({
     required TextEditingController controller,
-    required IconData icon,
-    required String? Function(String?) validator,
+    required String hintText,
     TextInputType keyboardType = TextInputType.text,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
+    return SizedBox(
+      height: 46,
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        style: const TextStyle(
+          fontSize: 13,
+          color: AppColors.textPrimary,
         ),
-        const SizedBox(height: 9),
-        TextFormField(
-          controller: controller,
-          keyboardType: keyboardType,
-          validator: validator,
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.textPrimary,
-          ),
-          decoration: _decoration(
-            hint: hint,
-            icon: icon,
-          ),
-        ),
-      ],
+        decoration: _inputDecoration(hintText: hintText),
+      ),
     );
   }
 
   // ------------------------------------------------------------
-  // SECTION HEADER
+  // DATE FIELD
   // ------------------------------------------------------------
 
-  Widget _sectionHeader({
-    required String title,
-    required String subtitle,
-    required IconData icon,
+  Widget _dateField() {
+    return SizedBox(
+      height: 46,
+      child: TextField(
+        controller: _dobController,
+        readOnly: true,
+        onTap: _selectDateOfBirth,
+        style: const TextStyle(
+          fontSize: 13,
+          color: AppColors.textPrimary,
+        ),
+        decoration: _inputDecoration(
+          hintText: 'DD / MM / YYYY',
+          suffixIcon: const Icon(
+            Icons.calendar_today_outlined,
+            size: 17,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // GENDER RADIO BUTTONS
+  // ------------------------------------------------------------
+
+  Widget _genderRadioGroup({
+    required String? value,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
   }) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          height: 46,
-          width: 46,
-          decoration: BoxDecoration(
-            color: _lightBlue,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(
-            icon,
-            color: AppColors.primaryBlue,
-            size: 24,
-          ),
-        ),
-        const SizedBox(width: 13),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+      children: items.map((item) {
+        final bool isSelected = value == item;
 
-  // ------------------------------------------------------------
-  // BASIC WARDEN INFORMATION
-  // ------------------------------------------------------------
-
-  Widget _personalDetails() {
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sectionHeader(
-            title: 'Personal Details',
-            subtitle: 'Enter the warden’s basic personal information.',
-            icon: Icons.person_outline_rounded,
-          ),
-
-          const SizedBox(height: 28),
-
-          Center(
-            child: Column(
-              children: [
-                Container(
-                  height: 100,
-                  width: 100,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _lightBlue,
-                    border: Border.all(
-                      color: AppColors.primaryBlue.withValues(alpha: 0.25),
-                      width: 2,
-                    ),
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Icon(
-                        Icons.person_outline_rounded,
-                        size: 49,
-                        color: AppColors.primaryBlue.withValues(alpha: 0.65),
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 2,
-                        child: Container(
-                          height: 33,
-                          width: 33,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryBlue,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.surface,
-                              width: 3,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt_outlined,
-                            color: Colors.white,
-                            size: 15,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 11),
-                Text(
-                  'Profile Photo',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Optional',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 28),
-
-          _field(
-            label: 'Full Name *',
-            hint: 'Enter full name',
-            controller: _nameController,
-            icon: Icons.person_outline_rounded,
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Please enter the warden name';
-              }
-
-              if (value.trim().length < 2) {
-                return 'Enter a valid name';
-              }
-
-              return null;
-            },
-          ),
-
-          const SizedBox(height: 20),
-
-          _field(
-            label: 'Mobile Number *',
-            hint: 'Enter 10-digit mobile number',
-            controller: _phoneController,
-            icon: Icons.phone_outlined,
-            keyboardType: TextInputType.phone,
-            validator: (value) {
-              if (value == null ||
-                  !RegExp(r'^[6-9]\d{9}$').hasMatch(value.trim())) {
-                return 'Enter a valid 10-digit mobile number';
-              }
-
-              return null;
-            },
-          ),
-
-          const SizedBox(height: 20),
-
-          Text(
-            'Date of Birth *',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-
-          const SizedBox(height: 9),
-
-          InkWell(
-            onTap: _pickDateOfBirth,
-            borderRadius: BorderRadius.circular(13),
-            child: InputDecorator(
-              decoration: _decoration(
-                hint: 'Select date of birth',
-                icon: Icons.calendar_month_outlined,
-              ),
+        return Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => onChanged(item),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
-                  Expanded(
+                  Icon(
+                    isSelected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 22,
+                    color: isSelected
+                        ? AppColors.primaryBlue
+                        : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
                     child: Text(
-                      _dateOfBirth == null
-                          ? 'Select date of birth'
-                          : _formatDate(_dateOfBirth!),
+                      item,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        color: _dateOfBirth == null
-                            ? AppColors.textSecondary
-                            : AppColors.textPrimary,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  ),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.textSecondary,
                   ),
                 ],
               ),
             ),
           ),
+        );
+      }).toList(),
+    );
+  }
 
-          const SizedBox(height: 22),
+  // ------------------------------------------------------------
+  // STEP INDICATOR (Basic Info -> Documents -> Work Details)
+  // ------------------------------------------------------------
 
-          Text(
-            'Gender *',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
+  Widget _buildStepIndicator() {
+    return Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _stepCircle(
+                number: '1',
+                isActive: true,
+                isCompleted: false,
+              ),
+              Expanded(
+                child: Container(
+                  height: 1.5,
+                  color: AppColors.border,
+                ),
+              ),
+              _stepCircle(
+                number: '2',
+                isActive: false,
+                isCompleted: false,
+              ),
+              Expanded(
+                child: Container(
+                  height: 1.5,
+                  color: AppColors.border,
+                ),
+              ),
+              _stepCircle(
+                number: '3',
+                isActive: false,
+                isCompleted: false,
+              ),
+            ],
           ),
-
-          const SizedBox(height: 10),
-
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 5,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                _genderOption('Male'),
-                Divider(height: 1, color: AppColors.border),
-                _genderOption('Female'),
-                Divider(height: 1, color: AppColors.border),
-                _genderOption('Other'),
-              ],
-            ),
-          ),
-
           const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Basic Info',
+                  textAlign: TextAlign.left,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryBlue,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  'Documents',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  'Work Details',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _genderOption(String gender) {
-    final bool selected = _selectedGender == gender;
+  // ------------------------------------------------------------
+  // STEP CIRCLE
+  // ------------------------------------------------------------
 
-    return RadioListTile<String>(
-      value: gender,
-      groupValue: _selectedGender,
-      onChanged: (value) {
-        setState(() {
-          _selectedGender = value;
-        });
-      },
-      activeColor: AppColors.primaryBlue,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      dense: true,
-      title: Text(
-        gender,
+  Widget _stepCircle({
+    required String number,
+    required bool isActive,
+    required bool isCompleted,
+  }) {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: isActive || isCompleted
+            ? AppColors.primaryBlue
+            : AppColors.border,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: isCompleted
+          ? const Icon(
+        Icons.check_rounded,
+        color: AppColors.textWhite,
+        size: 17,
+      )
+          : Text(
+        number,
         style: TextStyle(
-          fontSize: 13,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          color: AppColors.textPrimary,
+          color: isActive
+              ? AppColors.textWhite
+              : AppColors.textSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 
   // ------------------------------------------------------------
-  // BUILD SCREEN
+  // BUILD
   // ------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF5F9FF),
+
+      // APP BAR
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: AppColors.primaryBlue,
+        foregroundColor: AppColors.textWhite,
         elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 18,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          onPressed: () {
+            Navigator.pop(context);
+          },
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
+          ),
+        ),
         title: const Text(
-          'Basic Warden Info',
+          'Add Warden',
           style: TextStyle(
+            color: AppColors.textWhite,
             fontSize: 18,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
+
+      // BODY
       body: SafeArea(
         child: Column(
           children: [
+            _buildStepIndicator(),
+
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.textPrimary.withValues(alpha: 0.035),
-                        blurRadius: 15,
-                        offset: const Offset(0, 5),
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 25),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Personal Information',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
-                    ],
-                  ),
-                  child: _personalDetails(),
-                ),
-              ),
-            ),
-
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(
-                  top: BorderSide(color: AppColors.border),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.textPrimary.withValues(alpha: 0.035),
-                    blurRadius: 12,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _continue,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryBlue,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 50),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13),
                     ),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Next',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+
+                    const SizedBox(height: 20),
+
+                    // FULL NAME
+                    _fieldLabel(title: 'Full Name'),
+                    _textField(
+                      controller: _nameController,
+                      hintText: 'Enter full name',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // MOBILE NUMBER
+                    _fieldLabel(title: 'Mobile Number'),
+                    _textField(
+                      controller: _phoneController,
+                      hintText: 'Enter mobile number',
+                      keyboardType: TextInputType.phone,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // DATE OF BIRTH
+                    _fieldLabel(title: 'Date of Birth'),
+                    _dateField(),
+
+                    const SizedBox(height: 16),
+
+                    // GENDER
+                    _fieldLabel(title: 'Gender'),
+                    _genderRadioGroup(
+                      value: _selectedGender,
+                      items: _genderOptions,
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedGender = value;
+                        });
+                      },
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // NEXT BUTTON
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton(
+                        onPressed: _goToNextStep,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryBlue,
+                          foregroundColor: AppColors.textWhite,
+                          elevation: 0,
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                        ),
+                        child: const Text(
+                          'Next',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                      SizedBox(width: 8),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 18,
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

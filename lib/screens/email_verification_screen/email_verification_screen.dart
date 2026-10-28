@@ -24,7 +24,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
   Timer? _timer;
 
-  int _remainingSeconds = 45;
+  int _remainingSeconds = 60;
 
   bool _isVerifying = false;
 
@@ -66,7 +66,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     _timer?.cancel();
 
     setState(() {
-      _remainingSeconds = 45;
+      _remainingSeconds = 60;
     });
 
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {

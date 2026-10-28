@@ -1,9 +1,10 @@
-
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:apna_pg/screens/login_screen/login_screen.dart';
+import 'package:apna_pg/screens/resident/resident_login_screen/resident_login_screen.dart';
+// import 'package:apna_pg/screens/login_screen/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,28 +13,107 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with TickerProviderStateMixin {
   int selectedDot = 0;
   Timer? dotTimer;
   Timer? navigationTimer;
+
+  late final AnimationController _controller;
+  late final AnimationController _waveController;
+  late final AnimationController _pulseController;
+
+  late final Animation<double> _logoFade;
+  late final Animation<double> _logoScale;
+  late final Animation<double> _logoSlide;
+  late final Animation<double> _dotsFade;
+  late final Animation<double> _footerFade;
 
   @override
   void initState() {
     super.initState();
 
-    // Blue status bar theme
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
         systemNavigationBarColor: Color(0xFF06498E),
         systemNavigationBarIconBrightness: Brightness.light,
       ),
     );
 
-    // Loading dot animation
+    // Logo entrance animation.
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..forward();
+
+    _logoFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.5, curve: Curves.easeOut),
+    );
+
+    _logoScale = Tween<double>(
+      begin: 0.82,
+      end: 1.0,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(
+          0.0,
+          0.65,
+          curve: Curves.easeOutBack,
+        ),
+      ),
+    );
+
+    _logoSlide = Tween<double>(
+      begin: 28,
+      end: 0,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(
+          0.0,
+          0.65,
+          curve: Curves.easeOutCubic,
+        ),
+      ),
+    );
+
+    _dotsFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(
+        0.4,
+        0.8,
+        curve: Curves.easeIn,
+      ),
+    );
+
+    _footerFade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(
+        0.55,
+        1.0,
+        curve: Curves.easeIn,
+      ),
+    );
+
+    // Smooth flowing blue waves.
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat();
+
+    // Gentle breathing glow behind the logo.
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..repeat(reverse: true);
+
+    // Loading dots.
     dotTimer = Timer.periodic(
-      const Duration(milliseconds: 500),
+      const Duration(milliseconds: 450),
           (timer) {
         if (!mounted) return;
 
@@ -43,7 +123,7 @@ class _SplashScreenState extends State<SplashScreen> {
       },
     );
 
-    // Navigate to login screen after 2 seconds
+    // Navigate to LoginScreen after 2 seconds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       navigationTimer = Timer(
         const Duration(seconds: 2),
@@ -52,7 +132,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (context) => const LoginScreen(),
+              builder: (context) => const ResidentLoginScreen(),
             ),
           );
         },
@@ -64,246 +144,326 @@ class _SplashScreenState extends State<SplashScreen> {
   void dispose() {
     dotTimer?.cancel();
     navigationTimer?.cancel();
+
+    _controller.dispose();
+    _waveController.dispose();
+    _pulseController.dispose();
+
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final Size screenSize = MediaQuery.sizeOf(context);
-
     final double width = screenSize.width;
     final double height = screenSize.height;
 
+    // Responsive sizing for different screen sizes.
+    final double logoSize = math.min(width * 0.66, 290.0);
+    final double waveHeight = height * 0.22;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FCFF),
+      backgroundColor: const Color(0xFFF4F9FF),
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          // =====================================================
-          // SOFT BACKGROUND GRADIENT
-          // =====================================================
-          Container(
-            decoration: const BoxDecoration(
+          // -----------------------------------------------------
+          // BACKGROUND GRADIENT
+          // -----------------------------------------------------
+          const DecoratedBox(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFFF8FCFF),
                   Color(0xFFFFFFFF),
-                  Color(0xFFEAF6FF),
+                  Color(0xFFF5FAFF),
+                  Color(0xFFE6F3FF),
                 ],
+                stops: [0.0, 0.52, 1.0],
               ),
             ),
           ),
 
-          // =====================================================
-          // TOP BLUE WAVES
-          // =====================================================
+          // -----------------------------------------------------
+          // SOFT TOP BLUE WAVE
+          // -----------------------------------------------------
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: SizedBox(
-              height: height * 0.18,
-              child: CustomPaint(
+              height: height * 0.14,
+              child: const CustomPaint(
                 painter: TopWavePainter(),
               ),
             ),
           ),
 
-          // =====================================================
+          // -----------------------------------------------------
           // BACKGROUND DECORATIVE CIRCLES
-          // =====================================================
+          // -----------------------------------------------------
           Positioned(
-            top: height * 0.10,
-            right: -55,
-            child: Container(
-              width: 145,
-              height: 145,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFD9EEFF)
-                    .withValues(alpha: 0.65),
-              ),
+            top: height * 0.20,
+            right: -width * 0.24,
+            child: _softCircle(
+              width * 0.48,
+              const Color(0xFFB8DEFF),
+              0.32,
             ),
           ),
 
           Positioned(
-            top: height * 0.35,
-            left: -65,
-            child: Container(
-              width: 125,
-              height: 125,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFE3F3FF)
-                    .withValues(alpha: 0.65),
-              ),
+            top: height * 0.25,
+            right: width * 0.055,
+            child: _softCircle(
+              width * 0.09,
+              const Color(0xFF64B5F6),
+              0.16,
             ),
           ),
 
           Positioned(
-            bottom: height * 0.30,
-            right: -35,
-            child: Container(
-              width: 95,
-              height: 95,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFDCEFFF)
-                    .withValues(alpha: 0.65),
-              ),
+            bottom: waveHeight + height * 0.04,
+            left: -width * 0.20,
+            child: _softCircle(
+              width * 0.38,
+              const Color(0xFF9FD1FF),
+              0.28,
             ),
           ),
 
-          // =====================================================
-          // CENTER APNAPG LOGO
-          // =====================================================
           Positioned(
-            left: 0,
-            right: 0,
-            top: height * 0.265,
-            child: Center(
-              child: Image.asset(
-                'assets/images/app_logo.png',
-                width: width * 0.72,
-                height: width * 0.72,
-                fit: BoxFit.contain,
-              ),
+            bottom: waveHeight + height * 0.17,
+            right: width * 0.14,
+            child: const _Sparkle(
+              size: 15,
+              color: Color(0xFF56A8EE),
             ),
           ),
 
-          // =====================================================
-          // ANIMATED BLUE LOADING DOTS
-          // =====================================================
           Positioned(
-            left: 0,
-            right: 0,
-            top: height * 0.585,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                3,
-                    (index) {
-                  final bool isSelected = selectedDot == index;
+            top: height * 0.31,
+            left: width * 0.12,
+            child: const _Sparkle(
+              size: 11,
+              color: Color(0xFF85C5FA),
+            ),
+          ),
 
-                  return AnimatedContainer(
-                    duration: const Duration(
-                      milliseconds: 250,
-                    ),
-                    curve: Curves.easeInOut,
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                    ),
-                    width: isSelected ? 16 : 12,
-                    height: isSelected ? 16 : 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isSelected
-                          ? const Color(0xFF009DFF)
-                          : index == 0
-                          ? const Color(0xFF0756AC)
-                          : const Color(0xFF8CCFFF),
-                      boxShadow: isSelected
-                          ? [
-                        BoxShadow(
-                          color: const Color(0xFF009DFF)
-                              .withValues(alpha: 0.25),
-                          blurRadius: 10,
-                          spreadRadius: 2,
+          // -----------------------------------------------------
+          // CENTER LOGO AND LOADING INDICATOR
+          // -----------------------------------------------------
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return Column(
+                  children: [
+                    const Spacer(flex: 5),
+
+                    // Animated logo and glow.
+                    FadeTransition(
+                      opacity: _logoFade,
+                      child: AnimatedBuilder(
+                        animation: _logoSlide,
+                        builder: (context, child) {
+                          return Transform.translate(
+                            offset: Offset(
+                              0,
+                              _logoSlide.value,
+                            ),
+                            child: child,
+                          );
+                        },
+                        child: ScaleTransition(
+                          scale: _logoScale,
+                          child: SizedBox(
+                            width: logoSize * 1.3,
+                            height: logoSize * 1.3,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // Outer soft glow.
+                                AnimatedBuilder(
+                                  animation: _pulseController,
+                                  builder: (context, child) {
+                                    final double t =
+                                    Curves.easeInOut.transform(
+                                      _pulseController.value,
+                                    );
+
+                                    return Transform.scale(
+                                      scale: 0.90 + (0.13 * t),
+                                      child: Container(
+                                        width: logoSize * 1.28,
+                                        height: logoSize * 1.28,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: RadialGradient(
+                                            colors: [
+                                              const Color(0xFF168BEB)
+                                                  .withValues(
+                                                alpha: 0.14 +
+                                                    (0.07 * t),
+                                              ),
+                                              const Color(0xFF168BEB)
+                                                  .withValues(
+                                                alpha: 0.07,
+                                              ),
+                                              const Color(0xFF168BEB)
+                                                  .withValues(
+                                                alpha: 0.0,
+                                              ),
+                                            ],
+                                            stops: const [
+                                              0.0,
+                                              0.55,
+                                              1.0,
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+
+                                // Thin decorative ring.
+                                Container(
+                                  width: logoSize * 1.10,
+                                  height: logoSize * 1.10,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: const Color(0xFF168BEB)
+                                          .withValues(alpha: 0.07),
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                ),
+
+                                // Existing ApnaPG logo.
+                                Image.asset(
+                                  'assets/images/app_logo.png',
+                                  width: logoSize,
+                                  height: logoSize,
+                                  fit: BoxFit.contain,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ]
-                          : [],
+                      ),
                     ),
-                  );
-                },
-              ),
+
+                    SizedBox(height: height * 0.012),
+
+                    // Animated loading dots.
+                    FadeTransition(
+                      opacity: _dotsFade,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(
+                          3,
+                              (index) {
+                            final bool isSelected =
+                                selectedDot == index;
+
+                            return AnimatedContainer(
+                              duration: const Duration(
+                                milliseconds: 300,
+                              ),
+                              curve: Curves.easeInOut,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              width: isSelected ? 26 : 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                borderRadius:
+                                BorderRadius.circular(20),
+                                color: isSelected
+                                    ? const Color(0xFF0875D1)
+                                    : const Color(0xFFA8D9FF),
+                                boxShadow: isSelected
+                                    ? [
+                                  BoxShadow(
+                                    color: const Color(
+                                      0xFF0875D1,
+                                    ).withValues(alpha: 0.24),
+                                    blurRadius: 10,
+                                    spreadRadius: 1,
+                                  ),
+                                ]
+                                    : null,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+
+                    const Spacer(flex: 5),
+
+                    // Reserve space for the bottom waves.
+                    SizedBox(height: waveHeight),
+                  ],
+                );
+              },
             ),
           ),
 
-          // =====================================================
-          // BOTTOM PG BUILDING + BLUE WAVES
-          // =====================================================
+          // -----------------------------------------------------
+          // ANIMATED BOTTOM WAVES
+          // -----------------------------------------------------
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
             child: SizedBox(
-              height: height * 0.42,
+              height: waveHeight,
               child: CustomPaint(
-                painter: BottomWavePainter(),
+                painter: BottomWavePainter(
+                  animation: _waveController,
+                ),
               ),
             ),
           ),
 
-          // =====================================================
+          // -----------------------------------------------------
           // FOOTER
-          // =====================================================
+          // -----------------------------------------------------
           Positioned(
-            bottom: 35,
+            bottom: 0,
             left: 12,
             right: 12,
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Text(
-                      'Manage',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  bottom: 12,
+                  top: 8,
+                ),
+                child: FadeTransition(
+                  opacity: _footerFade,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          _FooterLabel(text: 'Manage'),
+                          SizedBox(width: 13),
+                          _FooterDot(),
+                          SizedBox(width: 13),
+                          _FooterLabel(text: 'Connect'),
+                          SizedBox(width: 13),
+                          _FooterDot(),
+                          SizedBox(width: 13),
+                          _FooterLabel(text: 'Grow'),
+                        ],
                       ),
                     ),
-
-                    SizedBox(width: 16),
-
-                    Text(
-                      '•',
-                      style: TextStyle(
-                        color: Color(0xFF16A8FF),
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    SizedBox(width: 16),
-
-                    Text(
-                      'Connect',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-
-                    SizedBox(width: 16),
-
-                    Text(
-                      '•',
-                      style: TextStyle(
-                        color: Color(0xFF16A8FF),
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    SizedBox(width: 16),
-
-                    Text(
-                      'Grow',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -312,50 +472,130 @@ class _SplashScreenState extends State<SplashScreen> {
       ),
     );
   }
+
+  Widget _softCircle(
+      double size,
+      Color color,
+      double alpha,
+      ) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: alpha),
+      ),
+    );
+  }
 }
 
-// =============================================================
+// -------------------------------------------------------------
+// FOOTER LABEL
+// -------------------------------------------------------------
+
+class _FooterLabel extends StatelessWidget {
+  final String text;
+
+  const _FooterLabel({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 1.1,
+      ),
+    );
+  }
+}
+
+class _FooterDot extends StatelessWidget {
+  const _FooterDot();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Text(
+      '•',
+      style: TextStyle(
+        color: Color(0xFFB8E5FF),
+        fontSize: 19,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+}
+
+// -------------------------------------------------------------
+// DECORATIVE SPARKLE
+// -------------------------------------------------------------
+
+class _Sparkle extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _Sparkle({
+    required this.size,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.auto_awesome_rounded,
+      size: size,
+      color: color,
+    );
+  }
+}
+
+// -------------------------------------------------------------
 // TOP WAVE PAINTER
-// =============================================================
+// -------------------------------------------------------------
 
 class TopWavePainter extends CustomPainter {
+  const TopWavePainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
     final double h = size.height;
 
-    // Light blue outer wave
+    // Soft light-blue layer.
     final lightPath = Path()
       ..moveTo(0, 0)
       ..lineTo(w, 0)
-      ..lineTo(w, h * 0.30)
+      ..lineTo(w, h * 0.35)
       ..cubicTo(
-        w * 0.70,
-        h * 0.22,
-        w * 0.42,
-        h * 0.90,
+        w * 0.72,
+        h * 0.20,
+        w * 0.40,
+        h * 0.95,
         0,
-        h,
+        h * 0.70,
       )
       ..close();
 
     canvas.drawPath(
       lightPath,
       Paint()
-        ..color = const Color(0xFF19A8FF),
+        ..color = const Color(0xFF9AD6FF)
+            .withValues(alpha: 0.48),
     );
 
-    // Main dark blue wave
+    // Deep-blue accent layer.
     final darkPath = Path()
       ..moveTo(0, 0)
-      ..lineTo(w * 0.87, 0)
+      ..lineTo(w * 0.80, 0)
       ..cubicTo(
-        w * 0.66,
-        h * 0.35,
-        w * 0.35,
-        h * 0.95,
+        w * 0.60,
+        h * 0.30,
+        w * 0.32,
+        h * 0.80,
         0,
-        h * 0.84,
+        h * 0.50,
       )
       ..close();
 
@@ -366,453 +606,123 @@ class TopWavePainter extends CustomPainter {
         colors: [
           Color(0xFF043F84),
           Color(0xFF0756AC),
-          Color(0xFF0875D1),
+          Color(0xFF168BE0),
         ],
       ).createShader(
         Rect.fromLTWH(0, 0, w, h),
       );
 
     canvas.drawPath(darkPath, darkPaint);
-
-    // Soft highlight wave
-    final highlightPath = Path()
-      ..moveTo(w * 0.72, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, h * 0.12)
-      ..cubicTo(
-        w * 0.85,
-        h * 0.08,
-        w * 0.75,
-        h * 0.15,
-        w * 0.62,
-        h * 0.32,
-      )
-      ..close();
-
-    canvas.drawPath(
-      highlightPath,
-      Paint()
-        ..color = const Color(0xFF0D8FE8),
-    );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
+  bool shouldRepaint(covariant TopWavePainter oldDelegate) {
     return false;
   }
 }
 
-// =============================================================
-// BOTTOM WAVE PAINTER
-// =============================================================
+// -------------------------------------------------------------
+// ANIMATED BOTTOM WAVE PAINTER
+// -------------------------------------------------------------
 
 class BottomWavePainter extends CustomPainter {
+  final Animation<double> animation;
+
+  BottomWavePainter({
+    required this.animation,
+  }) : super(repaint: animation);
+
+  Path _wavePath(
+      Size size, {
+        required double baseline,
+        required double amplitude,
+        required double frequency,
+        required double phase,
+      }) {
+    final double w = size.width;
+    final double h = size.height;
+
+    final path = Path()..moveTo(0, h);
+
+    for (double x = 0; x <= w; x += 4) {
+      final double y = h * baseline +
+          amplitude *
+              math.sin(
+                (x / w) * frequency * 2 * math.pi + phase,
+              );
+
+      path.lineTo(x, y);
+    }
+
+    path
+      ..lineTo(w, h)
+      ..close();
+
+    return path;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
     final double h = size.height;
 
-    // =========================================================
-    // LIGHT BLUE BACKGROUND
-    // =========================================================
+    final double t = animation.value * 2 * math.pi;
 
-    final backgroundPath = Path()
-      ..moveTo(0, h * 0.52)
-      ..cubicTo(
-        w * 0.25,
-        h * 0.47,
-        w * 0.43,
-        h * 0.62,
-        w * 0.65,
-        h * 0.51,
-      )
-      ..cubicTo(
-        w * 0.83,
-        h * 0.43,
-        w * 0.93,
-        h * 0.53,
-        w,
-        h * 0.47,
-      )
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-
+    // Back wave.
     canvas.drawPath(
-      backgroundPath,
+      _wavePath(
+        size,
+        baseline: 0.30,
+        amplitude: h * 0.07,
+        frequency: 1.0,
+        phase: t,
+      ),
       Paint()
-        ..color = const Color(0xFFE2F3FF),
+        ..color = const Color(0xFF9AD6FF)
+            .withValues(alpha: 0.80),
     );
 
-    // =========================================================
-    // DISTANT CITY SKYLINE
-    // =========================================================
-
-    _drawSkyline(canvas, size);
-
-    // =========================================================
-    // MAIN PG BUILDING
-    // =========================================================
-
-    _drawMainBuilding(canvas, size);
-
-    // =========================================================
-    // TREES
-    // =========================================================
-
-    _drawTree(
-      canvas,
-      Offset(w * 0.23, h * 0.77),
-      w * 0.055,
-    );
-
-    _drawTree(
-      canvas,
-      Offset(w * 0.82, h * 0.77),
-      w * 0.065,
-    );
-
-    // =========================================================
-    // BRIGHT BLUE WAVE
-    // =========================================================
-
-    final brightWave = Path()
-      ..moveTo(0, h * 0.80)
-      ..cubicTo(
-        w * 0.20,
-        h * 0.75,
-        w * 0.38,
-        h * 0.98,
-        w * 0.58,
-        h * 0.93,
-      )
-      ..cubicTo(
-        w * 0.78,
-        h * 0.89,
-        w * 0.91,
-        h * 0.78,
-        w,
-        h * 0.70,
-      )
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-
+    // Middle wave.
     canvas.drawPath(
-      brightWave,
-      Paint()
-        ..color = const Color(0xFF0D9AF4),
+      _wavePath(
+        size,
+        baseline: 0.44,
+        amplitude: h * 0.07,
+        frequency: 1.3,
+        phase: -t + 1.2,
+      ),
+      Paint()..color = const Color(0xFF0D9AF4),
     );
 
-    // =========================================================
-    // DARK BLUE WAVE
-    // =========================================================
-
-    final darkWave = Path()
-      ..moveTo(0, h * 0.86)
-      ..cubicTo(
-        w * 0.20,
-        h * 0.79,
-        w * 0.39,
-        h * 1.02,
-        w * 0.59,
-        h * 0.96,
-      )
-      ..cubicTo(
-        w * 0.79,
-        h * 0.92,
-        w * 0.91,
-        h * 0.81,
-        w,
-        h * 0.76,
-      )
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-
-    final darkPaint = Paint()
+    // Front wave with a deep-blue gradient.
+    final frontPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
+          Color(0xFF0875D1),
           Color(0xFF0756AC),
+          Color(0xFF06498E),
           Color(0xFF043F84),
         ],
       ).createShader(
-        Rect.fromLTWH(0, h * 0.75, w, h * 0.25),
+        Rect.fromLTWH(0, 0, w, h),
       );
-
-    canvas.drawPath(darkWave, darkPaint);
-
-    // =========================================================
-    // LOWER DEEP BLUE WAVE
-    // =========================================================
-
-    final deepWave = Path()
-      ..moveTo(0, h * 0.93)
-      ..cubicTo(
-        w * 0.25,
-        h * 0.84,
-        w * 0.43,
-        h * 1.04,
-        w * 0.64,
-        h * 0.97,
-      )
-      ..cubicTo(
-        w * 0.80,
-        h * 0.92,
-        w * 0.92,
-        h * 0.88,
-        w,
-        h * 0.85,
-      )
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
 
     canvas.drawPath(
-      deepWave,
-      Paint()
-        ..color = const Color(0xFF06498E),
-    );
-  }
-
-  // ===========================================================
-  // CITY SKYLINE
-  // ===========================================================
-
-  void _drawSkyline(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
-
-    final skylinePaint = Paint()
-      ..color = const Color(0xFFC9E7FA);
-
-    final buildings = [
-      [0.00, 0.60, 0.08, 0.20],
-      [0.08, 0.55, 0.07, 0.25],
-      [0.17, 0.63, 0.08, 0.17],
-      [0.27, 0.57, 0.07, 0.23],
-      [0.35, 0.64, 0.06, 0.16],
-      [0.72, 0.60, 0.07, 0.20],
-      [0.81, 0.54, 0.08, 0.26],
-      [0.91, 0.61, 0.09, 0.19],
-    ];
-
-    for (final building in buildings) {
-      canvas.drawRect(
-        Rect.fromLTWH(
-          w * building[0],
-          h * building[1],
-          w * building[2],
-          h * building[3],
-        ),
-        skylinePaint,
-      );
-    }
-  }
-
-  // ===========================================================
-  // MAIN MODERN PG BUILDING
-  // ===========================================================
-
-  void _drawMainBuilding(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
-
-    final buildingPaint = Paint()
-      ..color = const Color(0xFFB5DDF7);
-
-    final sidePaint = Paint()
-      ..color = const Color(0xFF91C9EE);
-
-    final roofPaint = Paint()
-      ..color = const Color(0xFF58A9E8);
-
-    final windowPaint = Paint()
-      ..color = const Color(0xFF75BCEC);
-
-    final glassPaint = Paint()
-      ..color = const Color(0xFFDDF3FF);
-
-    final double x = w * 0.35;
-    final double y = h * 0.48;
-    final double bw = w * 0.34;
-    final double bh = h * 0.32;
-
-    // Main building body
-    canvas.drawRect(
-      Rect.fromLTWH(x, y, bw, bh),
-      buildingPaint,
-    );
-
-    // Side building
-    canvas.drawRect(
-      Rect.fromLTWH(
-        x + bw,
-        y + h * 0.045,
-        w * 0.13,
-        bh - h * 0.045,
+      _wavePath(
+        size,
+        baseline: 0.58,
+        amplitude: h * 0.06,
+        frequency: 0.9,
+        phase: t + 2.4,
       ),
-      sidePaint,
-    );
-
-    // Main roof
-    final roofPath = Path()
-      ..moveTo(x - w * 0.025, y)
-      ..lineTo(x + bw * 0.50, y - h * 0.065)
-      ..lineTo(x + bw + w * 0.025, y)
-      ..lineTo(x + bw + w * 0.025, y + h * 0.025)
-      ..lineTo(x + bw * 0.50, y - h * 0.040)
-      ..lineTo(x - w * 0.025, y + h * 0.025)
-      ..close();
-
-    canvas.drawPath(roofPath, roofPaint);
-
-    // Floor separators
-    for (int i = 1; i <= 2; i++) {
-      final double floorY = y + bh * (i / 3);
-
-      canvas.drawRect(
-        Rect.fromLTWH(
-          x,
-          floorY,
-          bw,
-          h * 0.008,
-        ),
-        roofPaint,
-      );
-    }
-
-    // Windows
-    for (int row = 0; row < 3; row++) {
-      for (int column = 0; column < 2; column++) {
-        final double wx =
-            x + bw * (0.15 + column * 0.45);
-
-        final double wy =
-            y + bh * (0.10 + row * 0.30);
-
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(
-              wx,
-              wy,
-              bw * 0.25,
-              bh * 0.16,
-            ),
-            const Radius.circular(2),
-          ),
-          windowPaint,
-        );
-
-        canvas.drawRect(
-          Rect.fromLTWH(
-            wx + bw * 0.025,
-            wy + bh * 0.015,
-            bw * 0.20,
-            bh * 0.13,
-          ),
-          glassPaint,
-        );
-      }
-    }
-
-    // Main entrance
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          x + bw * 0.36,
-          y + bh * 0.78,
-          bw * 0.28,
-          bh * 0.22,
-        ),
-        const Radius.circular(3),
-      ),
-      roofPaint,
-    );
-
-    canvas.drawRect(
-      Rect.fromLTWH(
-        x + bw * 0.39,
-        y + bh * 0.81,
-        bw * 0.22,
-        bh * 0.19,
-      ),
-      glassPaint,
-    );
-
-    // Side building windows
-    for (int i = 0; i < 2; i++) {
-      canvas.drawRect(
-        Rect.fromLTWH(
-          x + bw + w * 0.035,
-          y + h * (0.10 + i * 0.09),
-          w * 0.06,
-          h * 0.045,
-        ),
-        glassPaint,
-      );
-    }
-  }
-
-  // ===========================================================
-  // TREE ILLUSTRATION
-  // ===========================================================
-
-  void _drawTree(
-      Canvas canvas,
-      Offset position,
-      double radius,
-      ) {
-    final trunkPaint = Paint()
-      ..color = const Color(0xFF69B4E7);
-
-    final leafPaint = Paint()
-      ..color = const Color(0xFF55A9E7);
-
-    // Tree trunk
-    canvas.drawRect(
-      Rect.fromLTWH(
-        position.dx - radius * 0.10,
-        position.dy - radius * 1.8,
-        radius * 0.20,
-        radius * 1.8,
-      ),
-      trunkPaint,
-    );
-
-    // Tree leaves
-    canvas.drawCircle(
-      Offset(
-        position.dx,
-        position.dy - radius * 2.5,
-      ),
-      radius,
-      leafPaint,
-    );
-
-    canvas.drawCircle(
-      Offset(
-        position.dx - radius * 0.65,
-        position.dy - radius * 1.9,
-      ),
-      radius * 0.85,
-      leafPaint,
-    );
-
-    canvas.drawCircle(
-      Offset(
-        position.dx + radius * 0.65,
-        position.dy - radius * 1.9,
-      ),
-      radius * 0.85,
-      leafPaint,
+      frontPaint,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
-    return false;
+  bool shouldRepaint(covariant BottomWavePainter oldDelegate) {
+    return oldDelegate.animation != animation;
   }
 }

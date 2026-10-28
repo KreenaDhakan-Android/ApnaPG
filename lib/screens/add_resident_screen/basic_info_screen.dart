@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:apna_pg/screens/add_resident_screen/documents_screen.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -178,7 +179,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
             vertical: 12,
           ),
           filled: true,
-          fillColor: AppColors.surface,
+          fillColor: const Color(0xFFF3FAFF),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(
@@ -236,7 +237,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
             vertical: 12,
           ),
           filled: true,
-          fillColor: AppColors.surface,
+          fillColor: const Color(0xFFF3FAFF),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(
@@ -301,8 +302,9 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight:
-                        isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -341,7 +343,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: const Color(0xFFF3FAFF),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: AppColors.border,
@@ -582,7 +584,9 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
       width: 30,
       height: 30,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.primaryBlue : AppColors.border,
+        color: isActive
+            ? AppColors.primaryBlue
+            : AppColors.border,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
@@ -606,7 +610,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF5F9FF),
 
       // ----------------------------------------------------------
       // APP BAR

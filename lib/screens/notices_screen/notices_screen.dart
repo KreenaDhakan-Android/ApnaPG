@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 
@@ -196,12 +197,12 @@ class _NoticesScreenState extends State<NoticesScreen> {
       ),
       floatingActionButton: widget.canCreateNotice
           ? FloatingActionButton(
-              onPressed: _showAddNoticeDialog,
-              backgroundColor: AppColors.primaryBlue,
-              foregroundColor: Colors.white,
-              tooltip: 'Create New Notice',
-              child: const Icon(Icons.add_rounded, size: 30),
-            )
+        onPressed: _showAddNoticeDialog,
+        backgroundColor: AppColors.primaryBlue,
+        foregroundColor: Colors.white,
+        tooltip: 'Create New Notice',
+        child: const Icon(Icons.add_rounded, size: 30),
+      )
           : null,
       body: SafeArea(
         child: Column(
@@ -627,7 +628,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
         child: Icon(icon, color: AppColors.textSecondary, size: 21),
       ),
       filled: true,
-      fillColor: AppColors.background,
+      fillColor: const Color(0xFFF3FAFF),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: border(AppColors.border),
       enabledBorder: border(AppColors.border),
@@ -888,7 +889,8 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         }
 
                         final title = _titleController.text.trim();
-                        final description = _descriptionController.text.trim();
+                        final description =
+                        _descriptionController.text.trim();
 
                         Navigator.of(context).pop(
                           _Notice(

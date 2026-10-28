@@ -1,8 +1,10 @@
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/add_warden_screen/basic_warden_info.dart';
+import 'package:apna_pg/screens/warden_details_screen/warden_details_screen.dart';
 
 class WardenScreen extends StatefulWidget {
   const WardenScreen({super.key});
@@ -38,19 +40,21 @@ class _WardenScreenState extends State<WardenScreen> {
 
   // ------------------------------------------------------------
   // SEARCH
-  // ------------------------------------------------------------
+  // --------------------------------------------------
+  //
+  // ----------
 
   List<Map<String, dynamic>> get _filteredWardens {
     return _wardens.where((warden) {
-      final String name = (warden['name'] as String).toLowerCase();
-      final String phone = (warden['phone'] as String).toLowerCase();
-      final String pg = (warden['pg'] as String).toLowerCase();
+      final String name = (warden['name'] ?? '').toString().toLowerCase();
+      final String phone = (warden['phone'] ?? '').toString().toLowerCase();
+      final String floor = (warden['floor'] ?? '').toString().toLowerCase();
 
       final String query = _searchQuery.toLowerCase().trim();
 
       return name.contains(query) ||
           phone.contains(query) ||
-          pg.contains(query);
+          floor.contains(query);
     }).toList();
   }
 
@@ -62,20 +66,47 @@ class _WardenScreenState extends State<WardenScreen> {
     final Map<String, dynamic>? result =
     await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(
-        builder: (_) => AddWardenScreen(pgOptions: _pgOptions),
-      ),
+      MaterialPageRoute(builder: (_) => const BasicWardenInfo()),
     );
 
     if (result == null || !mounted) return;
 
     setState(() {
-      _wardens.insert(0, result);
+      // Defaults come first so the saved floor and shift are not overwritten.
+      _wardens.insert(0, {
+        'floor': 'Not assigned',
+        'students': 0,
+        ...result,
+      });
+
       _searchQuery = '';
       _searchController.clear();
     });
 
     _showSuccessDialog(result['name'] as String);
+  }
+
+  // ------------------------------------------------------------
+  // WARDEN DETAILS
+  // ------------------------------------------------------------
+
+  Future<void> _openWardenDetails(Map<String, dynamic> warden) async {
+    final Map<String, dynamic>? updated =
+    await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WardenDetailsScreen(warden: warden),
+      ),
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      // Save the edited details in the warden record.
+      if (updated != null) {
+        warden.addAll(updated);
+      }
+    });
   }
 
   void _showSuccessDialog(String name) {
@@ -199,9 +230,7 @@ class _WardenScreenState extends State<WardenScreen> {
         decoration: BoxDecoration(
           color: AppColors.textWhite.withOpacity(0.14),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: AppColors.textWhite.withOpacity(0.22),
-          ),
+          border: Border.all(color: AppColors.textWhite.withOpacity(0.22)),
         ),
         child: Column(
           children: [
@@ -267,7 +296,7 @@ class _WardenScreenState extends State<WardenScreen> {
             });
           },
           decoration: InputDecoration(
-            hintText: 'Search warden, phone or PG...',
+            hintText: 'Search warden, phone or floor...',
             hintStyle: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 14,
@@ -303,7 +332,21 @@ class _WardenScreenState extends State<WardenScreen> {
   // WARDEN CARD
   // ------------------------------------------------------------
 
-  Widget _buildWardenAvatar(String name) {
+  Widget _buildWardenAvatar(String name, {String? photoPath}) {
+    final bool hasPhoto =
+        photoPath != null &&
+            photoPath.isNotEmpty &&
+            File(photoPath).existsSync();
+
+    final Widget initialsText = Text(
+      _initials(name),
+      style: const TextStyle(
+        color: AppColors.primaryBlue,
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+
     return Container(
       width: 54,
       height: 54,
@@ -323,142 +366,131 @@ class _WardenScreenState extends State<WardenScreen> {
         ),
       ),
       alignment: Alignment.center,
-      child: Text(
-        _initials(name),
-        style: const TextStyle(
-          color: AppColors.primaryBlue,
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
+      child: hasPhoto
+          ? ClipOval(
+        child: SizedBox.expand(
+          child: Image.file(
+            File(photoPath),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) {
+              return Center(child: initialsText);
+            },
+          ),
         ),
-      ),
+      )
+          : initialsText,
     );
   }
 
   Widget _buildWardenCard(Map<String, dynamic> warden) {
-    final String name = warden['name'] as String;
-    final String phone = warden['phone'] as String;
-    final String pg = warden['pg'] as String;
-    final String floor = warden['floor'] as String? ?? 'Not assigned';
-    final int students = warden['students'] as int? ?? 0;
+    final String name = (warden['name'] ?? '').toString();
+    final String phone = (warden['phone'] ?? '').toString();
+    final String photoPath = (warden['photoPath'] ?? '').toString();
+    final String floor = (warden['floor'] ?? '').toString();
+    final String shiftStart = (warden['shiftStart'] ?? '').toString();
+    final String shiftEnd = (warden['shiftEnd'] ?? '').toString();
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildWardenAvatar(name),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.darkTextBlue,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.phone_outlined,
-                          size: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            phone,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.layers_outlined,
-                          size: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            floor,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 13),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+    final String shift = shiftStart.isEmpty || shiftEnd.isEmpty
+        ? 'Not set'
+        : '$shiftStart - $shiftEnd';
+
+    return GestureDetector(
+      onTap: () {
+        _openWardenDetails(warden);
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
-            child: Row(
+          ],
+        ),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _buildWardenAvatar(name, photoPath: photoPath),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: _infoItem(
-                    icon: Icons.apartment_rounded,
-                    title: 'Assigned PG',
-                    value: pg,
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 28,
-                  color: AppColors.divider,
-                ),
-                Expanded(
-                  child: _infoItem(
-                    icon: Icons.people_outline_rounded,
-                    title: 'Students',
-                    value: '$students students',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.isEmpty ? 'Unnamed Warden' : name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.darkTextBlue,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.phone_outlined,
+                            size: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              phone.isEmpty ? 'No phone number' : phone,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 13),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _infoItem(
+                      icon: Icons.layers_outlined,
+                      title: 'Assigned Floor',
+                      value: floor.isEmpty ? 'Not assigned' : floor,
+                    ),
+                  ),
+                  Container(width: 1, height: 28, color: AppColors.divider),
+                  Expanded(
+                    child: _infoItem(
+                      icon: Icons.access_time_rounded,
+                      title: 'Shift Timing',
+                      value: shift,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -548,10 +580,7 @@ class _WardenScreenState extends State<WardenScreen> {
             const Text(
               'Try another search or add a new warden.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
           ],
         ),
@@ -609,12 +638,7 @@ class _WardenScreenState extends State<WardenScreen> {
                     ],
                   ),
                 ),
-                child: Column(
-                  children: [
-                    _buildHeader(),
-                    _buildSearchBar(),
-                  ],
-                ),
+                child: Column(children: [_buildHeader(), _buildSearchBar()]),
               ),
               const SizedBox(height: 12),
               Padding(
@@ -660,9 +684,7 @@ class _WardenScreenState extends State<WardenScreen> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
         elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text(
           'Add Warden',

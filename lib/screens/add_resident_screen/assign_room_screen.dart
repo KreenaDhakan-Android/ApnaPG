@@ -102,7 +102,8 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
   // BEDS
 
   List<Map<String, dynamic>> _bedsForRoom(
-      Map<String, dynamic> room) {
+      Map<String, dynamic> room,
+      ) {
     final rawBeds = room['beds'];
 
     if (rawBeds is List) {
@@ -187,8 +188,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
     if (rent == null || '$rent'.trim().isEmpty) {
       _rentController.text = '';
     } else {
-      _rentController.text =
-          '$rent'.replaceAll('₹', '').trim();
+      _rentController.text = '$rent'.replaceAll('₹', '').trim();
     }
   }
 
@@ -210,7 +210,9 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
   Future<void> _addRoom() async {
     final room = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (context) => const AddRoomScreen()),
+      MaterialPageRoute(
+        builder: (context) => const AddRoomScreen(),
+      ),
     );
 
     if (!mounted || room == null) return;
@@ -220,7 +222,10 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
 
     final bool alreadyExists = RoomDataService.rooms.any(
           (existingRoom) =>
-      existingRoom['roomNumber'].toString().trim().toLowerCase() ==
+      existingRoom['roomNumber']
+          .toString()
+          .trim()
+          .toLowerCase() ==
           roomNumber,
     );
 
@@ -383,8 +388,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
       // Security deposit is tracked separately.
       'deposit': deposit,
       'depositPaid': depositPaidAmount,
-      'depositBalance':
-      totalDepositAmount - depositPaidAmount,
+      'depositBalance': totalDepositAmount - depositPaidAmount,
     };
 
     Navigator.pop(context, assignedResident);
@@ -737,11 +741,8 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
     final beds = roomBeds;
 
     final String selectedBedName =
-    selectedBedIndex != null &&
-        selectedBedIndex! < beds.length
-        ? _displayValue(
-      beds[selectedBedIndex!]['bedNumber'],
-    )
+    selectedBedIndex != null && selectedBedIndex! < beds.length
+        ? _displayValue(beds[selectedBedIndex!]['bedNumber'])
         : 'Not selected';
 
     final int rentAmount =
@@ -807,9 +808,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        _isRoomAvailable(room)
-                            ? 'Available'
-                            : 'Full',
+                        _isRoomAvailable(room) ? 'Available' : 'Full',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
@@ -1274,14 +1273,12 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor:
-                                AppColors.primaryBlue,
+                                foregroundColor: AppColors.primaryBlue,
                                 side: const BorderSide(
                                   color: AppColors.primaryBlue,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                  BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
                             ),
@@ -1330,8 +1327,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
                               height: 118,
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
-                                physics:
-                                const BouncingScrollPhysics(),
+                                physics: const BouncingScrollPhysics(),
                                 itemCount: beds.length,
                                 separatorBuilder: (_, __) =>
                                 const SizedBox(width: 12),

@@ -15,7 +15,10 @@ class DocumentsScreen extends StatefulWidget {
   // Resident data received from BasicInfoScreen
   final Map<String, dynamic> residentData;
 
-  const DocumentsScreen({super.key, required this.residentData});
+  const DocumentsScreen({
+    super.key,
+    required this.residentData,
+  });
 
   @override
   State<DocumentsScreen> createState() => _DocumentsScreenState();
@@ -95,7 +98,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       });
     }
 
-    // Add the passport size photo path and the identity document
+    // Add the passport size photo path and identity document
     // information to the resident data.
     final Map<String, dynamic> residentDataWithPhoto = {
       ...widget.residentData,
@@ -396,7 +399,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: AppColors.background,
+          color: const Color(0xFFF3FAFF),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: AppColors.border,
@@ -852,11 +855,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     required IconData icon,
     required String documentType,
   }) {
-    final bool isSelected =
-        _selectedDocumentType == documentType;
+    final bool isSelected = _selectedDocumentType == documentType;
 
-    final bool isDisabled =
-    _isDocumentTypeDisabled(documentType);
+    final bool isDisabled = _isDocumentTypeDisabled(documentType);
 
     return InkWell(
       // Disable the other document options after an upload.
@@ -935,9 +936,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
-                fontWeight: isSelected
-                    ? FontWeight.w700
-                    : FontWeight.w600,
+                fontWeight:
+                isSelected ? FontWeight.w700 : FontWeight.w600,
                 color: isDisabled
                     ? AppColors.textLight
                     : isSelected
@@ -988,8 +988,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         .split(' ')
         .where((word) => word.isNotEmpty)
         .map(
-          (word) =>
-      word[0].toUpperCase() + word.substring(1),
+          (word) => word[0].toUpperCase() + word.substring(1),
     )
         .join(' ');
   }
@@ -999,18 +998,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   // ------------------------------------------------------------
 
   Widget _buildScannedDetails() {
-    final Map<String, String?>? details =
-    _getSelectedDetails();
+    final Map<String, String?>? details = _getSelectedDetails();
 
     if (_getSelectedDocument() == null || details == null) {
       return const SizedBox.shrink();
     }
 
-    final List<MapEntry<String, String?>> entries =
-    details.entries
+    final List<MapEntry<String, String?>> entries = details.entries
         .where(
-          (entry) =>
-      (entry.value ?? '').trim().isNotEmpty,
+          (entry) => (entry.value ?? '').trim().isNotEmpty,
     )
         .toList();
 
@@ -1066,8 +1062,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
             // DETAIL ROWS
             ...List.generate(entries.length, (index) {
-              final MapEntry<String, String?> entry =
-              entries[index];
+              final MapEntry<String, String?> entry = entries[index];
 
               return Column(
                 children: [
@@ -1081,8 +1076,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       vertical: 9,
                     ),
                     child: Row(
-                      crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           flex: 4,
@@ -1138,7 +1132,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           horizontal: 12,
         ),
         decoration: BoxDecoration(
-          color: AppColors.background,
+          color: const Color(0xFFF3FAFF),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: AppColors.primaryBlue,
@@ -1375,13 +1369,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              hasDocument
-                                  ? selectedFile
-                                  : subtitle,
+                              hasDocument ? selectedFile : subtitle,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1440,9 +1431,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                hasDocument
-                                    ? 'Uploaded'
-                                    : 'Upload Document',
+                                hasDocument ? 'Uploaded' : 'Upload Document',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -1534,7 +1523,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         _getSelectedDocument() != null && _photoDocument != null;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF5F9FF),
       appBar: AppBar(
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
@@ -1631,8 +1620,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       width: double.infinity,
                       height: 46,
                       child: ElevatedButton(
-                        onPressed:
-                        canContinue ? _goToNextStep : null,
+                        onPressed: canContinue ? _goToNextStep : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
                           disabledBackgroundColor: AppColors.border,

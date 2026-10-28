@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 
@@ -152,7 +153,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       hintText: hint,
       prefixIcon: Icon(icon, color: AppColors.primaryBlue, size: 21),
       filled: true,
-      fillColor: AppColors.background,
+      fillColor: const Color(0xFFF3FAFF),
       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
       hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
       border: OutlineInputBorder(
@@ -636,7 +637,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                           vertical: 16,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: const Color(0xFFF3FAFF),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppColors.border),
                         ),
