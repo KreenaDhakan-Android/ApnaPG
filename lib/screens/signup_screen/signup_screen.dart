@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/login_screen/login_screen.dart';
 import 'package:apna_pg/screens/email_verification_screen/email_verification_screen.dart';
 
@@ -13,10 +14,12 @@ class SignUpScreen extends StatefulWidget {
 
 class _SignUpScreenState extends State<SignUpScreen>
     with TickerProviderStateMixin {
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController phoneController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController =
-      TextEditingController();
+  TextEditingController();
 
   bool isPasswordVisible = false;
   bool isConfirmPasswordVisible = false;
@@ -85,11 +88,11 @@ class _SignUpScreenState extends State<SignUpScreen>
 
     _formSlide = Tween<Offset>(begin: const Offset(0, 0.10), end: Offset.zero)
         .animate(
-          CurvedAnimation(
-            parent: _animationController,
-            curve: const Interval(0.35, 0.75, curve: Curves.easeOutCubic),
-          ),
-        );
+      CurvedAnimation(
+        parent: _animationController,
+        curve: const Interval(0.35, 0.75, curve: Curves.easeOutCubic),
+      ),
+    );
 
     _footerFade = CurvedAnimation(
       parent: _animationController,
@@ -109,6 +112,8 @@ class _SignUpScreenState extends State<SignUpScreen>
   void dispose() {
     _animationController.dispose();
     _buildingController.dispose();
+    nameController.dispose();
+    phoneController.dispose();
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
@@ -118,34 +123,84 @@ class _SignUpScreenState extends State<SignUpScreen>
   Future<void> _signUp() async {
     if (isSigningUp) return;
 
+    final name = nameController.text.trim();
+    final phone = phoneController.text.trim();
     final email = emailController.text.trim();
+    // Remove accidental spaces before comparing the passwords.
+    final password = passwordController.text.trim();
+    final confirmPassword = confirmPasswordController.text.trim();
+
+    if (name.isEmpty || phone.isEmpty || email.isEmpty ||
+        password.isEmpty || confirmPassword.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please fill in all fields'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (password != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Passwords do not match'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     setState(() {
       isSigningUp = true;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Sign up successful!'),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 1),
-      ),
-    );
+    try {
+      final result = await ApiService.registerOwner(
+        name: name,
+        email: email,
+        phone: phone,
+        password: password,
+      );
 
-    await Future.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
 
-    if (!mounted) return;
+      if (result['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['message'] ?? 'Sign up successful!'),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 1),
+          ),
+        );
 
-    setState(() {
-      isSigningUp = false;
-    });
+        await Future.delayed(const Duration(seconds: 1));
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => EmailVerificationScreen(email: email),
-      ),
-    );
+        if (!mounted) return;
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => EmailVerificationScreen(email: email),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSigningUp = false;
+        });
+      }
+    }
   }
 
   // ================================================================
@@ -561,6 +616,23 @@ class _SignUpScreenState extends State<SignUpScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _buildInputField(
+                                controller: nameController,
+                                label: 'Full Name',
+                                icon: Icons.person_outline_rounded,
+                              ),
+
+                              const SizedBox(height: 15),
+
+                              _buildInputField(
+                                controller: phoneController,
+                                label: 'Phone Number',
+                                icon: Icons.phone_outlined,
+                                keyboardType: TextInputType.phone,
+                              ),
+
+                              const SizedBox(height: 15),
+
+                              _buildInputField(
                                 controller: emailController,
                                 label: 'Email Address',
                                 icon: Icons.email_outlined,
@@ -601,7 +673,7 @@ class _SignUpScreenState extends State<SignUpScreen>
                                   onPressed: () {
                                     setState(() {
                                       isConfirmPasswordVisible =
-                                          !isConfirmPasswordVisible;
+                                      !isConfirmPasswordVisible;
                                     });
                                   },
                                   icon: Icon(
@@ -646,7 +718,7 @@ class _SignUpScreenState extends State<SignUpScreen>
                                       backgroundColor: Colors.transparent,
                                       foregroundColor: AppColors.white,
                                       disabledBackgroundColor:
-                                          Colors.transparent,
+                                      Colors.transparent,
                                       shadowColor: Colors.transparent,
                                       elevation: 0,
                                       shape: RoundedRectangleBorder(
@@ -655,34 +727,34 @@ class _SignUpScreenState extends State<SignUpScreen>
                                     ),
                                     child: isSigningUp
                                         ? const SizedBox(
-                                            width: 21,
-                                            height: 21,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              valueColor:
-                                                  AlwaysStoppedAnimation<Color>(
-                                                    AppColors.white,
-                                                  ),
-                                            ),
-                                          )
+                                      width: 21,
+                                      height: 21,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                        AlwaysStoppedAnimation<Color>(
+                                          AppColors.white,
+                                        ),
+                                      ),
+                                    )
                                         : const Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                'Signup',
-                                                style: TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                              SizedBox(width: 9),
-                                              Icon(
-                                                Icons.arrow_forward_rounded,
-                                                size: 19,
-                                              ),
-                                            ],
+                                      mainAxisAlignment:
+                                      MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          'Signup',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
                                           ),
+                                        ),
+                                        SizedBox(width: 9),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 19,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -709,7 +781,7 @@ class _SignUpScreenState extends State<SignUpScreen>
                                           context,
                                           MaterialPageRoute(
                                             builder: (context) =>
-                                                const LoginScreen(),
+                                            const LoginScreen(),
                                           ),
                                         );
                                       },
@@ -720,7 +792,7 @@ class _SignUpScreenState extends State<SignUpScreen>
                                         ),
                                         minimumSize: Size.zero,
                                         tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
+                                        MaterialTapTargetSize.shrinkWrap,
                                       ),
                                       child: const Text(
                                         'Login',

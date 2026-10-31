@@ -15,7 +15,17 @@ class ResidentProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: backgroundColor,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFF5F9FF),
+            Color(0xFFF8FAFC),
+            Color(0xFFEAF3FF),
+          ],
+        ),
+      ),
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -25,31 +35,51 @@ class ResidentProfileScreen extends StatelessWidget {
               _buildHeader(),
               const SizedBox(height: 24),
               _buildProfileCard(),
-              const SizedBox(height: 26),
+              const SizedBox(height: 28),
               _buildSectionTitle(
                 'Personal Information',
                 'Your registered details',
               ),
               const SizedBox(height: 14),
               _buildInformationCard(),
-              const SizedBox(height: 26),
+              const SizedBox(height: 28),
               _buildSectionTitle(
                 'My PG Details',
                 'Information assigned by your PG owner',
               ),
               const SizedBox(height: 14),
               _buildPgDetailsCard(),
-              const SizedBox(height: 26),
+              const SizedBox(height: 28),
               _buildSectionTitle('Account Settings', 'Manage your account'),
               const SizedBox(height: 14),
               _buildSettingsCard(context),
               const SizedBox(height: 24),
               _buildLogoutButton(context),
-              const SizedBox(height: 18),
-              const Center(
-                child: Text(
-                  'ApnaPG • Resident Portal',
-                  style: TextStyle(color: secondaryTextColor, fontSize: 12),
+              const SizedBox(height: 20),
+              Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 1,
+                      color: borderColor,
+                    ),
+                    const SizedBox(width: 10),
+                    const Text(
+                      'ApnaPG • Resident Portal',
+                      style: TextStyle(
+                        color: secondaryTextColor,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 22,
+                      height: 1,
+                      color: borderColor,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -60,21 +90,42 @@ class ResidentProfileScreen extends StatelessWidget {
   }
 
   Widget _buildHeader() {
-    return const Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'My Profile',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
+        Container(
+          width: 4,
+          height: 46,
+          margin: const EdgeInsets.only(top: 3),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [primaryBlue, darkBlue],
+            ),
+            borderRadius: BorderRadius.circular(4),
           ),
         ),
-        SizedBox(height: 6),
-        Text(
-          'View your personal and account details.',
-          style: TextStyle(color: secondaryTextColor, fontSize: 13),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'My Profile',
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'View your personal and account details.',
+                style: TextStyle(color: secondaryTextColor, fontSize: 13),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -83,106 +134,191 @@ class ResidentProfileScreen extends StatelessWidget {
   Widget _buildProfileCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [primaryBlue, darkBlue],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: primaryBlue.withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
+            color: primaryBlue.withValues(alpha: 0.28),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Container(
-            height: 88,
-            width: 88,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.65),
-                width: 2,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          children: [
+            // DECORATIVE CIRCLES
+            Positioned(
+              top: -45,
+              right: -35,
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.07),
+                ),
               ),
             ),
-            child: const Icon(
-              Icons.person_rounded,
-              color: Colors.white,
-              size: 48,
-            ),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'Resident Name',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Resident Account',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.verified_user_rounded,
-                  color: Color(0xFFB9F6CA),
-                  size: 16,
+            Positioned(
+              bottom: -55,
+              left: -40,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.05),
                 ),
-                SizedBox(width: 6),
-                Text(
-                  'Registered Resident',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  children: [
+                    // AVATAR WITH OUTER RING AND GLOW
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.30),
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Container(
+                        height: 88,
+                        width: 88,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            width: 2,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 48,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Resident Name',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Resident Account',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.verified_user_rounded,
+                            color: Color(0xFFB9F6CA),
+                            size: 16,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Registered Resident',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildSectionTitle(String title, String subtitle) {
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: textColor,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
+        Container(
+          width: 4,
+          height: 38,
+          margin: const EdgeInsets.only(top: 1),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [primaryBlue, darkBlue],
+            ),
+            borderRadius: BorderRadius.circular(4),
           ),
         ),
-        const SizedBox(height: 5),
-        Text(
-          subtitle,
-          style: const TextStyle(color: secondaryTextColor, fontSize: 12),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: textColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: secondaryTextColor,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -190,7 +326,7 @@ class ResidentProfileScreen extends StatelessWidget {
 
   Widget _buildInformationCard() {
     return Container(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
       decoration: _cardDecoration(),
       child: const Column(
         children: [
@@ -218,7 +354,7 @@ class ResidentProfileScreen extends StatelessWidget {
 
   Widget _buildPgDetailsCard() {
     return Container(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
       decoration: _cardDecoration(),
       child: const Column(
         children: [
@@ -252,6 +388,7 @@ class ResidentProfileScreen extends StatelessWidget {
 
   Widget _buildSettingsCard(BuildContext context) {
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: _cardDecoration(),
       child: Column(
         children: [
@@ -296,11 +433,18 @@ class ResidentProfileScreen extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
       leading: Container(
-        height: 43,
-        width: 43,
+        height: 44,
+        width: 44,
         decoration: BoxDecoration(
-          color: const Color(0xFFEAF3FF),
-          borderRadius: BorderRadius.circular(13),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              primaryBlue.withValues(alpha: 0.16),
+              primaryBlue.withValues(alpha: 0.06),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(icon, color: primaryBlue, size: 23),
       ),
@@ -319,19 +463,37 @@ class ResidentProfileScreen extends StatelessWidget {
           style: const TextStyle(color: secondaryTextColor, fontSize: 12),
         ),
       ),
-      trailing: const Icon(
-        Icons.arrow_forward_ios_rounded,
-        color: secondaryTextColor,
-        size: 16,
+      trailing: Container(
+        height: 30,
+        width: 30,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(
+          Icons.arrow_forward_ios_rounded,
+          color: secondaryTextColor,
+          size: 14,
+        ),
       ),
       onTap: onTap,
     );
   }
 
   Widget _buildLogoutButton(BuildContext context) {
-    return SizedBox(
+    return Container(
       width: double.infinity,
       height: 52,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFDC2626).withValues(alpha: 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: OutlinedButton.icon(
         onPressed: () => _confirmLogout(context),
         icon: const Icon(Icons.logout_rounded),
@@ -413,13 +575,13 @@ class ResidentProfileScreen extends StatelessWidget {
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(19),
+      borderRadius: BorderRadius.circular(22),
       border: Border.all(color: borderColor),
       boxShadow: [
         BoxShadow(
-          color: primaryBlue.withValues(alpha: 0.04),
-          blurRadius: 12,
-          offset: const Offset(0, 4),
+          color: primaryBlue.withValues(alpha: 0.07),
+          blurRadius: 16,
+          offset: const Offset(0, 6),
         ),
       ],
     );
@@ -448,13 +610,20 @@ class _ProfileInfoRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            height: 42,
-            width: 42,
+            height: 44,
+            width: 44,
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF3FF),
-              borderRadius: BorderRadius.circular(12),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  primaryBlue.withValues(alpha: 0.16),
+                  primaryBlue.withValues(alpha: 0.06),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon, color: primaryBlue, size: 21),
+            child: Icon(icon, color: primaryBlue, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -465,15 +634,16 @@ class _ProfileInfoRow extends StatelessWidget {
                   label,
                   style: const TextStyle(
                     color: secondaryTextColor,
-                    fontSize: 11,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
                   value,
                   style: const TextStyle(
                     color: textColor,
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

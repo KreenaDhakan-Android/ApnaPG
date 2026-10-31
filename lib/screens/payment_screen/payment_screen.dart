@@ -45,9 +45,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
     'Other',
   ];
 
+  // HOW MANY MONTHS AHEAD THE OWNER CAN OPEN (FOR ADVANCE PAYMENTS).
+  static const int _advanceMonths = 3;
+
   // MONTH HELPERS
   static String _monthKey(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}';
+  }
+
+  // LAST MONTH THE OWNER IS ALLOWED TO OPEN.
+  String _maxMonthKey() {
+    final DateTime now = DateTime.now();
+
+    return _monthKey(DateTime(now.year, now.month + _advanceMonths));
   }
 
   String _monthLabel(String key) {
@@ -65,8 +75,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     final String newKey = _monthKey(DateTime(year, month + delta));
 
-    // DO NOT ALLOW FUTURE MONTHS.
-    if (newKey.compareTo(_monthKey(DateTime.now())) > 0) return;
+    // DO NOT ALLOW MONTHS BEYOND THE ADVANCE LIMIT.
+    if (newKey.compareTo(_maxMonthKey()) > 0) return;
 
     setState(() {
       _selectedMonth = newKey;
@@ -162,6 +172,239 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return _readAmount(resident, ['rentPaid', 'paidRent', 'paidAmount']);
   }
 
+  // RENT FOR A PARTICULAR MONTH. ONCE A MONTH HAS A PAYMENT, ITS RENT IS
+  // FROZEN SO A LATER RENT INCREASE DOES NOT CHANGE OLD MONTHS.
+  int _rentForMonth(Map<String, dynamic> resident, String monthKey) {
+    final dynamic byMonth = resident['rentByMonth'];
+
+    if (byMonth is Map && byMonth[monthKey] != null) {
+      final int saved = _readAmount(
+        Map<String, dynamic>.from(byMonth),
+        [monthKey],
+      );
+
+      if (saved > 0) return saved;
+    }
+
+    return _readAmount(resident, ['rent', 'monthlyRent', 'rentAmount']);
+  }
+
+  // FREEZE THE RENT OF A MONTH THE FIRST TIME A PAYMENT IS SAVED FOR IT.
+  void _saveRentSnapshot(Map<String, dynamic> resident, String monthKey) {
+    final Map<String, dynamic> byMonth = {};
+
+    final dynamic existing = resident['rentByMonth'];
+
+    if (existing is Map) {
+      existing.forEach((key, value) {
+        byMonth[key.toString()] = value;
+      });
+    }
+
+    if (!byMonth.containsKey(monthKey)) {
+      final int currentRent = _readAmount(resident, [
+        'rent',
+        'monthlyRent',
+        'rentAmount',
+      ]);
+
+      if (currentRent > 0) {
+        byMonth[monthKey] = currentRent;
+      }
+    }
+
+    resident['rentByMonth'] = byMonth;
+  }
+
+  // THE DEPOSIT IS A ONE-TIME PAYMENT. IT IS SHOWN IN THE JOINING MONTH, AND
+  // IN THE CURRENT MONTH WHILE IT IS STILL UNPAID. IT IS NOT ADDED TO OTHER
+  // MONTHS.
+  bool _depositApplies(
+      Map<String, dynamic> resident,
+      String monthKey,
+      int deposit,
+      int depositPaid,
+      ) {
+    if (deposit <= 0) return false;
+
+    final String joined = _joinedMonth(resident) ?? _monthKey(DateTime.now());
+
+    if (monthKey == joined) return true;
+
+    return monthKey == _monthKey(DateTime.now()) && depositPaid < deposit;
+  }
+
+  // DUE DAY OF THE MONTH (DEFAULT 5TH)
+  int _readDueDay(Map<String, dynamic> resident) {
+    final int day = _readAmount(resident, ['dueDay']);
+
+    return day >= 1 && day <= 28 ? day : 5;
+  }
+
+  // A MONTH IS OVERDUE WHEN ITS DUE DAY HAS PASSED
+  bool _isOverdue(Map<String, dynamic> resident, String monthKey) {
+    final DateTime now = DateTime.now();
+    final int compare = monthKey.compareTo(_monthKey(now));
+
+    if (compare < 0) return true;
+    if (compare > 0) return false;
+
+    return now.day > _readDueDay(resident);
+  }
+
+  // PAYMENT HISTORY (SHARED WITH THE RESIDENT SCREEN).
+  // OLD ENTRIES WITHOUT AN id OR status ARE TREATED AS CONFIRMED.
+  List<Map<String, dynamic>> _readHistory(Map<String, dynamic> resident) {
+    final List<Map<String, dynamic>> history = [];
+
+    final dynamic raw = resident['paymentHistory'];
+
+    if (raw is List) {
+      for (int i = 0; i < raw.length; i++) {
+        final dynamic item = raw[i];
+
+        if (item is Map) {
+          final Map<String, dynamic> entry = Map<String, dynamic>.from(item);
+
+          entry['id'] = (entry['id'] ?? 'legacy_$i').toString();
+          entry['status'] = (entry['status'] ?? 'confirmed').toString();
+
+          history.add(entry);
+        }
+      }
+    }
+
+    return history;
+  }
+
+  String _newPaymentId() {
+    return 'p${DateTime.now().microsecondsSinceEpoch}';
+  }
+
+  // DATE OF THE LAST CONFIRMED PAYMENT IN A MONTH
+  String _lastPaymentDate(Map<String, dynamic> resident, String monthKey) {
+    final List<Map<String, dynamic>> history = _readHistory(resident);
+
+    final List<Map<String, dynamic>> entries = history
+        .where(
+          (entry) =>
+      entry['status'] == 'confirmed' &&
+          (entry['month'] ?? '').toString() == monthKey,
+    )
+        .toList();
+
+    if (entries.isNotEmpty) {
+      return (entries.last['date'] ?? '').toString();
+    }
+
+    // OLD RECORDS WITHOUT HISTORY COUNT FOR THE CURRENT MONTH ONLY.
+    if (history.isEmpty && monthKey == _monthKey(DateTime.now())) {
+      return (resident['paymentDate'] ??
+          resident['paidDate'] ??
+          resident['date'] ??
+          '')
+          .toString();
+    }
+
+    return '';
+  }
+
+  // RENT PAID BY MONTH (INCLUDING OLD NON-MONTHLY RENT MOVED INTO THIS MONTH)
+  Map<String, dynamic> _rentPaidMapFor(Map<String, dynamic> resident) {
+    final Map<String, dynamic> rentPaidByMonth = {};
+
+    final dynamic existingByMonth = resident['rentPaidByMonth'];
+
+    if (existingByMonth is Map) {
+      existingByMonth.forEach((key, value) {
+        rentPaidByMonth[key.toString()] = value;
+      });
+    }
+
+    // MOVE OLD (NON-MONTHLY) RENT PAID INTO THE CURRENT MONTH.
+    if (rentPaidByMonth.isEmpty) {
+      final int legacyRentPaid = _readAmount(resident, [
+        'rentPaid',
+        'paidRent',
+        'paidAmount',
+      ]);
+
+      if (legacyRentPaid > 0) {
+        rentPaidByMonth[_monthKey(DateTime.now())] = legacyRentPaid;
+      }
+    }
+
+    return rentPaidByMonth;
+  }
+
+  // ADD A CONFIRMED PAYMENT TO THE RESIDENT TOTALS
+  void _applyPaymentToTotals(
+      Map<String, dynamic> resident,
+      String type,
+      int amount,
+      String paymentMonth,
+      ) {
+    if (type == 'Rent') {
+      // RENT IS SAVED MONTH-WISE SO EVERY MONTH STARTS FRESH.
+      final Map<String, dynamic> rentPaidByMonth = _rentPaidMapFor(resident);
+
+      final int currentRentPaid = _readAmount(rentPaidByMonth, [
+        paymentMonth,
+      ]);
+
+      rentPaidByMonth[paymentMonth] = currentRentPaid + amount;
+
+      resident['rentPaidByMonth'] = rentPaidByMonth;
+
+      // KEEP THE OLD FIELD IN SYNC FOR THE CURRENT MONTH.
+      if (paymentMonth == _monthKey(DateTime.now())) {
+        resident['rentPaid'] = rentPaidByMonth[paymentMonth];
+      }
+
+      _saveRentSnapshot(resident, paymentMonth);
+    } else {
+      final int currentDepositPaid = _readAmount(resident, [
+        'depositPaid',
+        'paidDeposit',
+      ]);
+
+      resident['depositPaid'] = currentDepositPaid + amount;
+    }
+  }
+
+  // TAKE A REVERSED PAYMENT OUT OF THE RESIDENT TOTALS
+  void _removePaymentFromTotals(
+      Map<String, dynamic> resident,
+      String type,
+      int amount,
+      String paymentMonth,
+      ) {
+    if (type == 'Rent') {
+      final Map<String, dynamic> rentPaidByMonth = _rentPaidMapFor(resident);
+
+      final int currentRentPaid = _readAmount(rentPaidByMonth, [
+        paymentMonth,
+      ]);
+
+      rentPaidByMonth[paymentMonth] =
+      currentRentPaid > amount ? currentRentPaid - amount : 0;
+
+      resident['rentPaidByMonth'] = rentPaidByMonth;
+
+      if (paymentMonth == _monthKey(DateTime.now())) {
+        resident['rentPaid'] = rentPaidByMonth[paymentMonth];
+      }
+    } else {
+      final int currentDepositPaid = _readAmount(resident, [
+        'depositPaid',
+        'paidDeposit',
+      ]);
+
+      resident['depositPaid'] =
+      currentDepositPaid > amount ? currentDepositPaid - amount : 0;
+    }
+  }
+
   // RESIDENT PAYMENT DATA
   List<Map<String, dynamic>> get _residents {
     return ResidentDataService.residents
@@ -172,22 +415,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final int index = entry.key;
       final Map<String, dynamic> resident = entry.value;
 
-      final int rent = _readAmount(resident, [
-        'rent',
-        'monthlyRent',
-        'rentAmount',
+      final int rent = _rentForMonth(resident, _selectedMonth);
+
+      final int fullDeposit = _readAmount(resident, [
+        'deposit',
+        'depositAmount',
       ]);
 
-      final int deposit = _readAmount(resident, ['deposit', 'depositAmount']);
-
-      final int rentPaid = _readRentPaid(resident, _selectedMonth);
-
-      final int depositPaid = _readAmount(resident, [
+      final int fullDepositPaid = _readAmount(resident, [
         'depositPaid',
         'paidDeposit',
       ]);
 
-      final bool hasPaymentFields = rent > 0 || deposit > 0;
+      // DEPOSIT IS ONE-TIME, SO IT IS NOT PART OF EVERY MONTH.
+      final bool depositApplies = _depositApplies(
+        resident,
+        _selectedMonth,
+        fullDeposit,
+        fullDepositPaid,
+      );
+
+      final int deposit = depositApplies ? fullDeposit : 0;
+
+      final int rentPaid = _readRentPaid(resident, _selectedMonth);
+
+      final int depositPaid = depositApplies ? fullDepositPaid : 0;
+
+      final bool hasPaymentFields = rent > 0 || fullDeposit > 0;
 
       final int totalAmount = rent + deposit;
       final int totalPaid = rentPaid + depositPaid;
@@ -199,6 +453,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final String status = hasPaymentFields
           ? (dueAmount == 0
           ? 'Paid'
+          : _isOverdue(resident, _selectedMonth)
+          ? 'Overdue'
           : totalPaid > 0
           ? 'Partial'
           : 'Unpaid')
@@ -230,16 +486,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
         'deposit': deposit,
         'depositPaid': depositPaid,
         'status': status,
-        'date': (resident['paymentDate'] ??
-            resident['paidDate'] ??
-            resident['date'] ??
-            '')
-            .toString(),
+        'date': _lastPaymentDate(resident, _selectedMonth),
         'initial': (resident['name'] ?? '').toString().isNotEmpty
             ? resident['name'].toString()[0].toUpperCase()
             : '?',
       };
     }).toList();
+  }
+
+  // PAYMENT REQUESTS SENT BY RESIDENTS THAT WAIT FOR THE OWNER
+  List<Map<String, dynamic>> get _pendingRequests {
+    final List<Map<String, dynamic>> requests = [];
+
+    for (int i = 0; i < ResidentDataService.residents.length; i++) {
+      final Map<String, dynamic> resident = ResidentDataService.residents[i];
+
+      for (final Map<String, dynamic> entry in _readHistory(resident)) {
+        if (entry['status'] == 'pending') {
+          requests.add(<String, dynamic>{
+            'resident': resident,
+            'entry': entry,
+          });
+        }
+      }
+    }
+
+    return requests;
   }
 
   // READ AMOUNT SAFELY
@@ -284,22 +556,38 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return ResidentDataService.residents[residentIndex];
   }
 
-  // CALCULATE PAYMENT DETAILS
-  Map<String, int> _getPaymentAmounts(Map<String, dynamic> resident) {
-    final int rent = _readAmount(resident, [
-      'rent',
-      'monthlyRent',
-      'rentAmount',
+  // CALCULATE PAYMENT DETAILS (FOR THE SELECTED MONTH UNLESS A MONTH IS GIVEN)
+  Map<String, int> _getPaymentAmounts(
+      Map<String, dynamic> resident, [
+        String? monthKey,
+      ]) {
+    final String month = monthKey ?? _selectedMonth;
+
+    final int rent = _rentForMonth(resident, month);
+
+    final int fullDeposit = _readAmount(resident, [
+      'deposit',
+      'depositAmount',
     ]);
 
-    final int deposit = _readAmount(resident, ['deposit', 'depositAmount']);
-
-    final int rentPaid = _readRentPaid(resident, _selectedMonth);
-
-    final int depositPaid = _readAmount(resident, [
+    final int fullDepositPaid = _readAmount(resident, [
       'depositPaid',
       'paidDeposit',
     ]);
+
+    // DEPOSIT IS ONE-TIME, SO IT IS NOT PART OF EVERY MONTH.
+    final bool depositApplies = _depositApplies(
+      resident,
+      month,
+      fullDeposit,
+      fullDepositPaid,
+    );
+
+    final int deposit = depositApplies ? fullDeposit : 0;
+
+    final int rentPaid = _readRentPaid(resident, month);
+
+    final int depositPaid = depositApplies ? fullDepositPaid : 0;
 
     final int total = rent + deposit;
     final int totalPaid = rentPaid + depositPaid;
@@ -312,19 +600,24 @@ class _PaymentScreenState extends State<PaymentScreen> {
       'deposit': deposit,
       'depositPaid': depositPaid,
       'depositDue': deposit > depositPaid ? deposit - depositPaid : 0,
+      'depositFullDue':
+      fullDeposit > fullDepositPaid ? fullDeposit - fullDepositPaid : 0,
       'total': total,
       'totalPaid': totalPaid,
       'pending': pending,
     };
   }
 
+  // FORMAT A DATE AS dd/MM/yyyy
+  String _formatDate(DateTime date) {
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.year}';
+  }
+
   // CURRENT DATE
   String _currentDate() {
-    final DateTime now = DateTime.now();
-
-    return '${now.day.toString().padLeft(2, '0')}/'
-        '${now.month.toString().padLeft(2, '0')}/'
-        '${now.year}';
+    return _formatDate(DateTime.now());
   }
 
   // ---------------------------------------------------------------------------
@@ -780,6 +1073,294 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  // ONE PAYMENT ENTRY INSIDE THE DETAILS DIALOG (WITH REVERSE BUTTON)
+  Widget _historyEntryTile(
+      Map<String, dynamic> entry, {
+        VoidCallback? onReverse,
+      }) {
+    final String status = (entry['status'] ?? 'confirmed').toString();
+    final bool reversed = status == 'reversed';
+    final String type = (entry['type'] ?? 'Rent').toString();
+    final String method = (entry['method'] ?? '').toString();
+    final String reference =
+    (entry['transactionReference'] ?? '').toString();
+    final String date = (entry['date'] ?? '').toString();
+    final int amount = _readAmount(entry, ['amount']);
+
+    final String details = [
+      if (date.isNotEmpty) date,
+      if (method.isNotEmpty) method,
+      if (reference.isNotEmpty) reference,
+    ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  type == 'Rent' ? 'Rent' : 'Deposit',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: reversed
+                        ? AppColors.textSecondary
+                        : AppColors.textPrimary,
+                    decoration: reversed ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  details,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _formatAmount(amount),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: reversed ? AppColors.textSecondary : Colors.green,
+                  decoration: reversed ? TextDecoration.lineThrough : null,
+                ),
+              ),
+              if (reversed)
+                const Text(
+                  'Reversed',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              else if (onReverse != null)
+                GestureDetector(
+                  onTap: onReverse,
+                  child: const Padding(
+                    padding: EdgeInsets.only(top: 3),
+                    child: Text(
+                      'Reverse',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // REVERSE A WRONG PAYMENT ENTRY (UNDO)
+  Future<bool> _reversePayment(
+      BuildContext dialogContext,
+      Map<String, dynamic> resident,
+      Map<String, dynamic> entry,
+      ) async {
+    final String type = (entry['type'] ?? 'Rent').toString();
+    final int amount = _readAmount(entry, ['amount']);
+    final String month = (entry['month'] ?? _selectedMonth).toString();
+
+    final bool? confirmed = await showDialog<bool>(
+      context: dialogContext,
+      builder: (confirmContext) {
+        return AlertDialog(
+          title: const Text('Reverse this payment?'),
+          content: Text(
+            '${_formatAmount(amount)} $type payment will be removed from the '
+                'totals. This cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(confirmContext, false),
+              child: const Text('Keep'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(confirmContext, true),
+              child: const Text(
+                'Reverse',
+                style: TextStyle(color: Colors.redAccent),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return false;
+
+    _removePaymentFromTotals(resident, type, amount, month);
+
+    final List<Map<String, dynamic>> history = _readHistory(resident);
+
+    final int index = history.indexWhere(
+          (item) => item['id'] == entry['id'],
+    );
+
+    if (index != -1) {
+      history[index]['status'] = 'reversed';
+      history[index]['reversedOn'] = _currentDate();
+    }
+
+    resident['paymentHistory'] = history;
+
+    setState(() {});
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Payment reversed.')),
+    );
+
+    return true;
+  }
+
+  // CONFIRM A PAYMENT REQUEST SENT BY A RESIDENT
+  Future<void> _confirmRequest(Map<String, dynamic> request) async {
+    final Map<String, dynamic> resident =
+    request['resident'] as Map<String, dynamic>;
+    final Map<String, dynamic> entry =
+    request['entry'] as Map<String, dynamic>;
+
+    final String type = (entry['type'] ?? 'Rent').toString();
+    final int amount = _readAmount(entry, ['amount']);
+    final String month = (entry['month'] ?? _selectedMonth).toString();
+
+    final Map<String, int> amounts = _getPaymentAmounts(resident, month);
+
+    final int due =
+    type == 'Rent' ? amounts['rentDue']! : amounts['depositFullDue']!;
+
+    if (amount > due) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'This request is more than the pending ${_formatAmount(due)}. '
+                'Please reject it.',
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    _applyPaymentToTotals(resident, type, amount, month);
+
+    resident['paymentDate'] = (entry['date'] ?? _currentDate()).toString();
+
+    final List<Map<String, dynamic>> history = _readHistory(resident);
+
+    final int index = history.indexWhere(
+          (item) => item['id'] == entry['id'],
+    );
+
+    if (index != -1) {
+      history[index]['status'] = 'confirmed';
+      history[index]['confirmedOn'] = _currentDate();
+    }
+
+    resident['paymentHistory'] = history;
+
+    if (!mounted) return;
+
+    setState(() {});
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${_formatAmount(amount)} $type payment confirmed.'),
+        backgroundColor: Colors.green,
+      ),
+    );
+  }
+
+  // REJECT A PAYMENT REQUEST (WITH A REASON)
+  Future<void> _rejectRequest(Map<String, dynamic> request) async {
+    final Map<String, dynamic> resident =
+    request['resident'] as Map<String, dynamic>;
+    final Map<String, dynamic> entry =
+    request['entry'] as Map<String, dynamic>;
+
+    final TextEditingController reasonController = TextEditingController();
+
+    try {
+      final String? reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Reject payment request'),
+            content: TextField(
+              controller: reasonController,
+              maxLines: 2,
+              decoration: _dialogInputDecoration(
+                hint: 'Reason (shown to the resident)',
+                icon: Icons.edit_note_rounded,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(
+                  dialogContext,
+                  reasonController.text.trim(),
+                ),
+                child: const Text(
+                  'Reject',
+                  style: TextStyle(color: Colors.redAccent),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted || reason == null) return;
+
+      final List<Map<String, dynamic>> history = _readHistory(resident);
+
+      final int index = history.indexWhere(
+            (item) => item['id'] == entry['id'],
+      );
+
+      if (index != -1) {
+        history[index]['status'] = 'rejected';
+        history[index]['rejectReason'] = reason;
+        history[index]['reviewedOn'] = _currentDate();
+      }
+
+      resident['paymentHistory'] = history;
+
+      setState(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment request rejected.')),
+      );
+    } finally {
+      // Wait until the dialog route has closed before disposing.
+      await WidgetsBinding.instance.endOfFrame;
+
+      reasonController.dispose();
+    }
+  }
+
   // SHOW RESIDENT PAYMENT DETAILS WHEN THE CARD IS TAPPED
   Future<void> _showPaymentDetails(Map<String, dynamic> residentData) async {
     final Map<String, dynamic>? resident = _getResident(residentData);
@@ -804,6 +1385,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
             final String status = pending == 0
                 ? 'Paid'
+                : _isOverdue(resident, _selectedMonth)
+                ? 'Overdue'
                 : totalPaid > 0
                 ? 'Partial'
                 : 'Unpaid';
@@ -819,6 +1402,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 : status == 'Partial'
                 ? Icons.timelapse_rounded
                 : Icons.error_outline_rounded;
+
+            // PAYMENTS SAVED FOR THIS MONTH (CONFIRMED OR REVERSED).
+            final List<Map<String, dynamic>> monthEntries = _readHistory(
+              resident,
+            )
+                .where(
+                  (entry) =>
+              (entry['month'] ?? '').toString() == _selectedMonth &&
+                  (entry['status'] == 'confirmed' ||
+                      entry['status'] == 'reversed'),
+            )
+                .toList();
 
             return Dialog(
               backgroundColor: AppColors.white,
@@ -913,15 +1508,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             ),
                             const SizedBox(height: 12),
 
-                            // DEPOSIT SECTION
-                            _paymentSectionCard(
-                              title: 'Security deposit',
-                              icon: Icons.account_balance_wallet_outlined,
-                              total: deposit,
-                              received: depositPaid,
-                              pending: currentAmounts['depositDue']!,
-                            ),
-                            const SizedBox(height: 14),
+                            // DEPOSIT SECTION (ONE-TIME, ONLY WHEN IT APPLIES)
+                            if (deposit > 0) ...[
+                              _paymentSectionCard(
+                                title: 'Security deposit',
+                                icon: Icons.account_balance_wallet_outlined,
+                                total: deposit,
+                                received: depositPaid,
+                                pending: currentAmounts['depositDue']!,
+                              ),
+                              const SizedBox(height: 14),
+                            ] else
+                              const SizedBox(height: 2),
 
                             // GRAND TOTALS
                             Container(
@@ -954,6 +1552,47 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 ],
                               ),
                             ),
+
+                            // PAYMENTS OF THIS MONTH (WITH REVERSE / UNDO)
+                            if (monthEntries.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    _fieldLabel('Payments this month'),
+                                    ...monthEntries.reversed.map(
+                                          (entry) => _historyEntryTile(
+                                        entry,
+                                        onReverse: () async {
+                                          final bool done =
+                                          await _reversePayment(
+                                            context,
+                                            resident,
+                                            entry,
+                                          );
+
+                                          if (done && mounted) {
+                                            setDialogState(() {});
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 10),
                           ],
                         ),
@@ -1111,7 +1750,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     String selectedType = paymentTypes.first;
     String selectedMethod = _paymentMethods.first;
-    final String paymentDate = _currentDate();
+
+    // THE OWNER CAN PICK THE DATE THE PAYMENT WAS RECEIVED (DEFAULT: TODAY).
+    DateTime selectedDate = DateTime.now();
 
     // MONTH THIS RENT PAYMENT BELONGS TO.
     final String paymentMonth = _selectedMonth;
@@ -1132,6 +1773,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
             builder: (context, setDialogState) {
               final int selectedDue =
               selectedType == 'Rent' ? rentDue : depositDue;
+
+              final String paymentDate = _formatDate(selectedDate);
+
+              final DateTime today = DateTime.now();
+
+              final bool isToday = selectedDate.year == today.year &&
+                  selectedDate.month == today.month &&
+                  selectedDate.day == today.day;
 
               return Dialog(
                 backgroundColor: AppColors.white,
@@ -1391,56 +2040,73 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               ),
                               const SizedBox(height: 18),
 
-                              // PAYMENT DATE
+                              // PAYMENT DATE (TAP TO CHANGE)
                               _fieldLabel('Payment date'),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 14,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  border: Border.all(color: AppColors.border),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.calendar_today_outlined,
-                                      size: 18,
-                                      color: AppColors.primaryBlue,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      paymentDate,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w700,
+                              GestureDetector(
+                                onTap: () async {
+                                  final DateTime? picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: selectedDate,
+                                    firstDate: DateTime(2020),
+                                    lastDate: DateTime.now(),
+                                  );
+
+                                  if (picked != null) {
+                                    setDialogState(() {
+                                      selectedDate = picked;
+                                    });
+                                  }
+                                },
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.background,
+                                    border: Border.all(color: AppColors.border),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 18,
+                                        color: AppColors.primaryBlue,
                                       ),
-                                    ),
-                                    const Spacer(),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primaryBlue
-                                            .withOpacity(0.10),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Text(
-                                        'Today',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        paymentDate,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.textPrimary,
                                           fontWeight: FontWeight.w700,
-                                          color: AppColors.primaryBlue,
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      const Spacer(),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primaryBlue
+                                              .withOpacity(0.10),
+                                          borderRadius:
+                                          BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          isToday ? 'Today' : 'Change',
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primaryBlue,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               if (errorMessage != null) ...[
@@ -1556,7 +2222,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                       'method': selectedMethod,
                                       'reference':
                                       referenceController.text.trim(),
-                                      'date': paymentDate,
+                                      'date': _formatDate(selectedDate),
                                     },
                                   );
                                 },
@@ -1591,74 +2257,26 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final String date = result['date'] as String;
 
       // UPDATE THE ORIGINAL RESIDENT PAYMENT RECORD.
-      if (type == 'Rent') {
-        // RENT IS SAVED MONTH-WISE SO EVERY MONTH STARTS FRESH.
-        final Map<String, dynamic> rentPaidByMonth = {};
-
-        final dynamic existingByMonth = resident['rentPaidByMonth'];
-
-        if (existingByMonth is Map) {
-          existingByMonth.forEach((key, value) {
-            rentPaidByMonth[key.toString()] = value;
-          });
-        }
-
-        // MOVE OLD (NON-MONTHLY) RENT PAID INTO THE CURRENT MONTH.
-        if (rentPaidByMonth.isEmpty) {
-          final int legacyRentPaid = _readAmount(resident, [
-            'rentPaid',
-            'paidRent',
-            'paidAmount',
-          ]);
-
-          if (legacyRentPaid > 0) {
-            rentPaidByMonth[_monthKey(DateTime.now())] = legacyRentPaid;
-          }
-        }
-
-        final int currentRentPaid = _readAmount(rentPaidByMonth, [
-          paymentMonth,
-        ]);
-
-        rentPaidByMonth[paymentMonth] = currentRentPaid + amount;
-
-        resident['rentPaidByMonth'] = rentPaidByMonth;
-
-        // KEEP THE OLD FIELD IN SYNC FOR THE CURRENT MONTH.
-        if (paymentMonth == _monthKey(DateTime.now())) {
-          resident['rentPaid'] = rentPaidByMonth[paymentMonth];
-        }
-      } else {
-        final int currentDepositPaid = _readAmount(resident, [
-          'depositPaid',
-          'paidDeposit',
-        ]);
-
-        resident['depositPaid'] = currentDepositPaid + amount;
-      }
+      _applyPaymentToTotals(resident, type, amount, paymentMonth);
 
       resident['paymentDate'] = date;
 
       // SAVE PAYMENT HISTORY IN THE SHARED RESIDENT RECORD.
-      final List<Map<String, dynamic>> history = [];
-
-      final dynamic existingHistory = resident['paymentHistory'];
-
-      if (existingHistory is List) {
-        for (final item in existingHistory) {
-          if (item is Map) {
-            history.add(Map<String, dynamic>.from(item));
-          }
-        }
-      }
+      // OWNER-RECORDED PAYMENTS ARE CONFIRMED RIGHT AWAY.
+      final List<Map<String, dynamic>> history = _readHistory(resident);
 
       history.add({
+        'id': _newPaymentId(),
         'type': type,
         'amount': amount,
         'method': method,
         'transactionReference': reference,
         'date': date,
         'month': paymentMonth,
+        'status': 'confirmed',
+        'createdBy': 'owner',
+        'proofUrl': '',
+        'rejectReason': '',
       });
 
       resident['paymentHistory'] = history;
@@ -1716,7 +2334,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   // MONTH SELECTOR
   Widget _buildMonthSelector() {
-    final bool isCurrentMonth = _selectedMonth == _monthKey(DateTime.now());
+    final bool isLastMonth = _selectedMonth == _maxMonthKey();
 
     return Container(
       height: 50,
@@ -1746,10 +2364,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
           ),
           IconButton(
-            onPressed: isCurrentMonth ? null : () => _shiftMonth(1),
+            onPressed: isLastMonth ? null : () => _shiftMonth(1),
             icon: Icon(
               Icons.chevron_right_rounded,
-              color: isCurrentMonth
+              color: isLastMonth
                   ? Colors.grey.shade400
                   : AppColors.primaryBlue,
             ),
@@ -2042,6 +2660,195 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 color: AppColors.white,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // PENDING REQUESTS SECTION (PAYMENTS REPORTED BY RESIDENTS)
+  Widget _buildPendingSection(List<Map<String, dynamic>> requests) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: Colors.orange,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Pending Requests',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${requests.length} to verify',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.orange,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...requests.map((request) => _buildPendingCard(request)),
+      ],
+    );
+  }
+
+  // ONE PENDING REQUEST CARD WITH CONFIRM / REJECT
+  Widget _buildPendingCard(Map<String, dynamic> request) {
+    final Map<String, dynamic> resident =
+    request['resident'] as Map<String, dynamic>;
+    final Map<String, dynamic> entry =
+    request['entry'] as Map<String, dynamic>;
+
+    final String name = (resident['name'] ?? '').toString();
+    final String room = (resident['room'] ?? 'Room not assigned').toString();
+    final String type = (entry['type'] ?? 'Rent').toString();
+    final String method = (entry['method'] ?? '').toString();
+    final String reference =
+    (entry['transactionReference'] ?? '').toString();
+    final String date = (entry['date'] ?? '').toString();
+    final String month = (entry['month'] ?? '').toString();
+    final int amount = _readAmount(entry, ['amount']);
+
+    final String details = [
+      if (month.isNotEmpty) _monthLabel(month),
+      type,
+      method,
+      if (reference.isNotEmpty) reference,
+      if (date.isNotEmpty) date,
+    ].join(' · ');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.orange.withOpacity(0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? 'Unnamed Resident' : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      room,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _formatAmount(amount),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            details,
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _rejectRequest(request),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Reject',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => _confirmRequest(request),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: Colors.green,
+                    foregroundColor: AppColors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Confirm',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -2352,6 +3159,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final List<Map<String, dynamic>> residents = _filteredResidents;
+    final List<Map<String, dynamic>> pendingRequests = _pendingRequests;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -2403,6 +3211,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   children: [
                     _buildSummaryCard(),
                     const SizedBox(height: 20),
+                    if (pendingRequests.isNotEmpty) ...[
+                      _buildPendingSection(pendingRequests),
+                      const SizedBox(height: 10),
+                    ],
                     _buildMonthSelector(),
                     const SizedBox(height: 16),
                     _buildSearchBar(),

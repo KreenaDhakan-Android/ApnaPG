@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/widgets/resident_bottom_nav.dart';
 import 'package:apna_pg/screens/resident/resident_room_screen/resident_room_screen.dart';
@@ -52,6 +51,25 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
     );
   }
 
+  // SOFT FADE + SLIDE-UP ENTRANCE FOR EACH SECTION (VISUAL ONLY)
+  Widget _animated({required int order, required Widget child}) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duration(milliseconds: 450 + (order * 90)),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 18 * (1 - value)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+
   Widget _buildDashboardBody() {
     return Container(
       decoration: const BoxDecoration(
@@ -70,47 +88,67 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           Positioned(
             top: -65,
             right: -55,
-            child: _buildDecorativeCircle(180),
+            child: _buildDecorativeCircle(190),
+          ),
+          Positioned(
+            top: 150,
+            left: -70,
+            child: _buildDecorativeCircle(110),
           ),
           Positioned(
             top: 390,
             left: -95,
             child: _buildDecorativeCircle(170),
           ),
+          Positioned(
+            bottom: 60,
+            right: -70,
+            child: _buildDecorativeCircle(150),
+          ),
           SafeArea(
             child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildTopBar(),
+                  _animated(order: 0, child: _buildTopBar()),
                   const SizedBox(height: 28),
-                  _buildWelcomeSection(),
+                  _animated(order: 1, child: _buildWelcomeSection()),
                   const SizedBox(height: 22),
-                  _buildPgCard(),
-                  const SizedBox(height: 24),
-                  _buildSectionTitle(
-                    'Your Overview',
-                    'Check your PG details',
-                  ),
-                  const SizedBox(height: 14),
-                  _buildOverviewCards(),
+                  _animated(order: 2, child: _buildPgCard()),
                   const SizedBox(height: 26),
-                  _buildSectionTitle(
-                    'Quick Actions',
-                    'What would you like to do?',
+                  _animated(
+                    order: 3,
+                    child: _buildSectionTitle(
+                      'Your Overview',
+                      'Check your PG details',
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  _buildQuickActions(),
-                  const SizedBox(height: 26),
-                  _buildSectionTitle(
-                    'Latest Updates',
-                    'Important information for you',
+                  _animated(order: 3, child: _buildOverviewCards()),
+                  const SizedBox(height: 28),
+                  _animated(
+                    order: 4,
+                    child: _buildSectionTitle(
+                      'Quick Actions',
+                      'What would you like to do?',
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  _buildNoticeCard(),
+                  _animated(order: 4, child: _buildQuickActions()),
+                  const SizedBox(height: 28),
+                  _animated(
+                    order: 5,
+                    child: _buildSectionTitle(
+                      'Latest Updates',
+                      'Important information for you',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _animated(order: 5, child: _buildNoticeCard()),
                   const SizedBox(height: 12),
-                  _buildHelpCard(),
+                  _animated(order: 6, child: _buildHelpCard()),
                 ],
               ),
             ),
@@ -127,7 +165,12 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
         width: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: primaryBlue.withValues(alpha: 0.035),
+          gradient: RadialGradient(
+            colors: [
+              primaryBlue.withValues(alpha: 0.075),
+              primaryBlue.withValues(alpha: 0.015),
+            ],
+          ),
         ),
       ),
     );
@@ -137,23 +180,26 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
     return Row(
       children: [
         Container(
-          height: 48,
-          width: 48,
+          height: 50,
+          width: 50,
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: borderColor),
+            gradient: const LinearGradient(
+              colors: [primaryBlue, darkBlue],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: primaryBlue.withValues(alpha: 0.06),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                color: primaryBlue.withValues(alpha: 0.28),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
           child: const Icon(
             Icons.apartment_rounded,
-            color: primaryBlue,
+            color: Colors.white,
             size: 27,
           ),
         ),
@@ -166,9 +212,9 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                 'APNAPG',
                 style: TextStyle(
                   color: primaryBlue,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
                 ),
               ),
               SizedBox(height: 2),
@@ -177,6 +223,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                 style: TextStyle(
                   color: secondaryTextColor,
                   fontSize: 12,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -185,13 +232,13 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(color: borderColor),
             boxShadow: [
               BoxShadow(
-                color: primaryBlue.withValues(alpha: 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
+                color: primaryBlue.withValues(alpha: 0.07),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -227,15 +274,24 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   color: secondaryTextColor,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const SizedBox(height: 5),
-              const Text(
-                'Resident!',
-                style: TextStyle(
-                  fontSize: 29,
-                  fontWeight: FontWeight.w800,
-                  color: textColor,
+              ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [textColor, primaryBlue],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ).createShader(bounds),
+                child: const Text(
+                  'Resident!',
+                  style: TextStyle(
+                    fontSize: 31,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
               const SizedBox(height: 7),
@@ -250,34 +306,41 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           ),
         ),
         Container(
-          height: 68,
-          width: 68,
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
+            shape: BoxShape.circle,
             gradient: const LinearGradient(
-              colors: [
-                Color(0xFFEAF3FF),
-                Color(0xFFDCEBFF),
-              ],
+              colors: [Color(0xFF5B9BE8), primaryBlue],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: const Color(0xFFB8D5FF),
-              width: 2,
-            ),
             boxShadow: [
               BoxShadow(
-                color: primaryBlue.withValues(alpha: 0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                color: primaryBlue.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: const Icon(
-            Icons.person_rounded,
-            size: 38,
-            color: primaryBlue,
+          child: Container(
+            height: 66,
+            width: 66,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFFEAF3FF),
+                  Color(0xFFDCEBFF),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: const Icon(
+              Icons.person_rounded,
+              size: 38,
+              color: primaryBlue,
+            ),
           ),
         ),
       ],
@@ -287,9 +350,8 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
   Widget _buildPgCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(
           colors: [primaryBlue, darkBlue],
           begin: Alignment.topLeft,
@@ -297,149 +359,220 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: primaryBlue.withValues(alpha: 0.20),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: primaryBlue.withValues(alpha: 0.30),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                height: 43,
-                width: 43,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            // Decorative translucent circles.
+            Positioned(
+              right: -34,
+              top: -40,
+              child: Container(
+                height: 135,
+                width: 135,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.apartment_rounded,
-                  color: Colors.white,
-                  size: 25,
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.08),
                 ),
               ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'YOUR PG',
-                      style: TextStyle(
+            ),
+            Positioned(
+              right: 40,
+              bottom: -48,
+              child: Container(
+                height: 95,
+                width: 95,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.06),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        height: 46,
+                        width: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.apartment_rounded,
+                          color: Colors.white,
+                          size: 25,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'YOUR PG',
+                              style: TextStyle(
+                                color: Color(0xFFD5E7FF),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'ApnaPG Residence',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        height: 34,
+                        width: 34,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.verified_rounded,
+                          color: Color(0xFFB9F6CA),
+                          size: 22,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.20),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.meeting_room_outlined,
                         color: Color(0xFFD5E7FF),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
+                        size: 21,
                       ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'ApnaPG Residence',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(width: 9),
+                      const Expanded(
+                        child: Text(
+                          'Room Number',
+                          style: TextStyle(
+                            color: Color(0xFFD5E7FF),
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.verified_rounded,
-                color: Color(0xFFB9F6CA),
-                size: 23,
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.20),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Icon(
-                Icons.meeting_room_outlined,
-                color: Color(0xFFD5E7FF),
-                size: 21,
-              ),
-              const SizedBox(width: 9),
-              const Expanded(
-                child: Text(
-                  'Room Number',
-                  style: TextStyle(
-                    color: Color(0xFFD5E7FF),
-                    fontSize: 13,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: const Text(
+                          '101',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  '101',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                  const SizedBox(height: 12),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.location_on_outlined,
+                        color: Color(0xFFD5E7FF),
+                        size: 21,
+                      ),
+                      SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          'Your registered PG address',
+                          style: TextStyle(
+                            color: Color(0xFFD5E7FF),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Row(
-            children: [
-              Icon(
-                Icons.location_on_outlined,
-                color: Color(0xFFD5E7FF),
-                size: 21,
-              ),
-              SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  'Your registered PG address',
-                  style: TextStyle(
-                    color: Color(0xFFD5E7FF),
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildSectionTitle(String title, String subtitle) {
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            color: textColor,
+        Container(
+          width: 4,
+          height: 38,
+          margin: const EdgeInsets.only(top: 1),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [primaryBlue, Color(0xFF5B9BE8)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+            borderRadius: BorderRadius.circular(4),
           ),
         ),
-        const SizedBox(height: 5),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            fontSize: 12,
-            color: secondaryTextColor,
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: secondaryTextColor,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -487,64 +620,90 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
     required Color statusColor,
   }) {
     return Container(
-      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: primaryBlue.withValues(alpha: 0.045),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: iconColor.withValues(alpha: 0.10),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            height: 42,
-            width: 42,
-            decoration: BoxDecoration(
-              color: iconBackground,
-              borderRadius: BorderRadius.circular(13),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(
+          children: [
+            // Soft tinted glow in the corner.
+            Positioned(
+              right: -24,
+              top: -24,
+              child: Container(
+                height: 82,
+                width: 82,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: iconBackground.withValues(alpha: 0.75),
+                ),
+              ),
             ),
-            child: Icon(
-              icon,
-              color: iconColor,
-              size: 23,
+            Padding(
+              padding: const EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 44,
+                    width: 44,
+                    decoration: BoxDecoration(
+                      color: iconBackground,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: iconColor.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: iconColor,
+                      size: 23,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: secondaryTextColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: statusColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: secondaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 12,
-              color: secondaryTextColor,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: statusColor,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            subtitle,
-            maxLines: 2,
-            style: const TextStyle(
-              fontSize: 10,
-              color: secondaryTextColor,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -562,6 +721,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           title: 'My Room',
           subtitle: 'View room details',
           icon: Icons.bedroom_parent_outlined,
+          accent: primaryBlue,
           onTap: () {
             setState(() {
               _selectedIndex = 1;
@@ -572,6 +732,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           title: 'Payments',
           subtitle: 'Rent and history',
           icon: Icons.account_balance_wallet_outlined,
+          accent: const Color(0xFF16835D),
           onTap: () {
             setState(() {
               _selectedIndex = 2;
@@ -582,6 +743,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           title: 'Complaints',
           subtitle: 'Report an issue',
           icon: Icons.build_outlined,
+          accent: const Color(0xFFE58A00),
           onTap: () {
             Navigator.push(
               context,
@@ -595,6 +757,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           title: 'Notices',
           subtitle: 'Updates from owner',
           icon: Icons.campaign_outlined,
+          accent: const Color(0xFF7C3AED),
           onTap: () {
             Navigator.push(
               context,
@@ -612,46 +775,56 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
     required String title,
     required String subtitle,
     required IconData icon,
+    required Color accent,
     required VoidCallback onTap,
   }) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
+        splashColor: accent.withValues(alpha: 0.10),
+        highlightColor: accent.withValues(alpha: 0.05),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: borderColor),
             boxShadow: [
               BoxShadow(
-                color: primaryBlue.withValues(alpha: 0.035),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+                color: accent.withValues(alpha: 0.09),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
           child: Row(
             children: [
               Container(
-                height: 42,
-                width: 42,
+                height: 44,
+                width: 44,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     colors: [
-                      Color(0xFFEAF3FF),
-                      Color(0xFFDCEBFF),
+                      accent,
+                      accent.withValues(alpha: 0.75),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.28),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Icon(
                   icon,
-                  color: primaryBlue,
+                  color: Colors.white,
                   size: 23,
                 ),
               ),
@@ -667,8 +840,8 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: textColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -684,6 +857,11 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                   ],
                 ),
               ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: accent.withValues(alpha: 0.65),
+                size: 12,
+              ),
             ],
           ),
         ),
@@ -693,68 +871,95 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
 
   Widget _buildNoticeCard() {
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: primaryBlue.withValues(alpha: 0.035),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: primaryBlue.withValues(alpha: 0.07),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            height: 43,
-            width: 43,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFFEAF3FF),
-                  Color(0xFFDCEBFF),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 5,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [primaryBlue, Color(0xFF5B9BE8)],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
               ),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.campaign_rounded,
-              color: primaryBlue,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 13),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Stay Updated',
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 44,
+                        width: 44,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFFEAF3FF),
+                              Color(0xFFDCEBFF),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: primaryBlue.withValues(alpha: 0.12),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.campaign_rounded,
+                          color: primaryBlue,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 13),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Stay Updated',
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            SizedBox(height: 6),
+                            Text(
+                              'New notices and announcements from your PG owner will appear here.',
+                              style: TextStyle(
+                                color: secondaryTextColor,
+                                fontSize: 12,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(height: 6),
-                Text(
-                  'New notices and announcements from your PG owner will appear here.',
-                  style: TextStyle(
-                    color: secondaryTextColor,
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -772,24 +977,39 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: const Color(0xFFD5E7FF),
         ),
         boxShadow: [
           BoxShadow(
-            color: primaryBlue.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: primaryBlue.withValues(alpha: 0.07),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.support_agent_rounded,
-            color: primaryBlue,
-            size: 30,
+          Container(
+            height: 48,
+            width: 48,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: primaryBlue.withValues(alpha: 0.12),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.support_agent_rounded,
+              color: primaryBlue,
+              size: 27,
+            ),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -800,8 +1020,8 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                   'Need Help?',
                   style: TextStyle(
                     color: textColor,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 SizedBox(height: 4),
@@ -815,19 +1035,32 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
               ],
             ),
           ),
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ResidentHelpSupportScreen(),
-                ),
-              );
-            },
-            icon: const Icon(
-              Icons.arrow_forward_ios_rounded,
+          Container(
+            decoration: BoxDecoration(
               color: primaryBlue,
-              size: 17,
+              borderRadius: BorderRadius.circular(13),
+              boxShadow: [
+                BoxShadow(
+                  color: primaryBlue.withValues(alpha: 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: IconButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ResidentHelpSupportScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
             ),
           ),
         ],

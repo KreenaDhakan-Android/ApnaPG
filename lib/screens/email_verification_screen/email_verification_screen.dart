@@ -1,32 +1,38 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/pg_setup_screen/pg_setup_screen.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
   final String email;
 
-  const EmailVerificationScreen({super.key, required this.email});
+  const EmailVerificationScreen({
+    super.key,
+    required this.email,
+  });
 
   @override
   State<EmailVerificationScreen> createState() =>
       _EmailVerificationScreenState();
 }
 
-class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
-  final List<TextEditingController> _otpControllers = List.generate(
-    4,
-    (_) => TextEditingController(),
-  );
+class _EmailVerificationScreenState
+    extends State<EmailVerificationScreen> {
+  final List<TextEditingController> _otpControllers =
+  List.generate(4, (_) => TextEditingController());
 
-  final List<FocusNode> _focusNodes = List.generate(4, (_) => FocusNode());
+  final List<FocusNode> _focusNodes =
+  List.generate(4, (_) => FocusNode());
 
   Timer? _timer;
 
   int _remainingSeconds = 60;
 
   bool _isVerifying = false;
+  bool _isResending = false;
 
   @override
   void initState() {
@@ -69,40 +75,85 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       _remainingSeconds = 60;
     });
 
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingSeconds > 0) {
-        setState(() {
-          _remainingSeconds--;
-        });
-      } else {
-        timer.cancel();
-      }
-    });
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+          (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+
+        if (_remainingSeconds > 0) {
+          setState(() {
+            _remainingSeconds--;
+          });
+        } else {
+          timer.cancel();
+        }
+      },
+    );
   }
 
   // --------------------------------------------------
   // RESEND OTP
   // --------------------------------------------------
 
-  void _resendCode() {
-    if (_remainingSeconds != 0) {
+  Future<void> _resendCode() async {
+    if (_remainingSeconds != 0 ||
+        _isResending ||
+        _isVerifying) {
       return;
     }
 
-    for (final controller in _otpControllers) {
-      controller.clear();
+    setState(() {
+      _isResending = true;
+    });
+
+    try {
+      final result = await ApiService.resendEmailOtp(
+        email: widget.email,
+      );
+
+      if (!mounted) return;
+
+      // Clear old OTP after successful resend.
+      for (final controller in _otpControllers) {
+        controller.clear();
+      }
+
+      _startTimer();
+
+      _focusNodes.first.requestFocus();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['message'] ?? 'New OTP sent successfully',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      String errorMessage = e.toString().replaceFirst(
+        'Exception: ',
+        '',
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isResending = false;
+        });
+      }
     }
-
-    _startTimer();
-
-    _focusNodes.first.requestFocus();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Verification code sent again'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   // --------------------------------------------------
@@ -126,7 +177,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   // --------------------------------------------------
 
   Future<void> _verifyEmail() async {
-    final otp = _otpControllers.map((controller) => controller.text).join();
+    final otp = _otpControllers
+        .map((controller) => controller.text)
+        .join();
 
     if (otp.length != 4) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -139,37 +192,63 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       return;
     }
 
+    if (_isVerifying || _isResending) return;
+
     setState(() {
       _isVerifying = true;
     });
 
-    // TODO: Add your email verification API here.
+    try {
+      final result = await ApiService.verifyEmailOtp(
+        email: widget.email,
+        otp: otp,
+      );
 
-    await Future.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
 
-    if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['message'] ?? 'Email verified successfully',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 1),
+        ),
+      );
 
-    setState(() {
-      _isVerifying = false;
-    });
+      await Future.delayed(
+        const Duration(milliseconds: 800),
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Email verified successfully'),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 1),
-      ),
-    );
+      if (!mounted) return;
 
-    await Future.delayed(const Duration(milliseconds: 800));
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const PGSetupScreen(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
 
-    if (!mounted) return;
+      String errorMessage = e.toString().replaceFirst(
+        'Exception: ',
+        '',
+      );
 
-    // Navigate to PG setup screen after verification.
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const PGSetupScreen()),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isVerifying = false;
+        });
+      }
+    }
   }
 
   // --------------------------------------------------
@@ -190,7 +269,8 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       return '$username@$domain';
     }
 
-    return '${username.substring(0, 2)}${'*' * (username.length - 2)}@$domain';
+    return '${username.substring(0, 2)}'
+        '${'*' * (username.length - 2)}@$domain';
   }
 
   // --------------------------------------------------
@@ -205,7 +285,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         height: 46,
-        margin: EdgeInsets.only(right: index == 3 ? 0 : 7),
+        margin: EdgeInsets.only(
+          right: index == 3 ? 0 : 7,
+        ),
         decoration: BoxDecoration(
           color: const Color(0xFFF3FAFF),
           borderRadius: BorderRadius.circular(12),
@@ -243,7 +325,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(vertical: 7),
+            contentPadding: EdgeInsets.symmetric(
+              vertical: 7,
+            ),
           ),
           onChanged: (value) {
             _onOtpChanged(value, index);
@@ -328,7 +412,10 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               decoration: BoxDecoration(
                 color: Colors.green,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.background, width: 3),
+                border: Border.all(
+                  color: AppColors.background,
+                  width: 3,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.primaryOrange.withOpacity(0.22),
@@ -423,10 +510,13 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               ),
             ),
           ),
+
           SafeArea(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 22),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 22,
+              ),
               child: Column(
                 children: [
                   const SizedBox(height: 12),
@@ -443,7 +533,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(
+                            color: AppColors.border,
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -492,7 +584,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
                   const Text(
                     'One small step to get started!\n'
-                    'Enter the code sent to your email address.',
+                        'Enter the code sent to your email address.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13.5,
@@ -525,7 +617,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // EMAIL CARD
-
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(12),
@@ -644,7 +735,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                             child: Row(
                               children: List.generate(
                                 4,
-                                (index) => otpBox(index),
+                                    (index) => otpBox(index),
                               ),
                             ),
                           ),
@@ -674,9 +765,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                               const SizedBox(width: 7),
                               Flexible(
                                 child: Text(
-                                  _remainingSeconds == 0
+                                  _isResending
+                                      ? 'Sending new code...'
+                                      : _remainingSeconds == 0
                                       ? 'Didn’t receive the code?'
-                                      : 'Resend available in ${_remainingSeconds.toString().padLeft(2, '0')}s',
+                                      : 'Resend available in '
+                                      '${_remainingSeconds.toString().padLeft(2, '0')}s',
                                   style: const TextStyle(
                                     fontSize: 11.5,
                                     color: AppColors.textSecondary,
@@ -686,13 +780,17 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                               if (_remainingSeconds == 0) ...[
                                 const SizedBox(width: 7),
                                 GestureDetector(
-                                  onTap: _resendCode,
+                                  onTap: _isResending || _isVerifying
+                                      ? null
+                                      : _resendCode,
                                   child: Text(
                                     'Resend',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.primaryBlue,
+                                      color: _isResending || _isVerifying
+                                          ? AppColors.textSecondary
+                                          : AppColors.primaryBlue,
                                     ),
                                   ),
                                 ),
@@ -708,12 +806,14 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                           width: double.infinity,
                           height: 54,
                           child: ElevatedButton(
-                            onPressed: _isVerifying ? null : _verifyEmail,
+                            onPressed: _isVerifying || _isResending
+                                ? null
+                                : _verifyEmail,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primaryBlue,
                               foregroundColor: AppColors.textWhite,
-                              disabledBackgroundColor: AppColors.primaryBlue
-                                  .withOpacity(0.55),
+                              disabledBackgroundColor:
+                              AppColors.primaryBlue.withOpacity(0.55),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(15),
@@ -721,32 +821,33 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                             ),
                             child: _isVerifying
                                 ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.3,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        AppColors.textWhite,
-                                      ),
-                                    ),
-                                  )
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.3,
+                                valueColor:
+                                AlwaysStoppedAnimation<Color>(
+                                  AppColors.textWhite,
+                                ),
+                              ),
+                            )
                                 : const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        'Verify Email',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      SizedBox(width: 9),
-                                      Icon(
-                                        Icons.arrow_forward_rounded,
-                                        size: 19,
-                                      ),
-                                    ],
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Verify Email',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
                                   ),
+                                ),
+                                SizedBox(width: 9),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 19,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -867,7 +968,9 @@ class _EmailEnvelopePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _EmailEnvelopePainter oldDelegate) {
+  bool shouldRepaint(
+      covariant _EmailEnvelopePainter oldDelegate,
+      ) {
     return oldDelegate.color != color;
   }
 }

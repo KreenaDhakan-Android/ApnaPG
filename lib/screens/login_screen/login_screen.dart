@@ -4,6 +4,8 @@ import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/signup_screen/signup_screen.dart';
 import 'package:apna_pg/screens/forgot_password_screen/forgot_password_screen.dart';
 import 'package:apna_pg/screens/dashboard_screen/dashboard_screen.dart';
+import 'package:apna_pg/core/network/api_service.dart';
+import 'package:apna_pg/core/network/auth_storage.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen>
   final TextEditingController passwordController = TextEditingController();
 
   bool isPasswordVisible = false;
+  bool isLoggingIn = false;
 
   late AnimationController _animationController;
   late Animation<double> _illustrationScale;
@@ -121,13 +124,86 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   // LOGIN NAVIGATION
-  void _onLoginPressed() {
+  Future<void> _onLoginPressed() async {
+    if (isLoggingIn) return;
+
     FocusScope.of(context).unfocus();
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const DashboardScreen()),
-    );
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter email and password'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isLoggingIn = true;
+    });
+
+    try {
+      final result = await ApiService.login(
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      if (result['success'] == true) {
+        final token = result['data']?['token'];
+
+        if (token is! String || token.isEmpty) {
+          throw Exception('Authentication token was not received');
+        }
+
+// Save token securely
+        await AuthStorage.saveToken(token);
+
+        final savedToken = await AuthStorage.getToken();
+
+        print('TOKEN SAVED: ${savedToken != null && savedToken.isNotEmpty}');
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['message'] ?? 'Login successful'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+
+        await Future.delayed(const Duration(milliseconds: 700));
+
+        if (!mounted) return;
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const DashboardScreen(),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoggingIn = false;
+        });
+      }
+    }
   }
 
   @override
@@ -422,7 +498,7 @@ class _LoginScreenState extends State<LoginScreen>
                                         ],
                                       ),
                                       child: ElevatedButton(
-                                        onPressed: _onLoginPressed,
+                                        onPressed: isLoggingIn ? null : _onLoginPressed,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: Colors.transparent,
                                           foregroundColor: AppColors.white,
@@ -434,9 +510,19 @@ class _LoginScreenState extends State<LoginScreen>
                                             ),
                                           ),
                                         ),
-                                        child: const Row(
-                                          mainAxisAlignment:
-                                          MainAxisAlignment.center,
+                                        child: isLoggingIn
+                                            ? const SizedBox(
+                                          width: 21,
+                                          height: 21,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(
+                                              AppColors.white,
+                                            ),
+                                          ),
+                                        )
+                                            : const Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
                                             Text(
                                               'Login',
