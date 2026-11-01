@@ -4,9 +4,15 @@ import 'package:flutter/services.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/data/room_store.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class AddRoomScreen extends StatefulWidget {
-  const AddRoomScreen({super.key});
+  final int pgId;
+
+  const AddRoomScreen({
+    super.key,
+    required this.pgId,
+  });
 
   @override
   State<AddRoomScreen> createState() => _AddRoomScreenState();
@@ -14,12 +20,17 @@ class AddRoomScreen extends StatefulWidget {
 
 class _AddRoomScreenState extends State<AddRoomScreen> {
   final _formKey = GlobalKey<FormState>();
+
   final TextEditingController _roomNumberController =
   TextEditingController();
-  final TextEditingController _floorController = TextEditingController();
+
+  final TextEditingController _floorController =
+  TextEditingController();
 
   String _selectedRoomType = 'Double Sharing';
   int _selectedBeds = 2;
+
+  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -44,28 +55,86 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
     });
   }
 
-  void _addRoom() {
+  Future<void> _addRoom() async {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final room = <String, dynamic>{
-      'roomNumber': _roomNumberController.text.trim(),
-      'floor': _floorController.text.trim().isEmpty
-          ? 'Ground Floor'
-          : _floorController.text.trim(),
-      'type': _selectedRoomType,
-      'beds': _selectedBeds,
-      'occupied': 0,
-      'status': 'Available',
-    };
+    if (_isSaving) return;
 
-    // SAVE THE ROOM SO THE RESIDENT SCREEN CAN SHOW IT AS AN AVAILABLE ROOM.
-    RoomStore.add(room);
+    setState(() {
+      _isSaving = true;
+    });
 
-    Navigator.pop(context, room);
+    final String roomNumber = _roomNumberController.text.trim();
+
+    final String floorNumber = _floorController.text.trim().isEmpty
+        ? 'Ground Floor'
+        : _floorController.text.trim();
+
+    String roomType;
+
+    if (_selectedRoomType == 'Single Sharing') {
+      roomType = 'single';
+    } else if (_selectedRoomType == 'Double Sharing') {
+      roomType = 'double';
+    } else if (_selectedRoomType == 'Triple Sharing') {
+      roomType = 'triple';
+    } else {
+      roomType = 'four_plus';
+    }
+
+    try {
+      // Save room in MySQL through PHP API.
+      final response = await ApiService.addRoom(
+        pgId: widget.pgId,
+        roomNumber: roomNumber,
+        floorNumber: floorNumber,
+        roomType: roomType,
+        totalBeds: _selectedBeds,
+      );
+
+      final data = Map<String, dynamic>.from(response['data']);
+
+      // Prepare room data for existing Flutter screens.
+      final room = <String, dynamic>{
+        'roomId': data['room_id'],
+        'pgId': data['pg_id'],
+        'roomNumber': data['room_number'],
+        'floor': data['floor_number'] ?? 'Ground Floor',
+        'type': _selectedRoomType,
+        'beds': data['total_beds'],
+        'occupied': 0,
+        'occupiedBeds': <String>[],
+        'status': 'Available',
+      };
+
+      // Keep resident screen's room store synchronized.
+      RoomStore.add(room);
+
+      if (!mounted) return;
+
+      Navigator.pop(context, room);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 
   @override
@@ -373,7 +442,8 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryBlue.withOpacity(0.10),
+                                  color: AppColors.primaryBlue
+                                      .withOpacity(0.10),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: const Icon(
@@ -449,7 +519,7 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                     child: SizedBox(
                       height: 56,
                       child: ElevatedButton(
-                        onPressed: _addRoom,
+                        onPressed: _isSaving ? null : _addRoom,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
                           foregroundColor: AppColors.textWhite,
@@ -458,14 +528,27 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add_rounded, size: 22),
-                            SizedBox(width: 8),
+                            if (_isSaving)
+                              const SizedBox(
+                                width: 19,
+                                height: 19,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.textWhite,
+                                ),
+                              )
+                            else
+                              const Icon(
+                                Icons.add_rounded,
+                                size: 22,
+                              ),
+                            const SizedBox(width: 8),
                             Text(
-                              'Add Room',
-                              style: TextStyle(
+                              _isSaving ? 'Saving...' : 'Add Room',
+                              style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -555,7 +638,9 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: isAdd ? AppColors.primaryBlue : AppColors.surface,
+          color: isAdd
+              ? AppColors.primaryBlue
+              : AppColors.surface,
           shape: BoxShape.circle,
           border: isAdd
               ? null
@@ -575,7 +660,9 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
         child: Icon(
           icon,
           size: 18,
-          color: isAdd ? AppColors.textWhite : AppColors.textPrimary,
+          color: isAdd
+              ? AppColors.textWhite
+              : AppColors.textPrimary,
         ),
       ),
     );

@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -33,22 +34,22 @@ class ApiService {
     try {
       final response = await http
           .post(
-            Uri.parse(ApiConfig.registerOwner),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({
-              'name': name,
-              'email': email,
-              'phone': phone,
-              'password': password,
-            }),
-          )
+        Uri.parse(ApiConfig.registerOwner),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'password': password,
+        }),
+      )
           .timeout(const Duration(seconds: 15));
 
       final Map<String, dynamic> result =
-          jsonDecode(response.body) as Map<String, dynamic>;
+      jsonDecode(response.body) as Map<String, dynamic>;
 
       if (response.statusCode >= 200 &&
           response.statusCode < 300 &&
@@ -85,7 +86,6 @@ class ApiService {
       )
           .timeout(const Duration(seconds: 15));
 
-      // Check the server response
       print('LOGIN STATUS CODE: ${response.statusCode}');
 
       final decoded = jsonDecode(response.body);
@@ -97,6 +97,21 @@ class ApiService {
       if (response.statusCode >= 200 &&
           response.statusCode < 300 &&
           decoded['success'] == true) {
+        final data = decoded['data'];
+
+        if (data is! Map<String, dynamic>) {
+          throw Exception('Invalid login response data');
+        }
+
+        final token = data['token'];
+
+        if (token == null || token.toString().isEmpty) {
+          throw Exception('Authentication token not received');
+        }
+
+        // Save authentication token
+        await AuthStorage.saveToken(token.toString());
+
         return decoded;
       }
 
@@ -109,7 +124,6 @@ class ApiService {
       rethrow;
     }
   }
-
 
   // Verify owner email using OTP
   static Future<Map<String, dynamic>> verifyEmailOtp({
@@ -140,6 +154,21 @@ class ApiService {
       if (response.statusCode >= 200 &&
           response.statusCode < 300 &&
           decoded['success'] == true) {
+        final data = decoded['data'];
+
+        if (data is! Map<String, dynamic>) {
+          throw Exception('Invalid verification response data');
+        }
+
+        final token = data['token'];
+
+        if (token == null || token.toString().isEmpty) {
+          throw Exception('Authentication token not received');
+        }
+
+        // Save authentication token
+        await AuthStorage.saveToken(token.toString());
+
         return decoded;
       }
 
@@ -193,6 +222,7 @@ class ApiService {
     }
   }
 
+  // Get authentication headers
   static Future<Map<String, String>> getAuthHeaders() async {
     final token = await AuthStorage.getToken();
 
@@ -239,4 +269,205 @@ class ApiService {
       rethrow;
     }
   }
+
+  // Add a new PG
+  static Future<Map<String, dynamic>> addPG({
+    required String pgName,
+    required String address,
+    required String state,
+    required String city,
+    required String pinCode,
+    required String contactNumber,
+    String coverPhoto = '',
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http
+          .post(
+        Uri.parse(ApiConfig.addPG),
+        headers: headers,
+        body: jsonEncode({
+          'pg_name': pgName,
+          'address': address,
+          'state': state,
+          'city': city,
+          'pincode': pinCode,
+          'contact_number': contactNumber,
+          'cover_photo': coverPhoto,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to add PG');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Save PG configuration
+  static Future<Map<String, dynamic>> savePGConfiguration({
+    required int pgId,
+    required int totalRooms,
+    required int totalBeds,
+    required String pgType,
+    required String foodType,
+    required Map<String, bool> roomTypes,
+    required Map<String, bool> facilities,
+    required List<String> customFacilities,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http
+          .post(
+        Uri.parse(ApiConfig.savePGConfiguration),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'total_rooms': totalRooms,
+          'total_beds': totalBeds,
+          'pg_type': pgType,
+          'food_type': foodType,
+          'room_types': roomTypes,
+          'facilities': facilities,
+          'custom_facilities': customFacilities,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to save PG configuration',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+
+  // Add a new room
+  static Future<Map<String, dynamic>> addRoom({
+    required int pgId,
+    required String roomNumber,
+    required String floorNumber,
+    required String roomType,
+    required int totalBeds,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http
+          .post(
+        Uri.parse('${ApiConfig.baseUrl}rooms/add_room.php'),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'room_number': roomNumber,
+          'floor_number': floorNumber,
+          'room_type': roomType,
+          'total_beds': totalBeds,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to add room');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Get all rooms for a selected PG
+  static Future<Map<String, dynamic>> getAllRooms({
+    required int pgId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http
+          .get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}rooms/get_all_rooms.php?pg_id=$pgId',
+        ),
+        headers: headers,
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to fetch rooms');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
 }

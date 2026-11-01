@@ -20,4 +20,11 @@ class ApiConfig {
 
   static const String resendEmailOtp =
       '${baseUrl}auth/resend_email_otp.php';
+
+  static const String addPG =
+      '${baseUrl}pg/add_pg.php';
+
+  // Save PG configuration
+  static const String savePGConfiguration =
+      '${baseUrl}pg/save_pg_configuration.php';
 }

@@ -1,6 +1,8 @@
+
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/dashboard_screen/dashboard_screen.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class PGConfigurationScreen extends StatefulWidget {
   // PG SETUP DATA
@@ -99,6 +101,9 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   static const Color _screenBackground = Color(0xFFF5F9FF);
   static const Color _primaryLight = Color(0xFFEAF3FF);
   static const Color _fieldBackground = Color(0xFFF3FAFF);
+
+  // LOADING STATE
+  bool _isCreating = false;
 
   // CONTROLLERS
   final TextEditingController totalRoomsController =
@@ -266,7 +271,7 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // CREATE / UPDATE PG
-  void _createPG() {
+  Future<void> _createPG() async {
     final Map<String, dynamic> pgData = {
       'pgName': widget.pgName,
       'address': widget.address,
@@ -323,14 +328,134 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
       return;
     }
 
-    // CREATE MODE - NAVIGATE TO DASHBOARD
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (context) => DashboardScreen(pgData: pgData),
-      ),
-          (route) => false,
+    if (_isCreating) return;
+
+    // VALIDATE TOTAL ROOMS
+    final totalRooms = int.tryParse(
+      totalRoomsController.text.trim(),
     );
+
+    if (totalRooms == null || totalRooms <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter valid total rooms'),
+        ),
+      );
+      return;
+    }
+
+    // VALIDATE TOTAL BEDS
+    final totalBeds = int.tryParse(
+      totalBedsController.text.trim(),
+    );
+
+    if (totalBeds == null || totalBeds <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter valid total beds'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isCreating = true;
+    });
+
+    try {
+      // STEP 1: SAVE PG DETAILS
+      final pgResponse = await ApiService.addPG(
+        pgName: widget.pgName,
+        address: widget.address,
+        state: widget.state,
+        city: widget.city,
+        pinCode: widget.pinCode,
+        contactNumber: widget.contactNumber,
+        coverPhoto: pgData['coverPhoto'],
+      );
+
+      final responseData = pgResponse['data'];
+
+      if (responseData is! Map) {
+        throw Exception('Invalid PG response from server');
+      }
+
+      final pgId = int.tryParse(
+        responseData['pg_id'].toString(),
+      );
+
+      if (pgId == null) {
+        throw Exception('PG ID was not returned by server');
+      }
+
+      // STEP 2: SAVE PG CONFIGURATION
+      await ApiService.savePGConfiguration(
+        pgId: pgId,
+        totalRooms: totalRooms,
+        totalBeds: totalBeds,
+        pgType: selectedPGType,
+        foodType: selectedFoodType,
+
+        roomTypes: {
+          'single': singleRoom,
+          'double': doubleRoom,
+          'triple': tripleRoom,
+          'four_plus': fourPlusRoom,
+        },
+
+        facilities: {
+          'wifi': wifi,
+          'food': food,
+          'laundry': laundry,
+          'parking': parking,
+          'ac': ac,
+          'cctv': cctv,
+          'housekeeping': housekeeping,
+          'power_backup': powerBackup,
+          'hot_water': hotWater,
+          'lift': lift,
+          'refrigerator': refrigerator,
+          'washing_machine': washingMachine,
+          'water_24x7': water24x7,
+          'security': security,
+        },
+
+        customFacilities: selectedCustomFacilities.toList(),
+      );
+
+      // ADD DATABASE PG ID TO LOCAL DATA
+      pgData['pgId'] = pgId;
+
+      if (!mounted) return;
+
+      // STEP 3: NAVIGATE TO DASHBOARD
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => DashboardScreen(
+            pgData: pgData,
+          ),
+        ),
+            (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCreating = false;
+        });
+      }
+    }
   }
 
   // INPUT DECORATION
@@ -1470,7 +1595,8 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primaryBlue.withOpacity(0.35),
+                          color:
+                          AppColors.primaryBlue.withOpacity(0.35),
                           blurRadius: 16,
                           offset: const Offset(0, 7),
                         ),
@@ -1480,7 +1606,7 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                       width: double.infinity,
                       height: 56,
                       child: ElevatedButton(
-                        onPressed: _createPG,
+                        onPressed: _isCreating ? null : _createPG,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
                           foregroundColor: AppColors.white,
@@ -1494,30 +1620,41 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            if (!widget.isEditMode) ...[
-                              const Icon(
-                                Icons.add_home_work_rounded,
-                                size: 21,
+                            if (_isCreating)
+                              const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  color: AppColors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            else ...[
+                              if (!widget.isEditMode) ...[
+                                const Icon(
+                                  Icons.add_home_work_rounded,
+                                  size: 21,
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Text(
+                                widget.isEditMode
+                                    ? 'Save Changes'
+                                    : 'Create PG',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.2,
+                                ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
+                              Icon(
+                                widget.isEditMode
+                                    ? Icons.check_rounded
+                                    : Icons.arrow_forward_rounded,
+                                size: 19,
+                              ),
                             ],
-                            Text(
-                              widget.isEditMode
-                                  ? 'Save Changes'
-                                  : 'Create PG',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              widget.isEditMode
-                                  ? Icons.check_rounded
-                                  : Icons.arrow_forward_rounded,
-                              size: 19,
-                            ),
                           ],
                         ),
                       ),

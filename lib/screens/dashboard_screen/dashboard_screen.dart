@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/widgets/app_bottom_navigation.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
 import 'package:apna_pg/services/pg_data_service.dart';
@@ -49,20 +51,170 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _selectedBeds = '0';
   String _selectedCoverImage = '';
 
+  // LOAD PGs FROM DATABASE
   @override
   void initState() {
     super.initState();
+    _loadPGs();
+  }
 
-    if (widget.pgData != null) {
-      _selectedPgIndex = PgDataService.addOrUpdate(widget.pgData!);
+  // CONVERT DATABASE VALUES INTO MAPS
+  Map<String, dynamic> _convertPGData(Map<String, dynamic> pg) {
+    Map<String, dynamic> facilities = {};
+
+    final rawFacilities = pg['facilities'];
+
+    if (rawFacilities is Map) {
+      facilities = Map<String, dynamic>.from(rawFacilities);
+    } else if (rawFacilities is String && rawFacilities.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawFacilities);
+
+        if (decoded is Map) {
+          facilities = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
     }
 
-    if (_pgList.isNotEmpty) {
-      if (_selectedPgIndex < 0 || _selectedPgIndex >= _pgList.length) {
-        _selectedPgIndex = 0;
+    List<dynamic> customFacilities = [];
+
+    final rawCustomFacilities = pg['custom_facilities'];
+
+    if (rawCustomFacilities is List) {
+      customFacilities = rawCustomFacilities;
+    } else if (rawCustomFacilities is String &&
+        rawCustomFacilities.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawCustomFacilities);
+
+        if (decoded is List) {
+          customFacilities = decoded;
+        }
+      } catch (_) {}
+    }
+
+    bool toBool(dynamic value) {
+      return value == true ||
+          value.toString() == '1' ||
+          value.toString().toLowerCase() == 'true';
+    }
+
+    final pgId = int.tryParse(pg['pg_id']?.toString() ?? '') ?? 0;
+
+    return {
+      // Keep both IDs because the existing app uses pgId and PgDataService uses id.
+      'id': pgId,
+      'pgId': pgId,
+      'pg_id': pgId,
+
+      'pgName': pg['pg_name']?.toString() ?? '',
+      'address': pg['address']?.toString() ?? '',
+      'state': pg['state']?.toString() ?? '',
+      'city': pg['city']?.toString() ?? '',
+      'pinCode': pg['pincode']?.toString() ?? '',
+      'contactNumber': pg['contact_number']?.toString() ?? '',
+      'coverPhoto': pg['cover_photo']?.toString() ?? '',
+      'totalRooms': pg['total_rooms']?.toString() ?? '0',
+      'totalBeds': pg['total_beds']?.toString() ?? '0',
+      'pgType': pg['pg_type']?.toString() ?? 'Boys PG',
+      'foodType': pg['food_type']?.toString() ?? 'No Food',
+
+      'singleRoom': toBool(pg['single_room']),
+      'doubleRoom': toBool(pg['double_room']),
+      'tripleRoom': toBool(pg['triple_room']),
+      'fourPlusRoom': toBool(pg['four_plus_room']),
+
+      'wifi': toBool(facilities['wifi']),
+      'food': toBool(facilities['food']),
+      'laundry': toBool(facilities['laundry']),
+      'parking': toBool(facilities['parking']),
+      'ac': toBool(facilities['ac']),
+      'cctv': toBool(facilities['cctv']),
+      'housekeeping': toBool(facilities['housekeeping']),
+      'powerBackup': toBool(facilities['powerBackup']),
+      'hotWater': toBool(facilities['hotWater']),
+      'lift': toBool(facilities['lift']),
+      'refrigerator': toBool(facilities['refrigerator']),
+      'washingMachine': toBool(facilities['washingMachine']),
+      'water24x7': toBool(facilities['water24x7']),
+      'security': toBool(facilities['security']),
+
+      'facilities': facilities,
+      'customFacilities': customFacilities,
+      'wardens': '0',
+    };
+  }
+
+  // FETCH ALL PGs FROM DATABASE
+  Future<void> _loadPGs() async {
+    try {
+      final previousSelectedId =
+      (_selectedPgIndex >= 0 && _selectedPgIndex < _pgList.length)
+          ? _pgList[_selectedPgIndex]['pgId']?.toString()
+          : null;
+
+      final response = await ApiService.getAllPGs();
+      final data = response['data'];
+
+      if (data is! Map || data['pgs'] is! List) {
+        throw Exception('Invalid PG data received from server');
       }
 
-      _updateSelectedPgDetails(_pgList[_selectedPgIndex]);
+      final List<dynamic> pgResponse = data['pgs'];
+
+      final List<Map<String, dynamic>> loadedPGs = pgResponse
+          .map((pg) => _convertPGData(Map<String, dynamic>.from(pg)))
+          .toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        // Update the shared PG list used by the app.
+        _pgList
+          ..clear()
+          ..addAll(loadedPGs);
+
+        if (_pgList.isNotEmpty) {
+          final requestedPgId =
+          (widget.pgData?['pgId'] ?? widget.pgData?['pg_id'])?.toString();
+
+          final pgIdToKeep = requestedPgId ?? previousSelectedId;
+
+          final selectedIndex = pgIdToKeep == null
+              ? -1
+              : _pgList.indexWhere(
+                (pg) => pg['pgId']?.toString() == pgIdToKeep,
+          );
+
+          if (selectedIndex != -1) {
+            _selectedPgIndex = selectedIndex;
+          } else if (_selectedPgIndex < 0 ||
+              _selectedPgIndex >= _pgList.length) {
+            _selectedPgIndex = 0;
+          }
+
+          _updateSelectedPgDetails(_pgList[_selectedPgIndex]);
+        } else {
+          _selectedPgIndex = -1;
+          _selectedPg = '';
+          _selectedAddress = '';
+          _selectedContact = '';
+          _selectedRooms = '0';
+          _selectedBeds = '0';
+          _selectedStudents = '0';
+          _selectedWardens = '0';
+          _selectedCoverImage = '';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to load PGs: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -230,8 +382,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         final pgData = Map<String, dynamic>.from(result);
 
                         setState(() {
-                          _selectedPgIndex =
-                              PgDataService.addOrUpdate(pgData);
+                          final pgId = pgData['pgId']?.toString();
+
+                          final existingIndex = pgId == null
+                              ? -1
+                              : _pgList.indexWhere(
+                                (pg) => pg['pgId'].toString() == pgId,
+                          );
+
+                          if (existingIndex != -1) {
+                            _pgList[existingIndex] = {
+                              ..._pgList[existingIndex],
+                              ...pgData,
+                            };
+                            _selectedPgIndex = existingIndex;
+                          } else {
+                            _pgList.add(pgData);
+                            _selectedPgIndex = _pgList.length - 1;
+                          }
+
                           _updateSelectedPgDetails(
                             _pgList[_selectedPgIndex],
                           );
@@ -1187,7 +1356,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontSize: 10.5,
-                                              color: Colors.white.withOpacity(0.8),
+                                              color:
+                                              Colors.white.withOpacity(0.8),
                                             ),
                                           ),
                                         ),
@@ -2127,14 +2297,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // BUILD
+// BUILD
   @override
   Widget build(BuildContext context) {
+    final int selectedPgId =
+    _selectedPgIndex >= 0 && _selectedPgIndex < _pgList.length
+        ? int.tryParse(
+      _pgList[_selectedPgIndex]['pgId']?.toString() ?? '',
+    ) ??
+        0
+        : 0;
+
     Widget body;
 
     if (_currentIndex == 0) {
       body = _buildDashboard();
     } else if (_currentIndex == 1) {
-      body = const RoomScreen();
+      body = RoomScreen(pgId: selectedPgId);
     } else if (_currentIndex == 2) {
       body = const ResidentsScreen();
     } else if (_currentIndex == 3) {

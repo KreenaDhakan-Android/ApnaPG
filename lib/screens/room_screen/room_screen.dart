@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -6,7 +7,12 @@ import 'package:apna_pg/screens/room_details_screen/room_details_screen.dart';
 import 'package:apna_pg/services/room_data_service.dart';
 
 class RoomScreen extends StatefulWidget {
-  const RoomScreen({super.key});
+  final int pgId;
+
+  const RoomScreen({
+    super.key,
+    required this.pgId,
+  });
 
   @override
   State<RoomScreen> createState() => _RoomScreenState();
@@ -17,13 +23,11 @@ class _RoomScreenState extends State<RoomScreen> {
 
   String _selectedFilter = 'All';
 
-  // Colors for room availability.
   static const Color _availableColor = Color(0xFF16A34A);
   static const Color _fullColor = Color(0xFFDC2626);
 
   final List<String> _filters = ['All', 'Available', 'Full'];
 
-  // Rooms are stored in the shared service so other screens can use them.
   List<Map<String, dynamic>> get _rooms => RoomDataService.rooms;
 
   @override
@@ -55,7 +59,11 @@ class _RoomScreenState extends State<RoomScreen> {
   Future<void> _openAddRoomScreen() async {
     final room = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (context) => const AddRoomScreen()),
+      MaterialPageRoute(
+        builder: (context) => AddRoomScreen(
+          pgId: widget.pgId,
+        ),
+      ),
     );
 
     if (!mounted || room == null) return;
@@ -90,7 +98,6 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  // Opens the details screen of the tapped room.
   Future<void> _openRoomDetails(Map<String, dynamic> room) async {
     await Navigator.push(
       context,
@@ -99,7 +106,6 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
     );
 
-    // Refresh in case the resident data changed while away.
     if (!mounted) return;
     setState(() {});
   }
@@ -212,9 +218,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 26),
-
               Row(
                 children: [
                   Container(
@@ -236,9 +240,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 14),
-
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
@@ -296,9 +298,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 16),
-
               Wrap(
                 spacing: 8,
                 children: _filters.map((filter) {
@@ -313,9 +313,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   );
                 }).toList(),
               ),
-
               const SizedBox(height: 18),
-
               if (rooms.isEmpty)
                 _emptyState()
               else
@@ -336,7 +334,6 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  // Attractive gradient summary cards (Total / Available / Full).
   Widget _summaryCard({
     required String title,
     required String value,
@@ -366,7 +363,6 @@ class _RoomScreenState extends State<RoomScreen> {
         borderRadius: BorderRadius.circular(20),
         child: Stack(
           children: [
-            // Decorative translucent circles.
             Positioned(
               right: -20,
               top: -20,
@@ -503,12 +499,10 @@ class _RoomScreenState extends State<RoomScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Colored status accent on the left edge.
               Container(width: 5, color: statusColor),
               Expanded(
                 child: Stack(
                   children: [
-                    // Soft decorative circle in the corner.
                     Positioned(
                       right: -28,
                       top: -34,
@@ -597,8 +591,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                               style: const TextStyle(
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w600,
-                                                color:
-                                                AppColors.textSecondary,
+                                                color: AppColors.textSecondary,
                                               ),
                                             ),
                                           ),
@@ -645,10 +638,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ],
                           ),
-
                           const SizedBox(height: 14),
-
-                          // Three small stat tiles: type, occupied, vacant.
                           Row(
                             children: [
                               Expanded(
@@ -684,10 +674,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                             ],
                           ),
-
                           const SizedBox(height: 12),
-
-                          // Tap hint: the whole card opens the room details.
                           const Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [

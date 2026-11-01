@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -27,7 +28,6 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
   int selectedRoomIndex = 0;
   int? selectedBedIndex;
 
-  // Local copy of the rooms so new rooms can be added from this screen.
   late List<Map<String, dynamic>> _rooms;
 
   final TextEditingController _rentController = TextEditingController();
@@ -205,13 +205,27 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
     _depositPaidController.text = '';
   }
 
-  // ADD ROOM (ALWAYS AVAILABLE)
+  // ADD ROOM
 
   Future<void> _addRoom() async {
+    if (selectedPgId == null) {
+      _showMessage('Please select a PG first.');
+      return;
+    }
+
+    final int? pgId = int.tryParse(selectedPgId!);
+
+    if (pgId == null) {
+      _showMessage('Invalid PG selected.');
+      return;
+    }
+
     final room = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (context) => const AddRoomScreen(),
+        builder: (context) => AddRoomScreen(
+          pgId: pgId,
+        ),
       ),
     );
 
@@ -234,7 +248,6 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
       return;
     }
 
-    // Save the room in the shared service so other screens can use it.
     RoomDataService.rooms.add(room);
 
     setState(() {
@@ -1252,9 +1265,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
                               ),
                             ),
 
-                          // ADD ROOM BUTTON - always visible so the owner
-                          // can add a new room even if other rooms have
-                          // free beds.
+                          // ADD ROOM BUTTON
                           const SizedBox(height: 14),
                           SizedBox(
                             width: double.infinity,
