@@ -1,10 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/screens/add_warden_screen/warden_document_screen.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 
 class BasicWardenInfo extends StatefulWidget {
-  const BasicWardenInfo({super.key});
+  final int pgId;
+
+  const BasicWardenInfo({
+    super.key,
+    required this.pgId,
+  });
 
   @override
   State<BasicWardenInfo> createState() => _BasicWardenInfoState();
@@ -90,7 +94,10 @@ class _BasicWardenInfoState extends State<BasicWardenInfo> {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => WardenDocumentScreen(wardenData: wardenData),
+        builder: (context) => WardenDocumentScreen(
+          wardenData: wardenData,
+          pgId: widget.pgId,
+        ),
       ),
     );
 

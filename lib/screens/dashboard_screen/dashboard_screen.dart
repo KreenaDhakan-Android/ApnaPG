@@ -51,14 +51,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _selectedBeds = '0';
   String _selectedCoverImage = '';
 
-  // LOAD PGs FROM DATABASE
   @override
   void initState() {
     super.initState();
     _loadPGs();
   }
 
-  // CONVERT DATABASE VALUES INTO MAPS
   Map<String, dynamic> _convertPGData(Map<String, dynamic> pg) {
     Map<String, dynamic> facilities = {};
 
@@ -102,7 +100,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final pgId = int.tryParse(pg['pg_id']?.toString() ?? '') ?? 0;
 
     return {
-      // Keep both IDs because the existing app uses pgId and PgDataService uses id.
       'id': pgId,
       'pgId': pgId,
       'pg_id': pgId,
@@ -145,7 +142,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     };
   }
 
-  // FETCH ALL PGs FROM DATABASE
   Future<void> _loadPGs() async {
     try {
       final previousSelectedId =
@@ -154,6 +150,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           : null;
 
       final response = await ApiService.getAllPGs();
+
+      print('========== PG API DEBUG ==========');
+      print('FULL RESPONSE: $response');
+      print('SUCCESS: ${response['success']}');
+      print('MESSAGE: ${response['message']}');
+      print('DATA: ${response['data']}');
+      print('==================================');
+
       final data = response['data'];
 
       if (data is! Map || data['pgs'] is! List) {
@@ -169,14 +173,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return;
 
       setState(() {
-        // Update the shared PG list used by the app.
         _pgList
           ..clear()
           ..addAll(loadedPGs);
 
         if (_pgList.isNotEmpty) {
           final requestedPgId =
-          (widget.pgData?['pgId'] ?? widget.pgData?['pg_id'])?.toString();
+          (widget.pgData?['pgId'] ?? widget.pgData?['pg_id'])
+              ?.toString();
 
           final pgIdToKeep = requestedPgId ?? previousSelectedId;
 
@@ -218,7 +222,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  // UPDATE SELECTED PG DETAILS
   void _updateSelectedPgDetails(Map<String, dynamic> pgData) {
     _selectedPg = pgData['pgName']?.toString() ?? '';
 
@@ -245,7 +248,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         : '';
   }
 
-  // SET OR CHANGE PG COVER IMAGE
   Future<void> _setCoverImage() async {
     if (_selectedPgIndex < 0 || _selectedPgIndex >= _pgList.length) {
       _showNoPgMessage();
@@ -263,7 +265,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         final pg = _pgList[_selectedPgIndex];
 
-        // Save the selected cover image for this PG.
         pg['coverPhoto'] = image.path;
         _selectedCoverImage = image.path;
       });
@@ -294,7 +295,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  // SELECT PG
   void _selectPg(int index) {
     setState(() {
       _selectedPgIndex = index;
@@ -302,7 +302,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
-  // OPEN PG SELECTOR
   void _showPgSelector() {
     showModalBottomSheet(
       context: context,
@@ -417,7 +416,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // EMPTY PG STATE
   Widget _buildEmptyPgState() {
     return Container(
       width: double.infinity,
@@ -457,7 +455,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // PG OPTION
   Widget _buildPgOption({
     required int index,
     required String name,
@@ -530,7 +527,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ADD NEW PG BUTTON
   Widget _buildAddPgButton({required VoidCallback onTap}) {
     return InkWell(
       onTap: onTap,
@@ -574,7 +570,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // COMMON ICON CONTAINER
   Widget _iconBox({
     required IconData icon,
     required Color color,
@@ -596,7 +591,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // SECTION HEADING
   Widget _sectionHeading({
     required String title,
     required String subtitle,
@@ -643,7 +637,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // STATISTICS CARD
   Widget _summaryCard({
     required String title,
     required String value,
@@ -720,7 +713,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // MANAGEMENT CARD
   Widget _managementCard({
     required String title,
     required String description,
@@ -795,7 +787,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // OPEN MANAGEMENT MODULE
   void _openModule(String title) {
     if (title == 'Rooms') {
       setState(() => _currentIndex = 1);
@@ -868,7 +859,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // EDIT PG SETUP
   Future<void> _editPgSetup() async {
     if (_selectedPgIndex < 0 || _selectedPgIndex >= _pgList.length) {
       _showNoPgMessage();
@@ -913,7 +903,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  // EDIT PG CONFIGURATION
   Future<void> _editPgConfiguration() async {
     if (_selectedPgIndex < 0 || _selectedPgIndex >= _pgList.length) {
       _showNoPgMessage();
@@ -978,7 +967,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  // NO PG SELECTED MESSAGE
   void _showNoPgMessage() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -992,7 +980,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // OPEN NOTIFICATIONS
   void _openNotifications() {
     Navigator.push(
       context,
@@ -1002,7 +989,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // DRAWER COVER IMAGE
   Widget _drawerCoverImage(String path) {
     final placeholder = Container(
       color: Colors.white.withOpacity(0.12),
@@ -1028,7 +1014,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // DRAWER HEADER STAT CHIP
   Widget _drawerStat({
     required IconData icon,
     required String value,
@@ -1075,7 +1060,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // MODERN SIDE DRAWER
   Widget _buildDrawer() {
     return Drawer(
       width: 320,
@@ -1088,7 +1072,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: SafeArea(
         child: Column(
           children: [
-            // PREMIUM HEADER
             Container(
               margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
               decoration: BoxDecoration(
@@ -1142,7 +1125,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // BRAND AND CLOSE BUTTON
                           Row(
                             children: [
                               Container(
@@ -1209,10 +1191,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ],
                           ),
-
                           const SizedBox(height: 17),
-
-                          // PG COVER PHOTO WITH EDIT BUTTON
                           ClipRRect(
                             borderRadius: BorderRadius.circular(17),
                             child: SizedBox(
@@ -1233,8 +1212,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                     ),
                                   ),
-
-                                  // BOTTOM IMAGE GRADIENT
                                   Positioned(
                                     left: 0,
                                     right: 0,
@@ -1253,8 +1230,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                     ),
                                   ),
-
-                                  // COVER LABEL
                                   Positioned(
                                     left: 11,
                                     bottom: 11,
@@ -1289,8 +1264,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                     ),
                                   ),
-
-                                  // CHANGE COVER IMAGE BUTTON
                                   Positioned(
                                     right: 10,
                                     top: 10,
@@ -1316,10 +1289,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ),
                           ),
-
                           const SizedBox(height: 14),
-
-                          // SELECTED PROPERTY DETAILS
                           Row(
                             children: [
                               Expanded(
@@ -1381,8 +1351,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ],
                           ),
-
-                          // Rooms, Beds and Students stats removed.
                         ],
                       ),
                     ),
@@ -1390,16 +1358,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 12),
-
-            // SCROLLABLE MENU
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                 children: [
-                  // PROPERTY MANAGEMENT
                   Padding(
                     padding: const EdgeInsets.only(
                       left: 10,
@@ -1429,7 +1393,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                   ),
-
                   _modernDrawerTile(
                     icon: Icons.home_work_outlined,
                     title: 'PG Setup',
@@ -1440,7 +1403,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _openModule('PG Setup');
                     },
                   ),
-
                   _modernDrawerTile(
                     icon: Icons.tune_rounded,
                     title: 'Configuration',
@@ -1451,10 +1413,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _openModule('Configuration');
                     },
                   ),
-
                   const SizedBox(height: 18),
-
-                  // DAILY OPERATIONS
                   Padding(
                     padding: const EdgeInsets.only(
                       left: 10,
@@ -1483,7 +1442,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                   ),
-
                   _modernDrawerTile(
                     icon: Icons.report_problem_outlined,
                     title: 'Complaints',
@@ -1494,7 +1452,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _openModule('Complaints');
                     },
                   ),
-
                   _modernDrawerTile(
                     icon: Icons.campaign_outlined,
                     title: 'Notices',
@@ -1505,7 +1462,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _openModule('Notices');
                     },
                   ),
-
                   _modernDrawerTile(
                     icon: Icons.bar_chart_rounded,
                     title: 'Expenses',
@@ -1516,10 +1472,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _openModule('Expenses');
                     },
                   ),
-
                   const SizedBox(height: 18),
-
-                  // OTHER
                   Padding(
                     padding: const EdgeInsets.only(
                       left: 10,
@@ -1548,7 +1501,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                   ),
-
                   _modernDrawerTile(
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
@@ -1559,7 +1511,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _openNotifications();
                     },
                   ),
-
                   _modernDrawerTile(
                     icon: Icons.swap_horiz_rounded,
                     title: 'Switch PG',
@@ -1573,8 +1524,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
-
-            // FOOTER
             Container(
               margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               padding: const EdgeInsets.symmetric(
@@ -1676,7 +1625,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // MODERN DRAWER MENU TILE
   Widget _modernDrawerTile({
     required IconData icon,
     required String title,
@@ -1788,7 +1736,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ROUND TOP BAR BUTTON
   Widget _topBarButton({
     required Widget child,
     required VoidCallback onTap,
@@ -1810,7 +1757,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // DASHBOARD HEADER
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
@@ -1890,7 +1836,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // SELECTED PG INFORMATION CARD
   Widget _buildPgInformationCard() {
     return Material(
       color: Colors.transparent,
@@ -2070,7 +2015,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // DASHBOARD BODY
   Widget _buildDashboard() {
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -2296,8 +2240,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // BUILD
-// BUILD
   @override
   Widget build(BuildContext context) {
     final int selectedPgId =
@@ -2319,7 +2261,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } else if (_currentIndex == 3) {
       body = const PaymentScreen();
     } else {
-      body = const WardenScreen();
+      body = WardenScreen(pgId: selectedPgId);
     }
 
     final isDashboard = _currentIndex == 0;

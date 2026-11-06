@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,7 +14,14 @@ class WardenDocumentScreen extends StatefulWidget {
   // Warden data received from BasicWardenInfoScreen
   final Map<String, dynamic> wardenData;
 
-  const WardenDocumentScreen({super.key, required this.wardenData});
+  // Selected PG ID
+  final int pgId;
+
+  const WardenDocumentScreen({
+    super.key,
+    required this.wardenData,
+    required this.pgId,
+  });
 
   @override
   State<WardenDocumentScreen> createState() => _WardenDocumentScreenState();
@@ -111,6 +117,7 @@ class _WardenDocumentScreenState extends State<WardenDocumentScreen> {
       MaterialPageRoute(
         builder: (context) => WardenWorkDetailsScreen(
           wardenData: wardenDataWithDocuments,
+          pgId: widget.pgId,
         ),
       ),
     );

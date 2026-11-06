@@ -1,13 +1,21 @@
+
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/add_warden_screen/basic_warden_info.dart';
 import 'package:apna_pg/screens/warden_details_screen/warden_details_screen.dart';
 
 class WardenScreen extends StatefulWidget {
-  const WardenScreen({super.key});
+  final int pgId;
+
+  const WardenScreen({
+    super.key,
+    required this.pgId,
+  });
 
   @override
   State<WardenScreen> createState() => _WardenScreenState();
@@ -20,13 +28,120 @@ class _WardenScreenState extends State<WardenScreen> {
 
   final List<Map<String, dynamic>> _wardens = [];
 
-  // PG options will be loaded from the actual PG data source.
-  final List<String> _pgOptions = [];
+  bool _isLoading = true;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWardens();
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------------------
+  // LOAD WARDENS FROM DATABASE
+  // ------------------------------------------------------------
+
+  Future<void> _loadWardens() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+
+    try {
+      final response = await ApiService.getAllWardens(
+        pgId: widget.pgId,
+      );
+
+      final data = response['data'];
+
+      if (data is! Map) {
+        throw Exception('Invalid warden data received');
+      }
+
+      final List<dynamic> fetchedWardens = data['wardens'] ?? [];
+
+      final List<Map<String, dynamic>> loadedWardens =
+      fetchedWardens.map((item) {
+        final warden = Map<String, dynamic>.from(item);
+
+        debugPrint('WARDEN PHOTO PATH: ${warden['photo_path']}');
+
+        List<dynamic> floors = [];
+
+        final floorsData = warden['floors'];
+
+        if (floorsData is List) {
+          floors = floorsData;
+        } else if (floorsData != null &&
+            floorsData.toString().isNotEmpty) {
+          try {
+            final decodedFloors = jsonDecode(
+              floorsData.toString(),
+            );
+
+            if (decodedFloors is List) {
+              floors = decodedFloors;
+            }
+          } catch (_) {
+            floors = [];
+          }
+        }
+
+        String shiftStart =
+        (warden['shift_start'] ?? '').toString();
+
+        String shiftEnd =
+        (warden['shift_end'] ?? '').toString();
+
+        if (shiftStart.length >= 5) {
+          shiftStart = shiftStart.substring(0, 5);
+        }
+
+        if (shiftEnd.length >= 5) {
+          shiftEnd = shiftEnd.substring(0, 5);
+        }
+
+        return {
+          ...warden,
+          'wardenId': warden['warden_id'] ?? warden['id'],
+          'name': warden['full_name'] ?? '',
+          'phone': warden['phone'] ?? '',
+          'floor': floors.isEmpty
+              ? 'Not assigned'
+              : floors.join(', '),
+          'shiftStart': shiftStart,
+          'shiftEnd': shiftEnd,
+          'photoPath': (warden['photo_path'] ?? '').toString().isEmpty
+              ? ''
+              : 'http://10.143.75.72/APIs/apna_pg_api/${warden['photo_path']}',
+          'students': 0,
+          'pgId': widget.pgId,
+        };
+      }).toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _wardens
+          ..clear()
+          ..addAll(loadedWardens);
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _loadError = e.toString();
+      });
+    }
   }
 
   // ------------------------------------------------------------
@@ -40,15 +155,16 @@ class _WardenScreenState extends State<WardenScreen> {
 
   // ------------------------------------------------------------
   // SEARCH
-  // --------------------------------------------------
-  //
-  // ----------
+  // ------------------------------------------------------------
 
   List<Map<String, dynamic>> get _filteredWardens {
     return _wardens.where((warden) {
-      final String name = (warden['name'] ?? '').toString().toLowerCase();
-      final String phone = (warden['phone'] ?? '').toString().toLowerCase();
-      final String floor = (warden['floor'] ?? '').toString().toLowerCase();
+      final String name =
+      (warden['name'] ?? '').toString().toLowerCase();
+      final String phone =
+      (warden['phone'] ?? '').toString().toLowerCase();
+      final String floor =
+      (warden['floor'] ?? '').toString().toLowerCase();
 
       final String query = _searchQuery.toLowerCase().trim();
 
@@ -63,27 +179,60 @@ class _WardenScreenState extends State<WardenScreen> {
   // ------------------------------------------------------------
 
   Future<void> _openAddWarden() async {
+    if (widget.pgId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a PG before adding a warden.'),
+        ),
+      );
+      return;
+    }
+
     final Map<String, dynamic>? result =
     await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (_) => const BasicWardenInfo()),
+      MaterialPageRoute(
+        builder: (_) => BasicWardenInfo(
+          pgId: widget.pgId,
+        ),
+      ),
     );
 
     if (result == null || !mounted) return;
 
-    setState(() {
-      // Defaults come first so the saved floor and shift are not overwritten.
-      _wardens.insert(0, {
-        'floor': 'Not assigned',
-        'students': 0,
-        ...result,
+    try {
+      final savedWarden = await ApiService.addWarden(
+        pgId: widget.pgId,
+        wardenData: result,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _wardens.insert(0, {
+          'floor': 'Not assigned',
+          'students': 0,
+          ...result,
+          ...savedWarden,
+          'pgId': widget.pgId,
+        });
+
+        _searchQuery = '';
+        _searchController.clear();
       });
 
-      _searchQuery = '';
-      _searchController.clear();
-    });
+      _showSuccessDialog(result['name']?.toString() ?? 'Warden');
+    } catch (e) {
+      if (!mounted) return;
 
-    _showSuccessDialog(result['name'] as String);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   // ------------------------------------------------------------
@@ -102,12 +251,138 @@ class _WardenScreenState extends State<WardenScreen> {
     if (!mounted) return;
 
     setState(() {
-      // Save the edited details in the warden record.
       if (updated != null) {
         warden.addAll(updated);
       }
     });
   }
+
+  // ------------------------------------------------------------
+  // DELETE WARDEN
+  // ------------------------------------------------------------
+
+  Future<bool> _confirmAndDeleteWarden(
+      Map<String, dynamic> warden,
+      ) async {
+    final String name =
+    (warden['name'] ?? 'this warden').toString();
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text(
+            'Delete Warden?',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.darkTextBlue,
+            ),
+          ),
+          content: Text(
+            'Are you sure you want to delete $name? '
+                'This warden will be removed from your active warden list.',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text(
+                'Cancel',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) {
+      return false;
+    }
+
+    final int? wardenId = int.tryParse(
+      (warden['wardenId'] ?? '').toString(),
+    );
+
+    if (wardenId == null || wardenId <= 0) {
+      if (!mounted) return false;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid warden ID. Unable to delete warden.'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      return false;
+    }
+
+    try {
+      await ApiService.deleteWarden(
+        pgId: widget.pgId,
+        wardenId: wardenId,
+      );
+
+      if (!mounted) return true;
+
+      setState(() {
+        _wardens.removeWhere((item) {
+          return item['wardenId'].toString() == wardenId.toString();
+        });
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Warden deleted successfully.'),
+          backgroundColor: AppColors.primaryBlue,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to delete warden: $e'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      return false;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // SUCCESS DIALOG
+  // ------------------------------------------------------------
 
   void _showSuccessDialog(String name) {
     showDialog<void>(
@@ -334,9 +609,7 @@ class _WardenScreenState extends State<WardenScreen> {
 
   Widget _buildWardenAvatar(String name, {String? photoPath}) {
     final bool hasPhoto =
-        photoPath != null &&
-            photoPath.isNotEmpty &&
-            File(photoPath).existsSync();
+        photoPath != null && photoPath.trim().isNotEmpty;
 
     final Widget initialsText = Text(
       _initials(name),
@@ -346,6 +619,35 @@ class _WardenScreenState extends State<WardenScreen> {
         fontWeight: FontWeight.w800,
       ),
     );
+
+    Widget avatarImage;
+
+    if (hasPhoto) {
+      final Uri? uri = Uri.tryParse(photoPath!.trim());
+
+      if (uri != null &&
+          (uri.scheme == 'http' || uri.scheme == 'https')) {
+        avatarImage = Image.network(
+          photoPath.trim(),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) {
+            return Center(child: initialsText);
+          },
+        );
+      } else if (File(photoPath.trim()).existsSync()) {
+        avatarImage = Image.file(
+          File(photoPath.trim()),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) {
+            return Center(child: initialsText);
+          },
+        );
+      } else {
+        avatarImage = Center(child: initialsText);
+      }
+    } else {
+      avatarImage = Center(child: initialsText);
+    }
 
     return Container(
       width: 54,
@@ -366,19 +668,11 @@ class _WardenScreenState extends State<WardenScreen> {
         ),
       ),
       alignment: Alignment.center,
-      child: hasPhoto
-          ? ClipOval(
+      child: ClipOval(
         child: SizedBox.expand(
-          child: Image.file(
-            File(photoPath),
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) {
-              return Center(child: initialsText);
-            },
-          ),
+          child: avatarImage,
         ),
-      )
-          : initialsText,
+      ),
     );
   }
 
@@ -394,102 +688,141 @@ class _WardenScreenState extends State<WardenScreen> {
         ? 'Not set'
         : '$shiftStart - $shiftEnd';
 
-    return GestureDetector(
-      onTap: () {
-        _openWardenDetails(warden);
-      },
-      child: Container(
+    return Dismissible(
+      key: ValueKey(
+        'warden_${warden['wardenId'] ?? warden['id'] ?? name}',
+      ),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => _confirmAndDeleteWarden(warden),
+      background: Container(
         margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.only(right: 24),
+        alignment: Alignment.centerRight,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: const Color(0xFFDC2626),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.delete_outline_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
-        child: Column(
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildWardenAvatar(name, photoPath: photoPath),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name.isEmpty ? 'Unnamed Warden' : name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.darkTextBlue,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.phone_outlined,
-                            size: 14,
-                            color: AppColors.textSecondary,
+      ),
+      child: GestureDetector(
+        onTap: () {
+          _openWardenDetails(warden);
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildWardenAvatar(name, photoPath: photoPath),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name.isEmpty ? 'Unnamed Warden' : name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.darkTextBlue,
                           ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              phone.isEmpty ? 'No phone number' : phone,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.phone_outlined,
+                              size: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                phone.isEmpty ? 'No phone number' : phone,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 13),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _infoItem(
-                      icon: Icons.layers_outlined,
-                      title: 'Assigned Floor',
-                      value: floor.isEmpty ? 'Not assigned' : floor,
-                    ),
-                  ),
-                  Container(width: 1, height: 28, color: AppColors.divider),
-                  Expanded(
-                    child: _infoItem(
-                      icon: Icons.access_time_rounded,
-                      title: 'Shift Timing',
-                      value: shift,
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 13),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _infoItem(
+                        icon: Icons.layers_outlined,
+                        title: 'Assigned Floor',
+                        value: floor.isEmpty ? 'Not assigned' : floor,
+                      ),
+                    ),
+                    Container(
+                      width: 1,
+                      height: 28,
+                      color: AppColors.divider,
+                    ),
+                    Expanded(
+                      child: _infoItem(
+                        icon: Icons.access_time_rounded,
+                        title: 'Shift Timing',
+                        value: shift,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -580,7 +913,10 @@ class _WardenScreenState extends State<WardenScreen> {
             const Text(
               'Try another search or add a new warden.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -623,7 +959,6 @@ class _WardenScreenState extends State<WardenScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header and search share one gradient block.
               Container(
                 decoration: BoxDecoration(
                   borderRadius: const BorderRadius.vertical(
@@ -638,7 +973,12 @@ class _WardenScreenState extends State<WardenScreen> {
                     ],
                   ),
                 ),
-                child: Column(children: [_buildHeader(), _buildSearchBar()]),
+                child: Column(
+                  children: [
+                    _buildHeader(),
+                    _buildSearchBar(),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               Padding(
@@ -668,10 +1008,42 @@ class _WardenScreenState extends State<WardenScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    if (wardens.isEmpty)
-                      _buildEmptyState()
-                    else
-                      ...wardens.map(_buildWardenCard),
+                    if (_isLoading)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(30),
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      )
+                    else if (_loadError != null)
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            children: [
+                              Text(
+                                'Unable to load wardens: $_loadError',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextButton(
+                                onPressed: _loadWardens,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (wardens.isEmpty)
+                        _buildEmptyState()
+                      else
+                        ...wardens.map(_buildWardenCard),
                   ],
                 ),
               ),
@@ -684,7 +1056,9 @@ class _WardenScreenState extends State<WardenScreen> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
         elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text(
           'Add Warden',

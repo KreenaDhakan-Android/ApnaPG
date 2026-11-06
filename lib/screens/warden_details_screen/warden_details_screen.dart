@@ -5,12 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class WardenDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> warden;
 
-  // Floors of the currently open PG (optional). The user can also add
-  // their own floors while editing work details.
   final List<String> floorOptions;
 
   const WardenDetailsScreen({
@@ -26,6 +25,8 @@ class WardenDetailsScreen extends StatefulWidget {
 class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
   late Map<String, dynamic> _warden;
   final ImagePicker _picker = ImagePicker();
+
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -88,6 +89,75 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
         : '?';
   }
 
+  bool _isNetworkPath(String path) {
+    final Uri? uri = Uri.tryParse(path);
+
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
+
+  // ------------------------------------------------------------
+  // BACKEND UPDATE
+  // ------------------------------------------------------------
+
+  Future<void> _saveAndGoBack() async {
+    if (_isSaving) return;
+
+    final int? pgId = int.tryParse(
+      '${_warden['pg_id'] ?? _warden['pgId'] ?? ''}',
+    );
+
+    final int? wardenId = int.tryParse(
+      '${_warden['id'] ?? _warden['warden_id'] ?? ''}',
+    );
+
+    if (pgId == null || wardenId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('PG ID or Warden ID is missing'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      await ApiService().updateWarden(
+        pgId: pgId,
+        wardenId: wardenId,
+        wardenData: _warden,
+      );
+
+      if (!mounted) return;
+
+      _syncToOriginal();
+
+      Navigator.pop(context, _warden);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Unable to update warden: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
   // ------------------------------------------------------------
   // DOCUMENTS
   // ------------------------------------------------------------
@@ -98,10 +168,18 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
     if (lower.contains('aadhaar') || lower.contains('aadhar')) {
       return 'Aadhaar Card';
     }
-    if (lower == 'pan' || lower.startsWith('pan')) return 'PAN Card';
-    if (lower.contains('passport')) return 'Passport';
 
-    if (key.trim().isEmpty) return 'Document';
+    if (lower == 'pan' || lower.startsWith('pan')) {
+      return 'PAN Card';
+    }
+
+    if (lower.contains('passport')) {
+      return 'Passport';
+    }
+
+    if (key.trim().isEmpty) {
+      return 'Document';
+    }
 
     return '${key[0].toUpperCase()}${key.substring(1)}';
   }
@@ -235,6 +313,8 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
   }
 
   void _openBigImage(String photoPath) {
+    final bool isNetwork = _isNetworkPath(photoPath);
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -249,7 +329,17 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
             child: InteractiveViewer(
               minScale: 0.8,
               maxScale: 4,
-              child: Image.file(
+              child: isNetwork
+                  ? Image.network(
+                photoPath,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.white54,
+                  size: 64,
+                ),
+              )
+                  : Image.file(
                 File(photoPath),
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Icon(
@@ -299,8 +389,6 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
 
     final Map<String, dynamic> updates = Map<String, dynamic>.from(result);
 
-    // The salary is stored as a number, the same way the Work Details
-    // screen saves it.
     if (updates.containsKey('salary')) {
       final int? salary = int.tryParse('${updates['salary']}'.trim());
 
@@ -316,7 +404,6 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
     _syncToOriginal();
   }
 
-  // Floors currently assigned to the warden.
   List<String> _currentFloors() {
     final dynamic floors = _warden['floors'];
 
@@ -328,7 +415,9 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
 
     if (label.isEmpty || label == 'Not assigned') return [];
 
-    if (label == 'All Floors') return List<String>.from(widget.floorOptions);
+    if (label == 'All Floors') {
+      return List<String>.from(widget.floorOptions);
+    }
 
     return label.split(',').map((e) => e.trim()).toList();
   }
@@ -338,11 +427,25 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
   // ------------------------------------------------------------
 
   Widget _buildProfileHeader() {
-    final String name = _text(_warden['name'], fallback: 'Unnamed Warden');
-    final String phone = _text(_warden['phone'], fallback: 'No phone number');
+    final String name = _text(
+      _warden['name'],
+      fallback: 'Unnamed Warden',
+    );
 
-    final String photoPath = (_warden['photoPath'] ?? '').toString();
-    final bool hasPhoto = photoPath.isNotEmpty && File(photoPath).existsSync();
+    final String phone = _text(
+      _warden['phone'],
+      fallback: 'No phone number',
+    );
+
+    final String photoPath = (_warden['photoPath'] ?? '').toString().trim();
+
+    final bool isNetworkPhoto = _isNetworkPath(photoPath);
+
+    final bool isLocalPhoto = photoPath.isNotEmpty &&
+        !isNetworkPhoto &&
+        File(photoPath).existsSync();
+
+    final bool hasPhoto = isNetworkPhoto || isLocalPhoto;
 
     final Widget initialsText = Text(
       _getInitials(_warden['name']?.toString() ?? ''),
@@ -406,7 +509,15 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
                     child: hasPhoto
                         ? ClipOval(
                       child: SizedBox.expand(
-                        child: Image.file(
+                        child: isNetworkPhoto
+                            ? Image.network(
+                          photoPath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) {
+                            return Center(child: initialsText);
+                          },
+                        )
+                            : Image.file(
                           File(photoPath),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) {
@@ -428,7 +539,10 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.primaryBlue,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.surface, width: 2),
+                        border: Border.all(
+                          color: AppColors.surface,
+                          width: 2,
+                        ),
                       ),
                       child: const Icon(
                         Icons.camera_alt_rounded,
@@ -606,7 +720,8 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
     bool showDivider = true,
   }) {
     final bool isImage = _isImagePath(path);
-    final bool fileExists = File(path).existsSync();
+    final bool isNetwork = _isNetworkPath(path);
+    final bool fileExists = isNetwork || File(path).existsSync();
     final bool canOpen = isImage && fileExists;
 
     final Widget fallbackIcon = Icon(
@@ -634,13 +749,21 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
                   clipBehavior: Clip.antiAlias,
                   alignment: Alignment.center,
                   child: canOpen
-                      ? Image.file(
-                    File(path),
+                      ? (isNetwork
+                      ? Image.network(
+                    path,
                     width: 48,
                     height: 48,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => fallbackIcon,
                   )
+                      : Image.file(
+                    File(path),
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => fallbackIcon,
+                  ))
                       : fallbackIcon,
                 ),
                 const SizedBox(width: 12),
@@ -774,10 +897,9 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || _isSaving) return;
 
-        _syncToOriginal();
-        Navigator.pop(context, _warden);
+        _saveAndGoBack();
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
@@ -796,153 +918,167 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
           ),
         ),
         body: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-            child: Column(
-              children: [
-                _buildProfileHeader(),
-                const SizedBox(height: 16),
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+                child: Column(
+                  children: [
+                    _buildProfileHeader(),
+                    const SizedBox(height: 16),
 
-                // PERSONAL DETAILS
-                _buildSection(
-                  icon: Icons.person_outline_rounded,
-                  title: 'Personal Details',
-                  onEdit: () => _editSection(
-                    title: 'Personal Details',
-                    fields: const [
-                      _EditField(
-                        'name',
-                        'Full Name',
-                        Icons.badge_outlined,
+                    // PERSONAL DETAILS
+                    _buildSection(
+                      icon: Icons.person_outline_rounded,
+                      title: 'Personal Details',
+                      onEdit: () => _editSection(
+                        title: 'Personal Details',
+                        fields: const [
+                          _EditField(
+                            'name',
+                            'Full Name',
+                            Icons.badge_outlined,
+                          ),
+                          _EditField(
+                            'phone',
+                            'Mobile Number',
+                            Icons.phone_outlined,
+                            keyboardType: TextInputType.phone,
+                            maxLength: 10,
+                          ),
+                          _EditField(
+                            'dob',
+                            'Date of Birth',
+                            Icons.cake_outlined,
+                            type: _FieldType.dateOfBirth,
+                          ),
+                          _EditField(
+                            'gender',
+                            'Gender',
+                            Icons.wc_outlined,
+                            type: _FieldType.gender,
+                          ),
+                        ],
                       ),
-                      _EditField(
-                        'phone',
-                        'Mobile Number',
-                        Icons.phone_outlined,
-                        keyboardType: TextInputType.phone,
-                        maxLength: 10,
-                      ),
-                      _EditField(
-                        'dob',
-                        'Date of Birth',
-                        Icons.cake_outlined,
-                        type: _FieldType.dateOfBirth,
-                      ),
-                      _EditField(
-                        'gender',
-                        'Gender',
-                        Icons.wc_outlined,
-                        type: _FieldType.gender,
-                      ),
-                    ],
-                  ),
-                  rows: [
-                    _buildRow(
-                      icon: Icons.badge_outlined,
-                      label: 'Full Name',
-                      value: _text(_warden['name']),
+                      rows: [
+                        _buildRow(
+                          icon: Icons.badge_outlined,
+                          label: 'Full Name',
+                          value: _text(_warden['name']),
+                        ),
+                        _buildRow(
+                          icon: Icons.phone_outlined,
+                          label: 'Mobile Number',
+                          value: _text(_warden['phone']),
+                        ),
+                        _buildRow(
+                          icon: Icons.cake_outlined,
+                          label: 'Date of Birth',
+                          value: _text(_warden['dob']),
+                        ),
+                        _buildRow(
+                          icon: Icons.wc_outlined,
+                          label: 'Gender',
+                          value: _text(_warden['gender']),
+                          showDivider: false,
+                        ),
+                      ],
                     ),
-                    _buildRow(
-                      icon: Icons.phone_outlined,
-                      label: 'Mobile Number',
-                      value: _text(_warden['phone']),
+                    const SizedBox(height: 16),
+
+                    // WORK DETAILS
+                    _buildSection(
+                      icon: Icons.work_outline_rounded,
+                      title: 'Work Details',
+                      onEdit: () => _editSection(
+                        title: 'Work Details',
+                        fields: const [
+                          _EditField(
+                            'floor',
+                            'Assigned Floor',
+                            Icons.layers_outlined,
+                            type: _FieldType.floors,
+                          ),
+                          _EditField(
+                            'joiningDate',
+                            'Joining Date',
+                            Icons.event_available_outlined,
+                            type: _FieldType.joiningDate,
+                          ),
+                          _EditField(
+                            'shiftStart',
+                            'Shift Start Time',
+                            Icons.access_time_rounded,
+                            type: _FieldType.time,
+                          ),
+                          _EditField(
+                            'shiftEnd',
+                            'Shift End Time',
+                            Icons.access_time_filled_rounded,
+                            type: _FieldType.time,
+                          ),
+                          _EditField(
+                            'salary',
+                            'Monthly Salary',
+                            Icons.currency_rupee_rounded,
+                            keyboardType: TextInputType.number,
+                            maxLength: 7,
+                          ),
+                        ],
+                      ),
+                      rows: [
+                        _buildRow(
+                          icon: Icons.layers_outlined,
+                          label: 'Assigned Floor',
+                          value: _text(
+                            _warden['floor'],
+                            fallback: 'Not assigned',
+                          ),
+                        ),
+                        _buildRow(
+                          icon: Icons.event_available_outlined,
+                          label: 'Joining Date',
+                          value: _text(_warden['joiningDate']),
+                        ),
+                        _buildRow(
+                          icon: Icons.access_time_rounded,
+                          label: 'Shift Time',
+                          value: _shiftTime(),
+                        ),
+                        _buildRow(
+                          icon: Icons.currency_rupee_rounded,
+                          label: 'Salary',
+                          value: _money(_warden['salary']),
+                          showDivider: false,
+                        ),
+                      ],
                     ),
-                    _buildRow(
-                      icon: Icons.cake_outlined,
-                      label: 'Date of Birth',
-                      value: _text(_warden['dob']),
-                    ),
-                    _buildRow(
-                      icon: Icons.wc_outlined,
-                      label: 'Gender',
-                      value: _text(_warden['gender']),
-                      showDivider: false,
+                    const SizedBox(height: 16),
+
+                    // DOCUMENTS
+                    _buildSection(
+                      icon: Icons.folder_open_outlined,
+                      title: 'Documents',
+                      rows: _buildDocumentSectionRows(
+                        documents: documents,
+                        details: documentDetails,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+              ),
 
-                // WORK DETAILS
-                _buildSection(
-                  icon: Icons.work_outline_rounded,
-                  title: 'Work Details',
-                  onEdit: () => _editSection(
-                    title: 'Work Details',
-                    fields: const [
-                      _EditField(
-                        'floor',
-                        'Assigned Floor',
-                        Icons.layers_outlined,
-                        type: _FieldType.floors,
-                      ),
-                      _EditField(
-                        'joiningDate',
-                        'Joining Date',
-                        Icons.event_available_outlined,
-                        type: _FieldType.joiningDate,
-                      ),
-                      _EditField(
-                        'shiftStart',
-                        'Shift Start Time',
-                        Icons.access_time_rounded,
-                        type: _FieldType.time,
-                      ),
-                      _EditField(
-                        'shiftEnd',
-                        'Shift End Time',
-                        Icons.access_time_filled_rounded,
-                        type: _FieldType.time,
-                      ),
-                      _EditField(
-                        'salary',
-                        'Monthly Salary',
-                        Icons.currency_rupee_rounded,
-                        keyboardType: TextInputType.number,
-                        maxLength: 7,
-                      ),
-                    ],
-                  ),
-                  rows: [
-                    _buildRow(
-                      icon: Icons.layers_outlined,
-                      label: 'Assigned Floor',
-                      value: _text(
-                        _warden['floor'],
-                        fallback: 'Not assigned',
-                      ),
+              if (_isSaving)
+                Container(
+                  color: Colors.black.withOpacity(0.15),
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primaryBlue,
                     ),
-                    _buildRow(
-                      icon: Icons.event_available_outlined,
-                      label: 'Joining Date',
-                      value: _text(_warden['joiningDate']),
-                    ),
-                    _buildRow(
-                      icon: Icons.access_time_rounded,
-                      label: 'Shift Time',
-                      value: _shiftTime(),
-                    ),
-                    _buildRow(
-                      icon: Icons.currency_rupee_rounded,
-                      label: 'Salary',
-                      value: _money(_warden['salary']),
-                      showDivider: false,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // DOCUMENTS
-                _buildSection(
-                  icon: Icons.folder_open_outlined,
-                  title: 'Documents',
-                  rows: _buildDocumentSectionRows(
-                    documents: documents,
-                    details: documentDetails,
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
@@ -1097,11 +1233,8 @@ class _EditSheetState extends State<_EditSheet> {
 
   late final Set<String> _selectedFloors;
 
-  // Floors shown in the dropdown: the PG floors plus any already assigned
-  // floor that is not in that list, plus floors added by the user.
   late final List<String> _allFloors;
 
-  // Whether the floors dropdown list is open.
   bool _floorsOpen = false;
 
   static const List<String> _genders = ['Male', 'Female', 'Other'];
@@ -1140,8 +1273,6 @@ class _EditSheetState extends State<_EditSheet> {
   // DATE HELPERS
   // ----------------------------------------------------------
 
-  // Dates are saved as "DD / MM / YYYY", the same way the Add Warden
-  // screens save them.
   String _formatDate(DateTime date) {
     return '${date.day.toString().padLeft(2, '0')} / '
         '${date.month.toString().padLeft(2, '0')} / '
@@ -1177,6 +1308,7 @@ class _EditSheetState extends State<_EditSheet> {
     final bool isDob = field.type == _FieldType.dateOfBirth;
 
     final DateTime firstDate = isDob ? DateTime(1940) : DateTime(2000);
+
     final DateTime lastDate =
     isDob ? now : DateTime(now.year + 1, 12, 31);
 
@@ -1207,8 +1339,6 @@ class _EditSheetState extends State<_EditSheet> {
   // TIME HELPERS
   // ----------------------------------------------------------
 
-  // Times are saved as "hh:mm AM/PM", the same way the Work Details
-  // screen saves them.
   String _formatTime(TimeOfDay time) {
     final int hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
     final String minute = time.minute.toString().padLeft(2, '0');
@@ -1265,7 +1395,6 @@ class _EditSheetState extends State<_EditSheet> {
     return _orderedSelectedFloors.join(', ');
   }
 
-  // Opens the dialog to add a floor, then adds and selects it.
   Future<void> _showAddFloorDialog() async {
     final String? name = await showDialog<String>(
       context: context,
@@ -1277,14 +1406,12 @@ class _EditSheetState extends State<_EditSheet> {
     _addFloor(name);
   }
 
-  // Adds a floor typed by the user and selects it.
   void _addFloor(String floorName) {
     final String name = floorName.trim();
 
     if (name.isEmpty) return;
 
     setState(() {
-      // Reuse the existing floor if the same name is already added.
       final String existing = _allFloors.firstWhere(
             (floor) => floor.toLowerCase() == name.toLowerCase(),
         orElse: () => '',
@@ -1675,7 +1802,6 @@ class _EditSheetState extends State<_EditSheet> {
 
                   for (final f in widget.fields) {
                     if (f.type == _FieldType.floors) {
-                      // The floor text and the floor list are saved together.
                       result[f.key] = _floorLabel;
                       result['floors'] = _orderedSelectedFloors;
                     } else {

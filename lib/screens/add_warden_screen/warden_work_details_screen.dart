@@ -1,11 +1,16 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class WardenWorkDetailsScreen extends StatefulWidget {
   // Warden data received from WardenDocumentScreen
   final Map<String, dynamic> wardenData;
+
+  // ID of the selected PG
+  final int pgId;
 
   // Floors of the currently open PG (optional). The user can also add
   // their own floors on this screen.
@@ -14,6 +19,7 @@ class WardenWorkDetailsScreen extends StatefulWidget {
   const WardenWorkDetailsScreen({
     super.key,
     required this.wardenData,
+    required this.pgId,
     this.floorOptions = const [],
   });
 
@@ -31,8 +37,8 @@ class _WardenWorkDetailsScreenState extends State<WardenWorkDetailsScreen> {
   final TextEditingController _joiningDateController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
 
-  // Floors added by the user (or passed in from the PG).
-  late final List<String> _floors;
+  // Floors added by the user or fetched from the selected PG.
+  late List<String> _floors;
 
   final Set<String> _selectedFloors = {};
 
@@ -66,7 +72,71 @@ class _WardenWorkDetailsScreenState extends State<WardenWorkDetailsScreen> {
   @override
   void initState() {
     super.initState();
+
     _floors = List<String>.from(widget.floorOptions);
+
+    // Automatically fetch floors belonging to the selected PG.
+    _loadFloors();
+  }
+
+  // ------------------------------------------------------------
+  // LOAD FLOORS FROM SELECTED PG
+  // ------------------------------------------------------------
+
+  Future<void> _loadFloors() async {
+    try {
+      final response = await ApiService.getAllRooms(
+        pgId: widget.pgId,
+      );
+
+      dynamic roomsData = response['data'];
+
+      // Handle data returned as a map containing a rooms list.
+      if (roomsData is Map) {
+        roomsData = roomsData['rooms'];
+      }
+
+      // Also handle a response where rooms is at the root level.
+      if (roomsData is! List && response['rooms'] is List) {
+        roomsData = response['rooms'];
+      }
+
+      if (roomsData is! List) {
+        debugPrint('No room list found in the API response.');
+        return;
+      }
+
+      final List<String> fetchedFloors = [];
+      final Set<String> seenFloors = {};
+
+      for (final room in roomsData) {
+        if (room is! Map) continue;
+
+        final String floor =
+            room['floor_number']?.toString().trim() ?? '';
+
+        if (floor.isNotEmpty && seenFloors.add(floor.toLowerCase())) {
+          fetchedFloors.add(floor);
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        for (final floor in fetchedFloors) {
+          final bool alreadyExists = _floors.any(
+                (existing) =>
+            existing.toLowerCase() == floor.toLowerCase(),
+          );
+
+          if (!alreadyExists) {
+            _floors.add(floor);
+          }
+        }
+      });
+    } catch (e) {
+      debugPrint('Error loading warden floors: $e');
+    }
   }
 
   // ------------------------------------------------------------
@@ -84,6 +154,8 @@ class _WardenWorkDetailsScreenState extends State<WardenWorkDetailsScreen> {
           _salaryDay != null &&
           _shiftStart != null &&
           _shiftEnd != null &&
+          _shiftEnd!.hour * 60 + _shiftEnd!.minute >
+              _shiftStart!.hour * 60 + _shiftStart!.minute &&
           _workingDays.isNotEmpty;
 
   @override
@@ -110,11 +182,20 @@ class _WardenWorkDetailsScreenState extends State<WardenWorkDetailsScreen> {
   List<String> get _orderedWorkingDays =>
       _allDays.where((day) => _workingDays.contains(day)).toList();
 
+  // UI display format: 09:00 AM
   String _formatTime(TimeOfDay time) {
     final int hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
     final String minute = time.minute.toString().padLeft(2, '0');
     final String period = time.period == DayPeriod.am ? 'AM' : 'PM';
     return '${hour.toString().padLeft(2, '0')}:$minute $period';
+  }
+
+  // API format: 09:00:00 (24-hour format)
+  String _formatApiTime(TimeOfDay time) {
+    final String hour = time.hour.toString().padLeft(2, '0');
+    final String minute = time.minute.toString().padLeft(2, '0');
+
+    return '$hour:$minute:00';
   }
 
   String _ordinal(int day) {
@@ -217,21 +298,53 @@ class _WardenWorkDetailsScreenState extends State<WardenWorkDetailsScreen> {
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: (isStart ? _shiftStart : _shiftEnd) ??
-          const TimeOfDay(hour: 9, minute: 0),
+          TimeOfDay.now(),
       builder: (context, child) {
         return Theme(data: _pickerTheme(context), child: child!);
       },
     );
 
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
-    setState(() {
-      if (isStart) {
-        _shiftStart = picked;
-      } else {
-        _shiftEnd = picked;
+    final int pickedMinutes = picked.hour * 60 + picked.minute;
+
+    if (isStart) {
+      if (_shiftEnd != null) {
+        final int endMinutes =
+            _shiftEnd!.hour * 60 + _shiftEnd!.minute;
+
+        if (pickedMinutes >= endMinutes) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Start time must be earlier than end time.'),
+            ),
+          );
+          return;
+        }
       }
-    });
+
+      setState(() {
+        _shiftStart = picked;
+      });
+    } else {
+      if (_shiftStart != null) {
+        final int startMinutes =
+            _shiftStart!.hour * 60 + _shiftStart!.minute;
+
+        if (pickedMinutes <= startMinutes) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('End time must be later than start time.'),
+            ),
+          );
+          return;
+        }
+      }
+
+      setState(() {
+        _shiftEnd = picked;
+      });
+    }
   }
 
   // ------------------------------------------------------------
@@ -297,8 +410,8 @@ class _WardenWorkDetailsScreenState extends State<WardenWorkDetailsScreen> {
       'floors': _orderedSelectedFloors,
       'salary': _salaryValue,
       'salaryDay': _salaryDay,
-      'shiftStart': _formatTime(_shiftStart!),
-      'shiftEnd': _formatTime(_shiftEnd!),
+      'shiftStart': _formatApiTime(_shiftStart!),
+      'shiftEnd': _formatApiTime(_shiftEnd!),
       'workingDays': _orderedWorkingDays,
       'joiningDate': _joiningDateController.text.trim(),
       'notes': _notesController.text.trim(),

@@ -1,9 +1,14 @@
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/data/room_store.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
+import 'package:apna_pg/services/room_data_service.dart';
+import 'package:apna_pg/screens/edit_room_screen/edit_room_screen.dart';
 
 class RoomDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> room;
@@ -36,6 +41,86 @@ class RoomDetailsScreen extends StatelessWidget {
 
       return residentRoom.isNotEmpty && residentRoom == roomNumber;
     }).toList();
+  }
+
+  // Navigate to Edit Room screen.
+  Future<void> _editRoom(BuildContext context) async {
+    final updatedRoom = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EditRoomScreen(
+          room: room,
+        ),
+      ),
+    );
+
+    if (updatedRoom != null && context.mounted) {
+      Navigator.pop(context, true);
+    }
+  }
+
+  // Delete room from database and local stores.
+  Future<void> _deleteRoom(BuildContext context) async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Room?'),
+          content: Text(
+            'Are you sure you want to delete Room ${room['roomNumber']}? '
+                'This action cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true) return;
+
+    try {
+      final int roomId = int.parse('${room['roomId']}');
+      final int pgId = int.parse('${room['pgId']}');
+
+      await ApiService.deleteRoom(
+        roomId: roomId,
+        pgId: pgId,
+      );
+
+      // Remove the deleted room from both local stores.
+      bool matchesRoom(Map<String, dynamic> item) {
+        return '${item['roomId']}' == '$roomId' &&
+            '${item['pgId']}' == '$pgId';
+      }
+
+      RoomDataService.rooms.removeWhere(matchesRoom);
+      RoomStore.rooms.removeWhere(matchesRoom);
+
+      if (!context.mounted) return;
+
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -93,6 +178,25 @@ class RoomDetailsScreen extends StatelessWidget {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Edit Room',
+            onPressed: () => _editRoom(context),
+            icon: const Icon(
+              Icons.edit_outlined,
+              color: Colors.white,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Delete Room',
+            onPressed: () => _deleteRoom(context),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -646,7 +750,10 @@ class RoomDetailsScreen extends StatelessWidget {
     final String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
     final String photoPath = (resident['photoPath'] ?? '').toString();
     final String phone =
-    (resident['phone'] ?? resident['mobile'] ?? resident['phoneNumber'] ?? '')
+    (resident['phone'] ??
+        resident['mobile'] ??
+        resident['phoneNumber'] ??
+        '')
         .toString();
 
     Widget initialWidget() {

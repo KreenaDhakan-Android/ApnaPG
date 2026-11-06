@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -29,6 +28,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
   int? selectedBedIndex;
 
   late List<Map<String, dynamic>> _rooms;
+  bool _loadingRooms = false;
 
   final TextEditingController _rentController = TextEditingController();
   final TextEditingController _depositController = TextEditingController();
@@ -43,15 +43,16 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
 
     if (widget.pgs.isNotEmpty) {
       final bool initialPgExists = widget.pgs.any(
-            (pg) => '${pg['id']}' == widget.initialPgId,
+            (pg) => '${pg['pg_id']}' == widget.initialPgId,
       );
 
       selectedPgId = initialPgExists
           ? widget.initialPgId
-          : '${widget.pgs.first['id']}';
+          : '${widget.pgs.first['pg_id']}';
     }
 
     _selectFirstAvailableRoom();
+    _loadRoomsFromBackend();
   }
 
   @override
@@ -66,7 +67,7 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
 
   Map<String, dynamic>? get selectedPg {
     for (final pg in widget.pgs) {
-      if ('${pg['id']}' == selectedPgId) {
+      if ('${pg['pg_id']}' == selectedPgId) {
         return pg;
       }
     }
@@ -203,6 +204,40 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
     }
 
     _depositPaidController.text = '';
+  }
+
+  // LOAD ROOMS FROM BACKEND
+
+  Future<void> _loadRoomsFromBackend() async {
+    final int? pgId = int.tryParse(selectedPgId ?? '');
+
+    if (pgId == null) {
+      return;
+    }
+
+    setState(() {
+      _loadingRooms = true;
+    });
+
+    try {
+      await RoomDataService.loadRooms(pgId: pgId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _rooms = List<Map<String, dynamic>>.from(RoomDataService.rooms);
+        _loadingRooms = false;
+        _selectFirstAvailableRoom();
+      });
+    } catch (e) {
+      debugPrint('LOAD ROOMS ERROR: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _loadingRooms = false;
+      });
+    }
   }
 
   // ADD ROOM
@@ -385,13 +420,43 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
       return;
     }
 
+    // Convert IDs to the types the receiver expects.
+    final int? pgId = int.tryParse(selectedPgId ?? '');
+
+    final dynamic rawRoomId =
+        room['id'] ?? room['room_id'] ?? room['roomId'];
+    final int? roomId = int.tryParse('$rawRoomId');
+
+    final dynamic rawBedId = bed['id'] ?? bed['bed_id'] ?? bed['bedId'];
+    final int? bedId = int.tryParse('$rawBedId');
+
+    debugPrint('ASSIGN -> pgId=$pgId roomId=$roomId bedId=$bedId '
+        'room=$room bed=$bed');
+
+    if (pgId == null) {
+      _showMessage('PG ID is missing or invalid.');
+      return;
+    }
+
+    if (roomId == null) {
+      _showMessage(
+        'This room has no valid ID. Check how rooms are loaded/saved.',
+      );
+      return;
+    }
+
     final Map<String, dynamic> assignedResident = {
       ...widget.residentData,
-      'pgId': selectedPgId,
-      'pg': selectedPg?['name'],
-      'roomId': room['id'],
+      'pgId': pgId,
+      'pg': selectedPg?['pg_name'],
+      'roomId': roomId,
       'room': room['roomNumber'],
+      'bedId': bedId,
       'bed': bed['bedNumber'],
+      // Integer bed number (e.g. "Bed 1" -> 1) for ApiService.addResident.
+      'bedNumber': int.tryParse(
+        '${bed['bedNumber']}'.replaceAll(RegExp(r'[^0-9]'), ''),
+      ),
 
       // Monthly rent is tracked separately.
       'rent': rent,

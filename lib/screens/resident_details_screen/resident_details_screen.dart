@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,12 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
-import 'package:apna_pg/core/data/room_store.dart';
+import 'package:apna_pg/core/network/api_service.dart';
+import 'package:apna_pg/services/room_data_service.dart';
 
 class ResidentDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> student;
-
-  // ROOMS USED TO SHOW THE AVAILABLE ROOMS AND BEDS WHILE EDITING STAY DETAILS.
   final List<Map<String, dynamic>> rooms;
 
   const ResidentDetailsScreen({
@@ -29,13 +27,34 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   late Map<String, dynamic> _student;
   final ImagePicker _picker = ImagePicker();
 
+  bool _isSaving = false;
+
   @override
   void initState() {
     super.initState();
+
     _student = Map<String, dynamic>.from(widget.student);
 
     if ('${_student['joiningDate'] ?? ''}'.trim().isEmpty) {
       _student['joiningDate'] = _currentDate();
+    }
+
+    _loadRooms();
+  }
+
+  Future<void> _loadRooms() async {
+    final int? pgId = _toInt(_student['pgId']);
+
+    if (pgId == null) return;
+
+    try {
+      await RoomDataService.loadRooms(pgId: pgId);
+
+      if (mounted) {
+        setState(() {});
+      }
+    } catch (e) {
+      debugPrint('ROOM LOAD ERROR: $e');
     }
   }
 
@@ -93,6 +112,145 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return double.tryParse(cleaned);
   }
 
+  int? _toInt(dynamic value) {
+    if (value == null) return null;
+    return int.tryParse('$value');
+  }
+
+  String _toApiDate(String value) {
+    final parts = value.trim().split('/');
+
+    if (parts.length == 3) {
+      return '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}';
+    }
+
+    return value.trim();
+  }
+
+  String _toDisplayDate(String value) {
+    final parts = value.trim().split('-');
+
+    if (parts.length == 3 && parts[0].length == 4) {
+      return '${parts[2]}/${parts[1]}/${parts[0]}';
+    }
+
+    return value;
+  }
+
+  bool _isNetworkPath(String path) {
+    return path.startsWith('http://') || path.startsWith('https://');
+  }
+
+  bool _hasPhoto(String path) {
+    if (path.isEmpty) return false;
+
+    if (_isNetworkPath(path)) return true;
+
+    return File(path).existsSync();
+  }
+
+  // ------------------------------------------------------------
+  // ROOM AND BED DATABASE ID HELPERS
+  // ------------------------------------------------------------
+
+  String _normalizeBed(String bed) {
+    return bed.trim().toLowerCase().replaceFirst(
+      RegExp(r'^bed\s*'),
+      '',
+    );
+  }
+
+  int? _getSelectedBedId() {
+    final String roomName = '${_student['room'] ?? ''}'.trim();
+    final String bedName = '${_student['bed'] ?? ''}'.trim();
+
+    if (roomName.isEmpty || bedName.isEmpty) {
+      return null;
+    }
+
+    final List<Map<String, dynamic>> rooms =
+    widget.rooms.isNotEmpty ? widget.rooms : RoomDataService.rooms;
+
+    for (final room in rooms) {
+      final String currentRoom =
+      '${room['roomNumber'] ?? room['room'] ?? ''}'.trim();
+
+      if (currentRoom != roomName) continue;
+
+      final dynamic beds = room['bedDetails'];
+
+      if (beds is List) {
+        for (final bed in beds) {
+          if (bed is! Map) continue;
+
+          final String currentBed =
+          '${bed['bedNumber'] ?? bed['bed_number'] ?? ''}'.trim();
+
+          if (_normalizeBed(currentBed) == _normalizeBed(bedName)) {
+            return _toInt(bed['bedId'] ?? bed['bed_id']);
+          }
+        }
+      }
+    }
+
+    return _toInt(_student['bedId'] ?? _student['bed_id']);
+  }
+
+  // ------------------------------------------------------------
+  // BACKEND UPDATE
+  // ------------------------------------------------------------
+
+  Future<void> _saveResidentToBackend() async {
+    final int? pgId = _toInt(_student['pgId'] ?? _student['pg_id']);
+
+    final int? residentId = _toInt(
+      _student['residentId'] ?? _student['resident_id'],
+    );
+
+    if (pgId == null || residentId == null) {
+      throw Exception('Resident ID or PG ID is missing.');
+    }
+
+    final String joiningDate =
+    _toApiDate('${_student['joiningDate'] ?? ''}');
+
+    final String dob = _toApiDate('${_student['dob'] ?? ''}');
+
+    final double monthlyRent = _toNumber(
+      _student['rent'] ??
+          _student['monthlyRent'] ??
+          _student['monthly_rent'] ??
+          _student['rentAmount'],
+    ) ??
+        0;
+
+    final double securityDeposit = _toNumber(
+      _student['deposit'] ??
+          _student['security_deposit'] ??
+          _student['depositAmount'],
+    ) ??
+        0;
+
+    await ApiService.updateResident(
+      pgId: pgId,
+      residentId: residentId,
+      fullName: '${_student['name'] ?? _student['full_name'] ?? ''}',
+      phone: '${_student['phone'] ?? ''}',
+      gender: '${_student['gender'] ?? ''}',
+      dob: dob,
+      joiningDate: joiningDate,
+      monthlyRent: monthlyRent,
+      securityDeposit: securityDeposit,
+      bedId: _getSelectedBedId(),
+      email: _student['email']?.toString(),
+      address: _student['address']?.toString(),
+      photoPath: _student['photo_path']?.toString(),
+      documentPath: _student['document_path']?.toString(),
+    );
+
+    await RoomDataService.loadRooms(pgId: pgId);
+  }
+
   // ------------------------------------------------------------
   // DOCUMENTS
   // ------------------------------------------------------------
@@ -137,7 +295,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     add(
       _documentLabel('${_student['documentType'] ?? ''}'),
-      _student['documentPath'],
+      _student['documentPath'] ?? _student['document_path'],
     );
 
     if (list.isEmpty) {
@@ -383,7 +541,17 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
             child: InteractiveViewer(
               minScale: 0.8,
               maxScale: 4,
-              child: Image.file(
+              child: _isNetworkPath(photoPath)
+                  ? Image.network(
+                photoPath,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.white54,
+                  size: 64,
+                ),
+              )
+                  : Image.file(
                 File(photoPath),
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Icon(
@@ -400,13 +568,15 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   // ------------------------------------------------------------
-  // EDIT SECTION SHEET
+  // EDIT SECTION SHEET + BACKEND SAVE
   // ------------------------------------------------------------
 
   Future<void> _editSection({
     required String title,
     required List<_EditField> fields,
   }) async {
+    if (_isSaving) return;
+
     final Map<String, String>? result =
     await showModalBottomSheet<Map<String, String>>(
       context: context,
@@ -419,7 +589,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
         return _EditSheet(
           title: title,
           fields: fields,
-          rooms: widget.rooms.isNotEmpty ? widget.rooms : RoomStore.rooms,
+          rooms: widget.rooms.isNotEmpty
+              ? widget.rooms
+              : RoomDataService.rooms,
           initialValues: {
             for (final f in fields)
               f.key: (_student[f.key] ?? '').toString(),
@@ -430,11 +602,50 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     if (!mounted || result == null) return;
 
+    final Map<String, dynamic> previousStudent =
+    Map<String, dynamic>.from(_student);
+
     setState(() {
       _student.addAll(result);
     });
 
-    _syncToOriginal();
+    try {
+      setState(() {
+        _isSaving = true;
+      });
+
+      await _saveResidentToBackend();
+
+      if (!mounted) return;
+
+      _syncToOriginal();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Resident details updated successfully'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _student = previousStudent;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update resident: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 
   // ------------------------------------------------------------
@@ -446,7 +657,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     final String phone = _text(_student['phone'], fallback: 'No phone number');
 
     final String photoPath = (_student['photoPath'] ?? '').toString();
-    final bool hasPhoto = photoPath.isNotEmpty && File(photoPath).existsSync();
+    final bool hasPhoto = _hasPhoto(photoPath);
 
     final Widget initialsText = Text(
       _getInitials(_student['name']?.toString() ?? ''),
@@ -510,7 +721,15 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                     child: hasPhoto
                         ? ClipOval(
                       child: SizedBox.expand(
-                        child: Image.file(
+                        child: _isNetworkPath(photoPath)
+                            ? Image.network(
+                          photoPath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) {
+                            return Center(child: initialsText);
+                          },
+                        )
+                            : Image.file(
                           File(photoPath),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) {
@@ -710,7 +929,8 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     bool showDivider = true,
   }) {
     final bool isImage = _isImagePath(path);
-    final bool fileExists = File(path).existsSync();
+    final bool network = _isNetworkPath(path);
+    final bool fileExists = network || File(path).existsSync();
     final bool canOpen = isImage && fileExists;
 
     final Widget fallbackIcon = Icon(
@@ -738,7 +958,15 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                   clipBehavior: Clip.antiAlias,
                   alignment: Alignment.center,
                   child: canOpen
-                      ? Image.file(
+                      ? network
+                      ? Image.network(
+                    path,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => fallbackIcon,
+                  )
+                      : Image.file(
                     File(path),
                     width: 48,
                     height: 48,
@@ -764,11 +992,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        canOpen
-                            ? 'Tap to view'
-                            : (fileExists
+                        fileExists
                             ? 'Document uploaded'
-                            : 'File not found'),
+                            : 'File not found',
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: AppColors.textSecondary,
@@ -955,7 +1181,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                     _buildRow(
                       icon: Icons.cake_outlined,
                       label: 'Date of Birth',
-                      value: _text(_student['dob']),
+                      value: _text(_toDisplayDate('${_student['dob'] ?? ''}')),
                     ),
                     _buildRow(
                       icon: Icons.wc_outlined,
@@ -1146,9 +1372,22 @@ class _EditSheetState extends State<_EditSheet> {
     _controllers = {
       for (final f in widget.fields)
         f.key: TextEditingController(
-          text: widget.initialValues[f.key] ?? '',
+          text: f.type == _FieldType.dateOfBirth ||
+              f.type == _FieldType.joiningDate
+              ? _formatInitialDate(widget.initialValues[f.key] ?? '')
+              : widget.initialValues[f.key] ?? '',
         ),
     };
+  }
+
+  String _formatInitialDate(String value) {
+    final parts = value.trim().split('-');
+
+    if (parts.length == 3 && parts[0].length == 4) {
+      return '${parts[2]}/${parts[1]}/${parts[0]}';
+    }
+
+    return value;
   }
 
   @override
@@ -1248,7 +1487,6 @@ class _EditSheetState extends State<_EditSheet> {
         .trim();
   }
 
-  // SUPPORT LISTS CONTAINING STRINGS, NUMBERS OR BED MAPS.
   List<String> _stringList(dynamic value) {
     if (value is! List) return [];
 
@@ -1265,7 +1503,6 @@ class _EditSheetState extends State<_EditSheet> {
         .toList();
   }
 
-  // "2" AND "Bed 2" REFER TO THE SAME BED.
   String _normalizeBed(String bed) {
     return bed.trim().toLowerCase().replaceFirst(
       RegExp(r'^bed\s*'),
@@ -1273,7 +1510,6 @@ class _EditSheetState extends State<_EditSheet> {
     );
   }
 
-  // RETURNS FREE BEDS, INCLUDING THE CURRENT RESIDENT'S OWN BED.
   List<String> _availableBeds(Map<String, dynamic> room) {
     final String name = _roomName(room);
 
@@ -1283,11 +1519,13 @@ class _EditSheetState extends State<_EditSheet> {
     (widget.initialValues[_bedKey ?? ''] ?? '').trim();
 
     final dynamic bedsValue = room['beds'] ??
+        room['bedDetails'] ??
         room['bedNumbers'] ??
         room['totalBeds'] ??
         room['capacity'];
 
-    final dynamic availableValue = room['availableBeds'];
+    final dynamic availableValue = room['availableBedDetails'] ??
+        room['availableBeds'];
     final dynamic occupiedValue = room['occupiedBeds'];
 
     List<String> allBeds = [];
@@ -1305,7 +1543,6 @@ class _EditSheetState extends State<_EditSheet> {
       }
     }
 
-    // SUPPORT NUMERIC AVAILABLE-BED COUNTS.
     if (allBeds.isEmpty && availableValue is num && availableValue > 0) {
       allBeds = List<String>.generate(
         availableValue.toInt(),
@@ -1322,7 +1559,6 @@ class _EditSheetState extends State<_EditSheet> {
 
     List<String> freeBeds;
 
-    // WHEN EXPLICIT AVAILABLE-BED NAMES EXIST, USE THEM DIRECTLY.
     if (availableValue is List) {
       freeBeds = _stringList(availableValue);
     } else if (allBeds.isNotEmpty) {
@@ -1333,20 +1569,16 @@ class _EditSheetState extends State<_EditSheet> {
         );
       }).toList();
 
-      // USE OCCUPIED COUNT WHEN OCCUPIED BED NAMES ARE NOT AVAILABLE.
       if (occupied.isEmpty && occupiedCount > 0) {
         final int freeCount =
         (allBeds.length - occupiedCount).clamp(0, allBeds.length);
 
-        freeBeds = freeCount == 0
-            ? []
-            : allBeds.take(freeCount).toList();
+        freeBeds = freeCount == 0 ? [] : allBeds.take(freeCount).toList();
       }
     } else {
       freeBeds = [];
     }
 
-    // KEEP THE CURRENT RESIDENT'S OWN BED AVAILABLE FOR EDITING.
     if (name == ownRoom && ownBed.isNotEmpty) {
       final bool alreadyIncluded = freeBeds.any(
             (bed) => _normalizeBed(bed) == _normalizeBed(ownBed),
@@ -1360,7 +1592,6 @@ class _EditSheetState extends State<_EditSheet> {
     return freeBeds;
   }
 
-  // SHOW ALL ROOMS WITH VACANT BEDS, PLUS THE CURRENT ROOM.
   List<Map<String, dynamic>> _availableRooms() {
     final String ownRoom =
     (widget.initialValues[_roomKey ?? ''] ?? '').trim();
@@ -1370,10 +1601,8 @@ class _EditSheetState extends State<_EditSheet> {
 
       if (name.isEmpty) return false;
 
-      // THE CURRENT ROOM MUST REMAIN SELECTABLE.
       if (name == ownRoom) return true;
 
-      // OTHER ROOMS ARE SHOWN IF THEY HAVE FREE BEDS.
       return _availableBeds(room).isNotEmpty;
     }).toList();
   }
@@ -1542,7 +1771,6 @@ class _EditSheetState extends State<_EditSheet> {
     );
   }
 
-  // AVAILABLE ROOMS.
   Widget _buildRoomField(_EditField f) {
     final List<Map<String, dynamic>> rooms = _availableRooms();
     final String selectedRoom = _controllers[f.key]!.text.trim();
@@ -1567,7 +1795,6 @@ class _EditSheetState extends State<_EditSheet> {
                   setState(() {
                     _controllers[f.key]!.text = name;
 
-                    // CLEAR THE BED IF IT IS NOT AVAILABLE IN THE NEW ROOM.
                     final String? bedKey = _bedKey;
 
                     if (bedKey != null) {
@@ -1591,7 +1818,6 @@ class _EditSheetState extends State<_EditSheet> {
     );
   }
 
-  // AVAILABLE BEDS OF THE SELECTED ROOM.
   Widget _buildBedField(_EditField f) {
     final String? roomKey = _roomKey;
 

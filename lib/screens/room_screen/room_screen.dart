@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -23,12 +22,41 @@ class _RoomScreenState extends State<RoomScreen> {
 
   String _selectedFilter = 'All';
 
+  bool _isLoading = true;
+
   static const Color _availableColor = Color(0xFF16A34A);
   static const Color _fullColor = Color(0xFFDC2626);
 
   final List<String> _filters = ['All', 'Available', 'Full'];
 
   List<Map<String, dynamic>> get _rooms => RoomDataService.rooms;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRooms();
+  }
+
+  Future<void> _loadRooms() async {
+    try {
+      await RoomDataService.loadRooms(pgId: widget.pgId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not load rooms. Please try again.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -314,7 +342,16 @@ class _RoomScreenState extends State<RoomScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 18),
-              if (rooms.isEmpty)
+              if (_isLoading && rooms.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primaryBlue,
+                    ),
+                  ),
+                )
+              else if (rooms.isEmpty)
                 _emptyState()
               else
                 ...rooms.map(

@@ -4,7 +4,12 @@ import 'package:apna_pg/screens/add_resident_screen/documents_screen.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 
 class BasicInfoScreen extends StatefulWidget {
-  const BasicInfoScreen({super.key});
+  final List<Map<String, dynamic>> pgs;
+
+  const BasicInfoScreen({
+    super.key,
+    required this.pgs,
+  });
 
   @override
   State<BasicInfoScreen> createState() => _BasicInfoScreenState();
@@ -90,7 +95,10 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => DocumentsScreen(residentData: residentData),
+        builder: (context) => DocumentsScreen(
+          residentData: residentData,
+          pgs: widget.pgs,
+        ),
       ),
     );
 

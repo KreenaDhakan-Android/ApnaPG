@@ -8,16 +8,21 @@ import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/add_resident_screen/aadhaar_card_scanning/aadhaar_scanning_screen.dart';
 import 'package:apna_pg/screens/add_resident_screen/pan_card_scanning/pan_scanning_screen.dart';
 import 'package:apna_pg/screens/add_resident_screen/passport_scanning/passport_scanning_screen.dart';
-import 'package:apna_pg/screens/add_resident_screen/assign_room_screen.dart';
+import 'package:apna_pg/screens/add_resident_screen/assign_room_screen.dart'
+    hide RoomDataService;
 import 'package:apna_pg/services/room_data_service.dart';
 
 class DocumentsScreen extends StatefulWidget {
   // Resident data received from BasicInfoScreen
   final Map<String, dynamic> residentData;
 
+  // PG list received from BasicInfoScreen
+  final List<Map<String, dynamic>> pgs;
+
   const DocumentsScreen({
     super.key,
     required this.residentData,
+    required this.pgs,
   });
 
   @override
@@ -114,6 +119,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       MaterialPageRoute(
         builder: (context) => AssignRoomScreen(
           residentData: residentDataWithPhoto,
+          pgs: widget.pgs,
           rooms: RoomDataService.rooms,
         ),
       ),
@@ -269,7 +275,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // HANDLE
                 Container(
                   width: 42,
                   height: 4,
@@ -278,10 +283,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-
                 const SizedBox(height: 18),
-
-                // TITLE
                 Text(
                   isPhoto ? 'Upload Photo' : 'Upload Document',
                   style: const TextStyle(
@@ -290,9 +292,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     color: AppColors.textPrimary,
                   ),
                 ),
-
                 const SizedBox(height: 6),
-
                 Text(
                   isPhoto
                       ? 'Choose how you want to add the photo.'
@@ -303,10 +303,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     color: AppColors.textSecondary,
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
-                // CAMERA
                 _uploadOption(
                   icon: Icons.camera_alt_outlined,
                   title: 'Take Photo',
@@ -318,10 +315,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     _pickFromCamera(documentType: documentType);
                   },
                 ),
-
                 const SizedBox(height: 10),
-
-                // GALLERY
                 _uploadOption(
                   icon: Icons.photo_library_outlined,
                   title: 'Choose from Gallery',
@@ -331,8 +325,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     _pickFromGallery(documentType: documentType);
                   },
                 ),
-
-                // DOCUMENT
                 if (!isPhoto) ...[
                   const SizedBox(height: 10),
                   _uploadOption(
@@ -345,10 +337,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     },
                   ),
                 ],
-
                 const SizedBox(height: 14),
-
-                // CANCEL
                 SizedBox(
                   width: double.infinity,
                   height: 46,
@@ -407,7 +396,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         ),
         child: Row(
           children: [
-            // ICON
             Container(
               width: 44,
               height: 44,
@@ -422,10 +410,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 size: 22,
               ),
             ),
-
             const SizedBox(width: 12),
-
-            // TEXT
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,7 +434,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ],
               ),
             ),
-
             const Icon(
               Icons.chevron_right_rounded,
               color: AppColors.textSecondary,
@@ -860,7 +844,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final bool isDisabled = _isDocumentTypeDisabled(documentType);
 
     return InkWell(
-      // Disable the other document options after an upload.
       onTap: isDisabled
           ? null
           : () {
@@ -1029,7 +1012,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // HEADER
             Row(
               children: [
                 const Icon(
@@ -1059,8 +1041,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-
-            // DETAIL ROWS
             ...List.generate(entries.length, (index) {
               final MapEntry<String, String?> entry = entries[index];
 
@@ -1226,8 +1206,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             ),
           ),
         ),
-
-        // PHOTO: IMAGE FILLS THE CONTAINER AFTER UPLOAD
         if (isPhoto && hasDocument && imagePath != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
@@ -1253,8 +1231,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     },
                   ),
                 ),
-
-                // CHANGE PHOTO BUTTON
                 Positioned(
                   top: 10,
                   right: 10,
@@ -1296,8 +1272,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     ),
                   ),
                 ),
-
-                // DELETE PHOTO BUTTON
                 Positioned(
                   top: 10,
                   left: 10,
@@ -1342,7 +1316,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             ),
             child: Column(
               children: [
-                // PHOTO UPLOAD BOX BEFORE UPLOAD
                 if (isPhoto && !hasDocument)
                   _buildPhotoUploadBox(subtitle: subtitle)
                 else
@@ -1431,7 +1404,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                hasDocument ? 'Uploaded' : 'Upload Document',
+                                hasDocument
+                                    ? 'Uploaded'
+                                    : 'Upload Document',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -1444,8 +1419,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       ),
                     ],
                   ),
-
-                // DOCUMENT UPLOAD STATUS
                 if (hasDocument && !isPhoto) ...[
                   const SizedBox(height: 10),
                   Container(
@@ -1551,9 +1524,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // EXISTING STEP INDICATOR
             _buildStepIndicator(),
-
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -1583,13 +1554,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-
-                    // DOCUMENT TYPE SELECTOR
                     _buildDocumentTypeSelector(),
-
                     const SizedBox(height: 18),
-
-                    // SELECTED DOCUMENT
                     _documentCard(
                       title: _getSelectedDocumentTitle(),
                       subtitle: _getSelectedDocumentSubtitle(),
@@ -1597,13 +1563,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       selectedFile: _getSelectedDocument(),
                       documentType: _selectedDocumentType,
                     ),
-
-                    // SCANNED DETAILS
                     _buildScannedDetails(),
-
                     const SizedBox(height: 16),
-
-                    // PASSPORT PHOTO
                     _documentCard(
                       title: 'Passport Size Photo',
                       subtitle: 'Upload resident passport size photo',
@@ -1612,10 +1573,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       documentType: 'photo',
                       imagePath: _photoPath,
                     ),
-
                     const SizedBox(height: 22),
-
-                    // NEXT BUTTON
                     SizedBox(
                       width: double.infinity,
                       height: 46,

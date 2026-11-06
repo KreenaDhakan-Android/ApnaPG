@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/constants/api_config.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
+import 'package:apna_pg/services/payment_receipt_service.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key});
@@ -18,6 +21,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   String _searchQuery = '';
+
+  bool _isLoadingPayments = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPayments();
+  }
 
   // MONTH CURRENTLY SHOWN (FORMAT: yyyy-MM). RENT IS TRACKED PER MONTH.
   String _selectedMonth = _monthKey(DateTime.now());
@@ -524,17 +535,423 @@ class _PaymentScreenState extends State<PaymentScreen> {
       }
 
       if (value != null) {
-        final parsed = int.tryParse(
-          value.toString().replaceAll(',', '').replaceAll('₹', '').trim(),
-        );
+        final String cleaned =
+        value.toString().replaceAll(',', '').replaceAll('₹', '').trim();
 
-        if (parsed != null) {
-          return parsed;
+        final int? parsedInt = int.tryParse(cleaned);
+        if (parsedInt != null) {
+          return parsedInt;
+        }
+
+        final double? parsedDouble = double.tryParse(cleaned);
+        if (parsedDouble != null) {
+          return parsedDouble.round();
         }
       }
     }
 
     return 0;
+  }
+
+
+  // ------------------------------------------------------------
+  // PAYMENT BACKEND INTEGRATION
+  // ------------------------------------------------------------
+
+  String _buildPhotoUrl(dynamic photoPath) {
+    final String path = (photoPath ?? '').toString().trim();
+
+    if (path.isEmpty) return '';
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+
+    return Uri.parse(ApiConfig.baseUrl)
+        .resolve(path.replaceFirst(RegExp(r'^/+'), ''))
+        .toString();
+  }
+
+  int? _toInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse((value ?? '').toString());
+  }
+
+  List<dynamic> _responseList(
+      Map<String, dynamic> response,
+      String key,
+      ) {
+    final dynamic data = response['data'];
+
+    if (data is List) return data;
+
+    if (data is Map && data[key] is List) {
+      return data[key] as List;
+    }
+
+    if (response[key] is List) {
+      return response[key] as List;
+    }
+
+    return [];
+  }
+
+  String _formatDatabaseDate(dynamic value) {
+    final String raw = (value ?? '').toString().trim();
+    if (raw.isEmpty) return '';
+
+    final DateTime? parsed = DateTime.tryParse(raw);
+    if (parsed != null) return _formatDate(parsed);
+
+    final List<String> parts = raw.split(RegExp(r'[/.-]'));
+    if (parts.length == 3) {
+      final int? first = int.tryParse(parts[0]);
+      final int? second = int.tryParse(parts[1]);
+      final int? third = int.tryParse(parts[2]);
+
+      if (first != null && second != null && third != null) {
+        if (parts[0].length == 4) {
+          return '${third.toString().padLeft(2, '0')}/'
+              '${second.toString().padLeft(2, '0')}/$first';
+        }
+
+        return '${first.toString().padLeft(2, '0')}/'
+            '${second.toString().padLeft(2, '0')}/$third';
+      }
+    }
+
+    return raw;
+  }
+
+  String _databaseDate(String displayDate) {
+    final List<String> parts = displayDate.split('/');
+    if (parts.length != 3) return displayDate;
+
+    return '${parts[2]}-${parts[1].padLeft(2, '0')}-'
+        '${parts[0].padLeft(2, '0')}';
+  }
+
+  String _paymentTypeFromDatabase(dynamic value) {
+    final String type = (value ?? '').toString().toLowerCase();
+
+    if (type == 'security_deposit' ||
+        type == 'deposit' ||
+        type == 'security deposit') {
+      return 'Deposit';
+    }
+
+    if (type == 'other') return 'Other';
+
+    return 'Rent';
+  }
+
+  String _paymentTypeForDatabase(String value) {
+    if (value.toLowerCase() == 'deposit') return 'security_deposit';
+    if (value.toLowerCase() == 'other') return 'other';
+    return 'rent';
+  }
+
+  String _paymentMethodFromDatabase(dynamic value) {
+    final String method = (value ?? '').toString().toLowerCase();
+
+    switch (method) {
+      case 'cash':
+        return 'Cash';
+      case 'upi':
+        return 'UPI';
+      case 'bank_transfer':
+      case 'bank transfer':
+        return 'Bank Transfer';
+      case 'card':
+        return 'Card';
+      case 'other':
+        return 'Other';
+      default:
+        return method.isEmpty
+            ? ''
+            : method
+            .split(RegExp(r'[_\s]+'))
+            .map((part) => part.isEmpty
+            ? part
+            : '${part[0].toUpperCase()}${part.substring(1)}')
+            .join(' ');
+    }
+  }
+
+  String _paymentMethodForDatabase(String value) {
+    switch (value.toLowerCase()) {
+      case 'bank transfer':
+        return 'bank_transfer';
+      case 'upi':
+        return 'upi';
+      case 'card':
+        return 'card';
+      case 'other':
+        return 'other';
+      default:
+        return 'cash';
+    }
+  }
+
+  String _paymentStatusFromDatabase(dynamic value) {
+    final String status = (value ?? '').toString().toLowerCase();
+
+    if (status == 'paid' || status == 'confirmed') return 'confirmed';
+    if (status == 'pending') return 'pending';
+    if (status == 'rejected') return 'rejected';
+    if (status == 'reversed') return 'reversed';
+
+    return status.isEmpty ? 'confirmed' : status;
+  }
+
+  Map<String, dynamic>? _findResidentById(dynamic residentId) {
+    final int? id = _toInt(residentId);
+    if (id == null) return null;
+
+    for (final Map<String, dynamic> resident
+    in ResidentDataService.residents) {
+      if (_toInt(resident['residentId'] ?? resident['resident_id'] ??
+          resident['id']) ==
+          id) {
+        return resident;
+      }
+    }
+
+    return null;
+  }
+
+  Future<void> _loadResidentRecordsIfNeeded(
+      List<Map<String, dynamic>> pgs,
+      ) async {
+    if (ResidentDataService.residents.isNotEmpty) return;
+
+    final List<Map<String, dynamic>> fetchedResidents = [];
+
+    for (final Map<String, dynamic> pg in pgs) {
+      final int? pgId = _toInt(pg['id'] ?? pg['pg_id']);
+      if (pgId == null || pgId <= 0) continue;
+
+      final String pgName =
+      (pg['pg_name'] ?? pg['name'] ?? '').toString();
+
+      final response = await ApiService.getAllResidents(pgId: pgId);
+      for (final dynamic item in _responseList(response, 'residents')) {
+        if (item is! Map) continue;
+
+        final Map<String, dynamic> resident =
+        Map<String, dynamic>.from(item);
+
+        fetchedResidents.add({
+          ...resident,
+          'residentId': resident['resident_id'] ?? resident['id'],
+          'pgId': pgId,
+          'pg': pgName,
+          'name': resident['full_name'] ?? resident['name'] ?? '',
+          'phone': resident['phone'] ?? '',
+          'roomId': resident['room_id'],
+          'room': resident['room_number']?.toString() ?? '',
+          'bedId': resident['bed_id'],
+          'bed': resident['bed_number']?.toString() ?? '',
+          'photoPath': _buildPhotoUrl(
+            resident['photo_path'] ?? resident['photoPath'],
+          ),
+          'rent': resident['monthly_rent'] ??
+              resident['rent'] ??
+              resident['monthlyRent'] ??
+              0,
+          'deposit': resident['security_deposit'] ??
+              resident['deposit'] ??
+              resident['depositAmount'] ??
+              0,
+          'joiningDate': resident['joining_date'] ??
+              resident['joiningDate'] ??
+              '',
+        });
+      }
+    }
+
+    ResidentDataService.residents
+      ..clear()
+      ..addAll(fetchedResidents);
+  }
+
+  void _rebuildPaymentTotals(Map<String, dynamic> resident) {
+    final Map<String, dynamic> rentByMonth = {};
+    int depositPaid = 0;
+
+    for (final Map<String, dynamic> entry in _readHistory(resident)) {
+      if (entry['status'] != 'confirmed') continue;
+
+      final String type = (entry['type'] ?? 'Rent').toString();
+      final int amount = _readAmount(entry, ['amount']);
+
+      if (type == 'Rent') {
+        final String month = (entry['month'] ?? '').toString();
+        if (month.isEmpty) continue;
+
+        rentByMonth[month] =
+            _readAmount(rentByMonth, [month]) + amount;
+      } else if (type == 'Deposit') {
+        depositPaid += amount;
+      }
+    }
+
+    resident['rentPaidByMonth'] = rentByMonth;
+    resident['rentPaid'] =
+        _readAmount(rentByMonth, [_monthKey(DateTime.now())]);
+    resident['depositPaid'] = depositPaid;
+  }
+
+  Future<void> _loadPayments({bool showError = true}) async {
+    if (_isLoadingPayments) return;
+
+    _isLoadingPayments = true;
+
+    try {
+      final pgResponse = await ApiService.getAllPGs();
+      final List<Map<String, dynamic>> pgs = _responseList(
+        pgResponse,
+        'pgs',
+      ).whereType<Map>().map((item) {
+        return Map<String, dynamic>.from(item);
+      }).toList();
+
+      if (pgs.isEmpty) {
+        if (mounted) setState(() {});
+        return;
+      }
+
+      await _loadResidentRecordsIfNeeded(pgs);
+
+      for (final Map<String, dynamic> resident
+      in ResidentDataService.residents) {
+        resident['rent'] ??= resident['monthly_rent'] ??
+            resident['monthlyRent'] ??
+            0;
+        resident['deposit'] ??= resident['security_deposit'] ??
+            resident['depositAmount'] ??
+            0;
+        resident['joiningDate'] ??= resident['joining_date'] ?? '';
+      }
+
+      final Map<int, List<Map<String, dynamic>>> paymentsByResident = {};
+
+      for (final Map<String, dynamic> pg in pgs) {
+        final int? pgId = _toInt(pg['id'] ?? pg['pg_id']);
+        if (pgId == null || pgId <= 0) continue;
+
+        final response = await ApiService.getAllPayments(pgId: pgId);
+
+        for (final dynamic item in _responseList(response, 'payments')) {
+          if (item is! Map) continue;
+
+          final Map<String, dynamic> payment =
+          Map<String, dynamic>.from(item);
+
+          final int? residentId = _toInt(
+            payment['resident_id'] ?? payment['residentId'],
+          );
+          if (residentId == null) continue;
+
+          final String date = _formatDatabaseDate(
+            payment['payment_date'] ?? payment['date'],
+          );
+
+          final DateTime? parsedDate = DateTime.tryParse(
+            (payment['payment_date'] ?? '').toString(),
+          );
+
+          final String month = (payment['billing_month'] ?? '')
+              .toString()
+              .trim()
+              .isNotEmpty
+              ? payment['billing_month'].toString()
+              : parsedDate != null
+              ? _monthKey(parsedDate)
+              : _monthKey(DateTime.now());
+
+          final String status = _paymentStatusFromDatabase(
+            payment['status'],
+          );
+
+          final int paymentId = _toInt(
+            payment['payment_id'] ?? payment['id'],
+          ) ??
+              0;
+
+          final Map<String, dynamic> entry = {
+            'id': paymentId > 0
+                ? paymentId.toString()
+                : _newPaymentId(),
+            'backendPaymentId': paymentId,
+            'type': _paymentTypeFromDatabase(
+              payment['payment_type'] ?? payment['type'],
+            ),
+            'amount': _readAmount(payment, ['amount']),
+            'method': _paymentMethodFromDatabase(
+              payment['payment_method'] ?? payment['method'],
+            ),
+            'transactionReference':
+            (payment['reference_number'] ??
+                payment['transactionReference'] ??
+                '')
+                .toString(),
+            'date': date,
+            'month': month,
+            'status': status,
+            'createdBy': payment['created_by'] ?? '',
+            'proofUrl':
+            (payment['proof_path'] ?? payment['proofUrl'] ?? '')
+                .toString(),
+            'rejectReason':
+            (payment['reject_reason'] ?? payment['rejectReason'] ?? '')
+                .toString(),
+          };
+
+          paymentsByResident
+              .putIfAbsent(residentId, () => [])
+              .add(entry);
+        }
+      }
+
+      for (final Map<String, dynamic> resident
+      in ResidentDataService.residents) {
+        final int? residentId = _toInt(
+          resident['residentId'] ??
+              resident['resident_id'] ??
+              resident['id'],
+        );
+
+        if (residentId == null) continue;
+
+        final List<Map<String, dynamic>> history =
+            paymentsByResident[residentId] ?? [];
+
+        history.sort((a, b) {
+          final int aId = _toInt(a['backendPaymentId']) ?? 0;
+          final int bId = _toInt(b['backendPaymentId']) ?? 0;
+          return aId.compareTo(bId);
+        });
+
+        resident['paymentHistory'] = history;
+        _rebuildPaymentTotals(resident);
+      }
+
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('LOAD PAYMENTS ERROR: $e');
+
+      if (mounted && showError) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to load payments: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      _isLoadingPayments = false;
+    }
   }
 
   @override
@@ -624,6 +1041,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
   // DIALOG HELPERS (USED BY BOTH DIALOGS)
   // ---------------------------------------------------------------------------
 
+  // DISPLAY A LOCAL OR NETWORK RESIDENT PHOTO, WITH INITIAL AS FALLBACK.
+  Widget _residentPhoto(String photoPath, double size, Widget fallback) {
+    if (photoPath.isEmpty) return fallback;
+
+    final bool isNetworkPhoto =
+        photoPath.startsWith('http://') || photoPath.startsWith('https://');
+
+    if (isNetworkPhoto) {
+      return Image.network(
+        photoPath,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+
+    return Image.file(
+      File(photoPath),
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback,
+    );
+  }
+
   // CIRCULAR AVATAR (PHOTO OR INITIAL) FOR THE DIALOG HEADERS
   Widget _dialogAvatar(Map<String, dynamic> resident, {double size = 52}) {
     final String name = (resident['name'] ?? '').toString();
@@ -655,15 +1098,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ),
       ),
       child: ClipOval(
-        child: photoPath.isNotEmpty
-            ? Image.file(
-          File(photoPath),
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => initialWidget(),
-        )
-            : initialWidget(),
+        child: _residentPhoto(photoPath, size, initialWidget()),
       ),
     );
   }
@@ -1074,8 +1509,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   // ONE PAYMENT ENTRY INSIDE THE DETAILS DIALOG (WITH REVERSE BUTTON)
+
   Widget _historyEntryTile(
       Map<String, dynamic> entry, {
+        required Map<String, dynamic> resident,
+        required String pgName,
         VoidCallback? onReverse,
       }) {
     final String status = (entry['status'] ?? 'confirmed').toString();
@@ -1109,7 +1547,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     color: reversed
                         ? AppColors.textSecondary
                         : AppColors.textPrimary,
-                    decoration: reversed ? TextDecoration.lineThrough : null,
+                    decoration:
+                    reversed ? TextDecoration.lineThrough : null,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -1134,8 +1573,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: reversed ? AppColors.textSecondary : Colors.green,
-                  decoration: reversed ? TextDecoration.lineThrough : null,
+                  color: reversed
+                      ? AppColors.textSecondary
+                      : Colors.green,
+                  decoration:
+                  reversed ? TextDecoration.lineThrough : null,
                 ),
               ),
               if (reversed)
@@ -1147,27 +1589,110 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     color: AppColors.textSecondary,
                   ),
                 )
-              else if (onReverse != null)
-                GestureDetector(
-                  onTap: onReverse,
-                  child: const Padding(
-                    padding: EdgeInsets.only(top: 3),
-                    child: Text(
-                      'Reverse',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.redAccent,
+              else ...[
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      onPressed: () async {
+                        if (status != 'confirmed') return;
+
+                        final int? residentId = _toInt(
+                          resident['residentId'] ??
+                              resident['resident_id'] ??
+                              resident['id'],
+                        );
+
+                        if (residentId == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Resident ID is missing.'),
+                            ),
+                          );
+                          return;
+                        }
+
+                        final int? pgId = _toInt(
+                          resident['pgId'] ?? resident['pg_id'],
+                        );
+
+                        if (pgId == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('PG ID is missing.'),
+                            ),
+                          );
+                          return;
+                        }
+
+                        final String receiptNumber =
+                            'APG-${(entry['backendPaymentId'] ?? entry['id'] ?? DateTime.now().millisecondsSinceEpoch)}';
+
+                        try {
+                          await PaymentReceiptService.shareReceipt(
+                            receiptNumber: receiptNumber,
+                            pgName: pgName,
+                            residentName: (resident['name'] ?? 'Resident').toString(),
+                            residentId: residentId.toString(),
+                            paymentType: type,
+                            amount: amount.toString(),
+                            paymentMethod: method,
+                            paymentDate: date,
+                            paymentMonth: _monthLabel(
+                              (entry['month'] ?? _selectedMonth).toString(),
+                            ),
+                            transactionReference: reference,
+                            receivedBy: 'Owner',
+                          );
+                        } catch (e) {
+                          if (!mounted) return;
+
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(
+                              content: Text('Unable to generate receipt: $e'),
+                              backgroundColor: Colors.redAccent,
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.picture_as_pdf_outlined,
+                        color: AppColors.primaryBlue,
+                        size: 19,
+                      ),
+                      tooltip: 'Share receipt',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 30,
+                        minHeight: 30,
                       ),
                     ),
-                  ),
+                    if (onReverse != null)
+                      GestureDetector(
+                        onTap: onReverse,
+                        child: const Padding(
+                          padding: EdgeInsets.only(left: 5, top: 3),
+                          child: Text(
+                            'Reverse',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ],
             ],
           ),
         ],
       ),
     );
   }
+
 
   // REVERSE A WRONG PAYMENT ENTRY (UNDO)
   Future<bool> _reversePayment(
@@ -1207,28 +1732,68 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     if (confirmed != true || !mounted) return false;
 
-    _removePaymentFromTotals(resident, type, amount, month);
-
-    final List<Map<String, dynamic>> history = _readHistory(resident);
-
-    final int index = history.indexWhere(
-          (item) => item['id'] == entry['id'],
+    final int? paymentId = _toInt(
+      entry['backendPaymentId'] ?? entry['id'],
     );
 
-    if (index != -1) {
-      history[index]['status'] = 'reversed';
-      history[index]['reversedOn'] = _currentDate();
+    if (paymentId == null || paymentId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Payment ID is missing. Please refresh payments.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return false;
     }
 
-    resident['paymentHistory'] = history;
+    try {
+      final response = await ApiService.reversePayment(
+        paymentId: paymentId,
+      );
 
-    setState(() {});
+      if (response['success'] != true) {
+        throw Exception(response['message'] ?? 'Payment reversal failed.');
+      }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Payment reversed.')),
-    );
+      // Update local totals only after MySQL confirms the reversal.
+      _removePaymentFromTotals(resident, type, amount, month);
 
-    return true;
+      final List<Map<String, dynamic>> history = _readHistory(resident);
+      final int index = history.indexWhere(
+            (item) => item['id'].toString() == entry['id'].toString(),
+      );
+
+      if (index != -1) {
+        history[index]['status'] = 'reversed';
+        history[index]['reversedOn'] = _currentDate();
+      }
+
+      resident['paymentHistory'] = history;
+
+      if (!mounted) return false;
+
+      setState(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Payment reversed successfully.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to reverse payment: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+
+      return false;
+    }
   }
 
   // CONFIRM A PAYMENT REQUEST SENT BY A RESIDENT
@@ -1243,7 +1808,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final String month = (entry['month'] ?? _selectedMonth).toString();
 
     final Map<String, int> amounts = _getPaymentAmounts(resident, month);
-
     final int due =
     type == 'Rent' ? amounts['rentDue']! : amounts['depositFullDue']!;
 
@@ -1260,33 +1824,63 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return;
     }
 
-    _applyPaymentToTotals(resident, type, amount, month);
-
-    resident['paymentDate'] = (entry['date'] ?? _currentDate()).toString();
-
-    final List<Map<String, dynamic>> history = _readHistory(resident);
-
-    final int index = history.indexWhere(
-          (item) => item['id'] == entry['id'],
+    final int? paymentId = _toInt(
+      entry['backendPaymentId'] ?? entry['id'],
     );
 
-    if (index != -1) {
-      history[index]['status'] = 'confirmed';
-      history[index]['confirmedOn'] = _currentDate();
+    if (paymentId == null || paymentId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Payment request ID is missing. Please refresh.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
     }
 
-    resident['paymentHistory'] = history;
+    try {
+      final response = await ApiService.updatePaymentStatus(
+        paymentId: paymentId,
+        status: 'paid',
+      );
 
-    if (!mounted) return;
+      if (response['success'] != true) {
+        throw Exception(response['message'] ?? 'Unable to confirm payment.');
+      }
 
-    setState(() {});
+      _applyPaymentToTotals(resident, type, amount, month);
+      resident['paymentDate'] = (entry['date'] ?? _currentDate()).toString();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${_formatAmount(amount)} $type payment confirmed.'),
-        backgroundColor: Colors.green,
-      ),
-    );
+      final List<Map<String, dynamic>> history = _readHistory(resident);
+      final int index = history.indexWhere(
+            (item) => item['id'].toString() == entry['id'].toString(),
+      );
+
+      if (index != -1) {
+        history[index]['status'] = 'confirmed';
+        history[index]['confirmedOn'] = _currentDate();
+      }
+
+      resident['paymentHistory'] = history;
+
+      if (!mounted) return;
+
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_formatAmount(amount)} $type payment confirmed.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to confirm payment: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
   }
 
   // REJECT A PAYMENT REQUEST (WITH A REASON)
@@ -1334,10 +1928,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
       if (!mounted || reason == null) return;
 
+      final int? paymentId = _toInt(
+        entry['backendPaymentId'] ?? entry['id'],
+      );
+
+      if (paymentId == null || paymentId <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Payment request ID is missing. Please refresh.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
+      final response = await ApiService.updatePaymentStatus(
+        paymentId: paymentId,
+        status: 'rejected',
+        rejectReason: reason,
+      );
+
+      if (response['success'] != true) {
+        throw Exception(response['message'] ?? 'Unable to reject payment.');
+      }
+
       final List<Map<String, dynamic>> history = _readHistory(resident);
 
       final int index = history.indexWhere(
-            (item) => item['id'] == entry['id'],
+            (item) => item['id'].toString() == entry['id'].toString(),
       );
 
       if (index != -1) {
@@ -1348,10 +1966,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
       resident['paymentHistory'] = history;
 
+      if (!mounted) return;
+
       setState(() {});
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Payment request rejected.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to reject payment: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
       );
     } finally {
       // Wait until the dialog route has closed before disposing.
@@ -1575,6 +2203,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                     ...monthEntries.reversed.map(
                                           (entry) => _historyEntryTile(
                                         entry,
+                                        resident: resident,
+                                        pgName: (resident['pgName'] ??
+                                            resident['pg_name'] ??
+                                            'PG #${resident['pgId'] ?? resident['pg_id'] ?? ''}')
+                                            .toString(),
                                         onReverse: () async {
                                           final bool done =
                                           await _reversePayment(
@@ -2256,43 +2889,127 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final String reference = result['reference'] as String;
       final String date = result['date'] as String;
 
-      // UPDATE THE ORIGINAL RESIDENT PAYMENT RECORD.
-      _applyPaymentToTotals(resident, type, amount, paymentMonth);
-
-      resident['paymentDate'] = date;
-
-      // SAVE PAYMENT HISTORY IN THE SHARED RESIDENT RECORD.
-      // OWNER-RECORDED PAYMENTS ARE CONFIRMED RIGHT AWAY.
-      final List<Map<String, dynamic>> history = _readHistory(resident);
-
-      history.add({
-        'id': _newPaymentId(),
-        'type': type,
-        'amount': amount,
-        'method': method,
-        'transactionReference': reference,
-        'date': date,
-        'month': paymentMonth,
-        'status': 'confirmed',
-        'createdBy': 'owner',
-        'proofUrl': '',
-        'rejectReason': '',
-      });
-
-      resident['paymentHistory'] = history;
-
-      if (!mounted) return;
-
-      setState(() {});
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${_formatAmount(amount)} $type payment recorded successfully.',
-          ),
-          backgroundColor: Colors.green,
-        ),
+      final int? residentId = _toInt(
+        resident['residentId'] ?? resident['resident_id'] ?? resident['id'],
       );
+      final int? pgId = _toInt(resident['pgId'] ?? resident['pg_id']);
+
+      if (residentId == null || pgId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Resident or PG ID is missing. Please refresh residents.',
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
+      try {
+        final response = await ApiService.addPayment(
+          pgId: pgId,
+          residentId: residentId,
+          paymentType: _paymentTypeForDatabase(type),
+          amount: amount.toString(),
+          paymentMethod: _paymentMethodForDatabase(method),
+          paymentDate: _databaseDate(date),
+          referenceNumber: reference,
+          billingMonth: paymentMonth,
+        );
+
+        if (response['success'] != true) {
+          throw Exception(response['message'] ?? 'Payment could not be saved.');
+        }
+
+        final dynamic responseData = response['data'];
+        final dynamic rawPaymentId = response['payment_id'] ??
+            (responseData is Map
+                ? responseData['payment_id'] ?? responseData['id']
+                : null);
+        final int? savedPaymentId = _toInt(rawPaymentId);
+
+        // GENERATE A UNIQUE RECEIPT NUMBER.
+        final String receiptNumber = savedPaymentId != null
+            ? 'APG-${savedPaymentId.toString().padLeft(6, '0')}'
+            : 'APG-${DateTime.now().millisecondsSinceEpoch}';
+
+// GET RESIDENT AND PG DETAILS.
+        final String residentName =
+        (resident['name'] ?? 'Resident').toString();
+
+        final String pgName =
+        (resident['pgName'] ?? resident['pg_name'] ?? 'PG #$pgId').toString();
+
+        // UPDATE THE ORIGINAL RESIDENT PAYMENT RECORD AFTER API SUCCESS.
+        _applyPaymentToTotals(resident, type, amount, paymentMonth);
+        resident['paymentDate'] = date;
+
+        final List<Map<String, dynamic>> history = _readHistory(resident);
+        history.add({
+          'id': savedPaymentId?.toString() ?? _newPaymentId(),
+          'backendPaymentId': savedPaymentId,
+          'type': type,
+          'amount': amount,
+          'method': method,
+          'transactionReference': reference,
+          'date': date,
+          'month': paymentMonth,
+          'status': 'confirmed',
+          'createdBy': 'owner',
+          'proofUrl': '',
+          'rejectReason': '',
+        });
+
+        resident['paymentHistory'] = history;
+
+        if (!mounted) return;
+
+        setState(() {});
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${_formatAmount(amount)} $type payment recorded successfully.',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        // SHARE PAYMENT RECEIPT AFTER SUCCESSFUL DATABASE INSERT.
+        try {
+          await PaymentReceiptService.shareReceipt(
+            receiptNumber: receiptNumber,
+            pgName: pgName,
+            residentName: residentName,
+            residentId: residentId.toString(),
+            paymentType: type,
+            amount: amount.toString(),
+            paymentMethod: method,
+            paymentDate: date,
+            paymentMonth: _monthLabel(paymentMonth),
+            transactionReference: reference,
+            receivedBy: 'Owner',
+          );
+        } catch (e) {
+          if (!mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Payment saved, but receipt could not be shared: $e'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to save payment: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     } finally {
       // Wait until the dialog route has closed and its widgets have
       // finished unmounting before disposing the controllers.
@@ -2926,32 +3643,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             ),
                           ),
                           child: ClipOval(
-                            child: photoPath.isNotEmpty
-                                ? Image.file(
-                              File(photoPath),
-                              width: 50,
-                              height: 50,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Center(
-                                  child: Text(
-                                    initial,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primaryBlue,
-                                    ),
+                            child: _residentPhoto(
+                              photoPath,
+                              50,
+                              Center(
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primaryBlue,
                                   ),
-                                );
-                              },
-                            )
-                                : Center(
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryBlue,
                                 ),
                               ),
                             ),
