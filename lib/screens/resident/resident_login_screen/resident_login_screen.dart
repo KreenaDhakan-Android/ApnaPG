@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/resident/resident_dashboard_screen/resident_dashboard_screen.dart';
 
 class ResidentLoginScreen extends StatefulWidget {
@@ -20,6 +20,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
   TextEditingController();
 
   bool isPasswordVisible = false;
+  bool isLoading = false;
 
   late AnimationController _animationController;
   late Animation<double> _illustrationScale;
@@ -154,15 +155,89 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
   }
 
   // RESIDENT LOGIN
-  void _onLoginPressed() {
+  Future<void> _onLoginPressed() async {
     FocusScope.of(context).unfocus();
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ResidentDashboardScreen(),
-      ),
-    );
+    final email = usernameController.text.trim();
+    final password = passwordController.text;
+
+    // VALIDATE EMAIL
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your email address'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid email address'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // VALIDATE PASSWORD
+    if (password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your password'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (isLoading) return;
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      await ApiService.residentLogin(
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ResidentDashboardScreen(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      final errorMessage = e.toString().replaceFirst(
+        'Exception: ',
+        '',
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted && isLoading) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -351,10 +426,12 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                                 children: [
                                   const SizedBox(height: 2),
 
-                                  // USERNAME FIELD
+                                  // USERNAME / EMAIL FIELD
                                   TextField(
                                     controller: usernameController,
-                                    keyboardType: TextInputType.text,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textCapitalization:
+                                    TextCapitalization.none,
                                     textInputAction: TextInputAction.next,
                                     autocorrect: false,
                                     style: const TextStyle(
@@ -471,19 +548,34 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                                         ],
                                       ),
                                       child: ElevatedButton(
-                                        onPressed: _onLoginPressed,
+                                        onPressed: isLoading
+                                            ? null
+                                            : _onLoginPressed,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: Colors.transparent,
                                           foregroundColor: AppColors.white,
+                                          disabledBackgroundColor:
+                                          Colors.transparent,
+                                          disabledForegroundColor:
+                                          AppColors.white,
                                           shadowColor: Colors.transparent,
                                           elevation: 0,
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              16,
-                                            ),
+                                            borderRadius:
+                                            BorderRadius.circular(16),
                                           ),
                                         ),
-                                        child: const Row(
+                                        child: isLoading
+                                            ? const SizedBox(
+                                          height: 22,
+                                          width: 22,
+                                          child:
+                                          CircularProgressIndicator(
+                                            color: AppColors.white,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                            : const Row(
                                           mainAxisAlignment:
                                           MainAxisAlignment.center,
                                           children: [
@@ -491,12 +583,14 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                                               'Login',
                                               style: TextStyle(
                                                 fontSize: 16,
-                                                fontWeight: FontWeight.w700,
+                                                fontWeight:
+                                                FontWeight.w700,
                                               ),
                                             ),
                                             SizedBox(width: 9),
                                             Icon(
-                                              Icons.arrow_forward_rounded,
+                                              Icons
+                                                  .arrow_forward_rounded,
                                               size: 20,
                                             ),
                                           ],

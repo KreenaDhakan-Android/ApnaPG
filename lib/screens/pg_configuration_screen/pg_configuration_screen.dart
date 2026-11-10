@@ -18,6 +18,7 @@ class PGConfigurationScreen extends StatefulWidget {
   final String? coverPhoto;
 
   // EDIT MODE
+  final int? pgId;
   final bool isEditMode;
 
   // EXISTING PG CONFIGURATION DATA
@@ -63,6 +64,7 @@ class PGConfigurationScreen extends StatefulWidget {
     required this.contactNumber,
     this.pgImages,
     this.coverPhoto,
+    this.pgId,
     this.isEditMode = false,
     this.totalRooms,
     this.totalBeds,
@@ -271,7 +273,38 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
   }
 
   // CREATE / UPDATE PG
+// CREATE / UPDATE PG
   Future<void> _createPG() async {
+    if (_isCreating) return;
+
+    // VALIDATE TOTAL ROOMS
+    final totalRooms = int.tryParse(
+      totalRoomsController.text.trim(),
+    );
+
+    if (totalRooms == null || totalRooms <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter valid total rooms'),
+        ),
+      );
+      return;
+    }
+
+    // VALIDATE TOTAL BEDS
+    final totalBeds = int.tryParse(
+      totalBedsController.text.trim(),
+    );
+
+    if (totalBeds == null || totalBeds <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter valid total beds'),
+        ),
+      );
+      return;
+    }
+
     final Map<String, dynamic> pgData = {
       'pgName': widget.pgName,
       'address': widget.address,
@@ -286,8 +319,8 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
           ? widget.pgImages!.first
           : (widget.coverPhoto ?? ''),
 
-      'totalRooms': totalRoomsController.text.trim(),
-      'totalBeds': totalBedsController.text.trim(),
+      'totalRooms': totalRooms.toString(),
+      'totalBeds': totalBeds.toString(),
 
       'pgType': selectedPGType,
       'foodType': selectedFoodType,
@@ -322,48 +355,64 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
       'wardens': widget.isEditMode ? (widget.wardens ?? '0') : '0',
     };
 
-    // EDIT MODE
-    if (widget.isEditMode) {
-      Navigator.pop(context, pgData);
-      return;
-    }
-
-    if (_isCreating) return;
-
-    // VALIDATE TOTAL ROOMS
-    final totalRooms = int.tryParse(
-      totalRoomsController.text.trim(),
-    );
-
-    if (totalRooms == null || totalRooms <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter valid total rooms'),
-        ),
-      );
-      return;
-    }
-
-    // VALIDATE TOTAL BEDS
-    final totalBeds = int.tryParse(
-      totalBedsController.text.trim(),
-    );
-
-    if (totalBeds == null || totalBeds <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter valid total beds'),
-        ),
-      );
-      return;
-    }
-
     setState(() {
       _isCreating = true;
     });
 
     try {
-      // STEP 1: SAVE PG DETAILS
+      // COMMON CONFIGURATION DATA
+      final roomTypes = {
+        'single': singleRoom,
+        'double': doubleRoom,
+        'triple': tripleRoom,
+        'four_plus': fourPlusRoom,
+      };
+
+      final facilities = {
+        'wifi': wifi,
+        'food': food,
+        'laundry': laundry,
+        'parking': parking,
+        'ac': ac,
+        'cctv': cctv,
+        'housekeeping': housekeeping,
+        'power_backup': powerBackup,
+        'hot_water': hotWater,
+        'lift': lift,
+        'refrigerator': refrigerator,
+        'washing_machine': washingMachine,
+        'water_24x7': water24x7,
+        'security': security,
+      };
+
+      // EDIT MODE: UPDATE EXISTING PG CONFIGURATION
+      if (widget.isEditMode) {
+        if (widget.pgId == null || widget.pgId! <= 0) {
+          throw Exception('Invalid PG ID. Please select a PG again.');
+        }
+
+        await ApiService.savePGConfiguration(
+          pgId: widget.pgId!,
+          totalRooms: totalRooms,
+          totalBeds: totalBeds,
+          pgType: selectedPGType,
+          foodType: selectedFoodType,
+          roomTypes: roomTypes,
+          facilities: facilities,
+          customFacilities: selectedCustomFacilities.toList(),
+        );
+
+        pgData['pgId'] = widget.pgId;
+        pgData['pg_id'] = widget.pgId;
+        pgData['id'] = widget.pgId;
+
+        if (!mounted) return;
+
+        Navigator.pop(context, pgData);
+        return;
+      }
+
+      // CREATE MODE: STEP 1: SAVE PG DETAILS
       final pgResponse = await ApiService.addPG(
         pgName: widget.pgName,
         address: widget.address,
@@ -388,43 +437,22 @@ class _PGConfigurationScreenState extends State<PGConfigurationScreen> {
         throw Exception('PG ID was not returned by server');
       }
 
-      // STEP 2: SAVE PG CONFIGURATION
+      // CREATE MODE: STEP 2: SAVE PG CONFIGURATION
       await ApiService.savePGConfiguration(
         pgId: pgId,
         totalRooms: totalRooms,
         totalBeds: totalBeds,
         pgType: selectedPGType,
         foodType: selectedFoodType,
-
-        roomTypes: {
-          'single': singleRoom,
-          'double': doubleRoom,
-          'triple': tripleRoom,
-          'four_plus': fourPlusRoom,
-        },
-
-        facilities: {
-          'wifi': wifi,
-          'food': food,
-          'laundry': laundry,
-          'parking': parking,
-          'ac': ac,
-          'cctv': cctv,
-          'housekeeping': housekeeping,
-          'power_backup': powerBackup,
-          'hot_water': hotWater,
-          'lift': lift,
-          'refrigerator': refrigerator,
-          'washing_machine': washingMachine,
-          'water_24x7': water24x7,
-          'security': security,
-        },
-
+        roomTypes: roomTypes,
+        facilities: facilities,
         customFacilities: selectedCustomFacilities.toList(),
       );
 
       // ADD DATABASE PG ID TO LOCAL DATA
       pgData['pgId'] = pgId;
+      pgData['pg_id'] = pgId;
+      pgData['id'] = pgId;
 
       if (!mounted) return;
 

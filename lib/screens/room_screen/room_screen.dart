@@ -7,10 +7,12 @@ import 'package:apna_pg/services/room_data_service.dart';
 
 class RoomScreen extends StatefulWidget {
   final int pgId;
+  final VoidCallback onMenuPressed;
 
   const RoomScreen({
     super.key,
     required this.pgId,
+    required this.onMenuPressed,
   });
 
   @override
@@ -153,12 +155,23 @@ class _RoomScreenState extends State<RoomScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        leading: IconButton(
+          onPressed: widget.onMenuPressed,
+          icon: const Icon(
+            Icons.menu_rounded,
+            color: AppColors.textWhite,
+            size: 25,
+          ),
+          tooltip: 'Open menu',
+        ),
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
         elevation: 0,
         toolbarHeight: 72,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
         ),
         flexibleSpace: Container(
           decoration: BoxDecoration(
@@ -176,7 +189,7 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
         ),
         title: const Padding(
-          padding: EdgeInsets.only(left: 12.0),
+          padding: EdgeInsets.only(left: 4.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -192,7 +205,10 @@ class _RoomScreenState extends State<RoomScreen> {
               SizedBox(height: 3),
               Text(
                 'Manage rooms and bed availability',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
             ],
           ),

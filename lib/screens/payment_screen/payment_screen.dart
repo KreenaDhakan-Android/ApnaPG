@@ -9,7 +9,9 @@ import 'package:apna_pg/services/resident_data_service.dart';
 import 'package:apna_pg/services/payment_receipt_service.dart';
 
 class PaymentScreen extends StatefulWidget {
-  const PaymentScreen({super.key});
+  final VoidCallback onMenuPressed;
+
+  const PaymentScreen({super.key, required this.onMenuPressed});
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -3870,8 +3872,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
         foregroundColor: AppColors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
+        leading: IconButton(
+          onPressed: widget.onMenuPressed,
+          icon: const Icon(
+            Icons.menu_rounded,
+            color: AppColors.white,
+            size: 25,
+          ),
+          tooltip: 'Open menu',
+        ),
         centerTitle: false,
-        titleSpacing: 16,
+        titleSpacing: 0,
         toolbarHeight: 64,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),

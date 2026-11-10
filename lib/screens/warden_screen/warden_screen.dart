@@ -1,4 +1,3 @@
-
 import 'dart:io';
 import 'dart:convert';
 
@@ -11,10 +10,12 @@ import 'package:apna_pg/screens/warden_details_screen/warden_details_screen.dart
 
 class WardenScreen extends StatefulWidget {
   final int pgId;
+  final VoidCallback onMenuPressed;
 
   const WardenScreen({
     super.key,
     required this.pgId,
+    required this.onMenuPressed,
   });
 
   @override
@@ -939,10 +940,19 @@ class _WardenScreenState extends State<WardenScreen> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
         automaticallyImplyLeading: false,
+        leading: IconButton(
+          onPressed: widget.onMenuPressed,
+          icon: const Icon(
+            Icons.menu_rounded,
+            color: AppColors.textWhite,
+            size: 25,
+          ),
+          tooltip: 'Open menu',
+        ),
         centerTitle: false,
         titleSpacing: 0,
         title: const Padding(
-          padding: EdgeInsets.only(left: 16),
+          padding: EdgeInsets.only(left: 4),
           child: Text(
             'Warden Management',
             style: TextStyle(

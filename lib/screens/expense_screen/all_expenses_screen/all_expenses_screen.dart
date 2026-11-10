@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/expense_screen/add_expense_screen/add_expense_screen.dart';
 
 // ================================================================
 // ALL EXPENSES RESULT
-// RETURNED TO THE EXPENSE SCREEN WHEN AN EXPENSE WAS EDITED.
+// RETURNED TO THE EXPENSE SCREEN WHEN AN EXPENSE WAS EDITED OR DELETED.
 // ================================================================
 
 class AllExpensesResult {
@@ -22,11 +23,13 @@ class AllExpensesResult {
 class AllExpensesScreen extends StatefulWidget {
   final List<Expense> expenses;
   final List<String> categories;
+  final int pgId;
 
   const AllExpensesScreen({
     super.key,
     required this.expenses,
     required this.categories,
+    required this.pgId,
   });
 
   @override
@@ -144,6 +147,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
       MaterialPageRoute(
         builder: (context) => AddExpenseScreen(
           categories: List<String>.from(_categories),
+          pgId: widget.pgId,
           initialExpense: expense,
         ),
       ),
@@ -175,6 +179,69 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
   }
 
   // ============================================================
+  // DELETE EXPENSE
+  // ============================================================
+
+  Future<void> _deleteExpense(Expense expense) async {
+    if (expense.expenseId == null) {
+      _showMessage('Unable to delete: Invalid expense ID.');
+      return;
+    }
+
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('Delete Expense'),
+          content: Text(
+            'Are you sure you want to delete "${expense.title}"?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete != true || !mounted) return;
+
+    try {
+      final response = await ApiService.deleteExpense(
+        pgId: widget.pgId,
+        expenseId: expense.expenseId!,
+      );
+
+      if (response['success'] != true) {
+        throw Exception(response['message'] ?? 'Unable to delete expense.');
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _expenses.removeWhere(
+              (item) => item.expenseId == expense.expenseId,
+        );
+        _changed = true;
+      });
+
+      _showMessage('Expense deleted successfully.');
+    } catch (e) {
+      _showMessage('Failed to delete expense: $e');
+    }
+  }
+
+  // ============================================================
   // BUILD
   // ============================================================
 
@@ -187,7 +254,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
 
-        // SEND THE UPDATED EXPENSES BACK ONLY WHEN SOMETHING WAS EDITED.
+        // SEND THE UPDATED EXPENSES BACK WHEN SOMETHING WAS EDITED OR DELETED.
         Navigator.pop(
           context,
           _changed
@@ -438,7 +505,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
   // ============================================================
 
   Widget _buildExpenseCard(Expense expense) {
-    const double trailingWidth = 92;
+    const double trailingWidth = 125;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -493,21 +560,40 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
                           const SizedBox(width: 8),
                           SizedBox(
                             width: trailingWidth,
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Container(
-                                width: 30,
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryBlue.withOpacity(0.10),
-                                  borderRadius: BorderRadius.circular(9),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryBlue.withOpacity(0.10),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: const Icon(
+                                    Icons.edit_outlined,
+                                    color: AppColors.primaryBlue,
+                                    size: 17,
+                                  ),
                                 ),
-                                child: const Icon(
-                                  Icons.edit_outlined,
-                                  color: AppColors.primaryBlue,
-                                  size: 17,
+                                const SizedBox(width: 5),
+                                GestureDetector(
+                                  onTap: () => _deleteExpense(expense),
+                                  child: Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.withOpacity(0.10),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Colors.red,
+                                      size: 17,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ],

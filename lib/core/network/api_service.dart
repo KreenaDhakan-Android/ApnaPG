@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 
@@ -126,6 +125,29 @@ class ApiService {
       rethrow;
     }
   }
+
+
+  // Resident Login
+  static Future<Map<String, dynamic>> residentLogin({
+    required String email,
+    required String password,
+  }) async {
+    final response = await login(
+      email: email,
+      password: password,
+    );
+
+    final data = response['data'];
+
+    if (data is! Map<String, dynamic> ||
+        data['role'] != 'resident') {
+      await AuthStorage.removeToken();
+      throw Exception('This account is not registered as a resident');
+    }
+
+    return response;
+  }
+
 
   // Verify owner email using OTP
   static Future<Map<String, dynamic>> verifyEmailOtp({
@@ -558,83 +580,72 @@ class ApiService {
     required int roomId,
     required int bedNumber,
     required String fullName,
+    required String email,
     required String phone,
     required String gender,
     required String dob,
     required String joiningDate,
     required String monthlyRent,
     required String securityDeposit,
+    required String depositPaid,
     required String documentType,
     required String documentName,
     required String photoPath,
     required String documentPath,
+    Map<String, dynamic>? documentDetails,
   }) async {
     try {
       final uri = Uri.parse(
         '${ApiConfig.baseUrl}residents/add_resident.php',
       );
 
-      // Create multipart request.
       final request = http.MultipartRequest('POST', uri);
 
-      // Get authentication headers.
       final headers = await getAuthHeaders();
-
-      // MultipartRequest automatically sets its own Content-Type.
       headers.remove('Content-Type');
-
       request.headers.addAll(headers);
 
-      // Add resident details.
+      debugPrint('JOINING DATE SENT: $joiningDate');
+      debugPrint('DEPOSIT PAID AMOUNT SENT: $depositPaid');
+
       request.fields.addAll({
         'pg_id': pgId.toString(),
         'room_id': roomId.toString(),
         'bed_number': bedNumber.toString(),
         'full_name': fullName,
+        'email': email,
         'phone': phone,
         'gender': gender,
         'dob': dob,
         'joining_date': joiningDate,
         'monthly_rent': monthlyRent,
         'security_deposit': securityDeposit,
+        'deposit_paid_amount': depositPaid,
         'document_type': documentType,
         'document_name': documentName,
+        'document_details': jsonEncode(documentDetails ?? {}),
       });
 
-      // Attach profile photo.
       request.files.add(
-        await http.MultipartFile.fromPath(
-          'photo',
-          photoPath,
-        ),
+        await http.MultipartFile.fromPath('photo', photoPath),
       );
 
-      // Attach identity document.
       request.files.add(
-        await http.MultipartFile.fromPath(
-          'document',
-          documentPath,
-        ),
+        await http.MultipartFile.fromPath('document', documentPath),
       );
 
-      // Send request.
       final streamedResponse = await request.send().timeout(
         const Duration(seconds: 60),
       );
 
-      final response = await http.Response.fromStream(
-        streamedResponse,
-      );
-
+      final response = await http.Response.fromStream(streamedResponse);
       final decodedResponse = jsonDecode(response.body);
 
       if (decodedResponse is! Map) {
         throw Exception('Invalid server response');
       }
 
-      final responseData = Map<String, dynamic>.from(
-        decodedResponse,
-      );
+      final responseData = Map<String, dynamic>.from(decodedResponse);
 
       if (responseData['success'] != true) {
         throw Exception(
@@ -646,11 +657,10 @@ class ApiService {
         responseData['data'] ?? {},
       );
     } catch (e) {
-      throw Exception(
-        'Add Resident Error: ${e.toString()}',
-      );
+      throw Exception('Add Resident Error: ${e.toString()}');
     }
   }
+
 
 
   static Future<Map<String, dynamic>> addWarden({
@@ -1275,6 +1285,655 @@ class ApiService {
       }
 
       throw Exception(decoded['message'] ?? 'Payment reversal failed');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+
+  static Future<Map<String, dynamic>> updatePG({
+    required int pgId,
+    required String pgName,
+    required String address,
+    required String state,
+    required String city,
+    required String pinCode,
+    required String contactNumber,
+    required String coverPhoto,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      // Check authentication.
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http
+          .put(
+        Uri.parse(ApiConfig.updatePG),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'pg_name': pgName,
+          'address': address,
+          'state': state,
+          'city': city,
+          'pincode': pinCode,
+          'contact_number': contactNumber,
+          'cover_photo': coverPhoto,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to update PG details',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Add Notice
+  static Future<Map<String, dynamic>> addNotice({
+    required int pgId,
+    required String title,
+    required String description,
+    String category = 'general',
+    String targetAudience = 'all',
+    String status = 'published',
+  }) async {
+    try {
+      final response = await http
+          .post(
+        Uri.parse(ApiConfig.addNotice),
+        headers: await getAuthHeaders(),
+        body: jsonEncode({
+          'pg_id': pgId,
+          'title': title,
+          'description': description,
+          'category': category,
+          'target_audience': targetAudience,
+          'status': status,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 201 && data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'Failed to publish notice');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// Get Notices
+  static Future<Map<String, dynamic>> getNotices({
+    required int pgId,
+  }) async {
+    try {
+      final response = await http
+          .get(
+        Uri.parse('${ApiConfig.getNotices}?pg_id=$pgId'),
+        headers: await getAuthHeaders(),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'Failed to fetch notices');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// Delete Notice
+  static Future<Map<String, dynamic>> deleteNotice({
+    required int pgId,
+    required int noticeId,
+  }) async {
+    try {
+      final response = await http
+          .delete(
+        Uri.parse(ApiConfig.deleteNotice),
+        headers: await getAuthHeaders(),
+        body: jsonEncode({
+          'pg_id': pgId,
+          'notice_id': noticeId,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(data['message'] ?? 'Failed to delete notice');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // UPDATE NOTICE
+  static Future<Map<String, dynamic>> updateNotice({
+    required int pgId,
+    required int noticeId,
+    required String title,
+    required String description,
+  }) async {
+    try {
+      final response = await http
+          .post(
+        Uri.parse(ApiConfig.updateNotice),
+        headers: await getAuthHeaders(),
+        body: jsonEncode({
+          'pg_id': pgId,
+          'notice_id': noticeId,
+          'title': title,
+          'description': description,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200 &&
+          data['success'] == true) {
+        return Map<String, dynamic>.from(data);
+      }
+
+      throw Exception(
+        data['message'] ?? 'Failed to update notice',
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // ADD EXPENSE
+  // ============================================================
+
+  static Future<Map<String, dynamic>> addExpense({
+    required int pgId,
+    required String title,
+    required String category,
+    required double amount,
+    required String paymentMethod,
+    required String expenseDate,
+    String description = '',
+    String receiptPath = '',
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.post(
+        Uri.parse(ApiConfig.addExpense),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'title': title,
+          'category': category,
+          'amount': amount,
+          'payment_method': paymentMethod,
+          'expense_date': expenseDate,
+          'description': description,
+          'receipt_path': receiptPath,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to add expense');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // GET ALL EXPENSES
+  // ============================================================
+
+  static Future<Map<String, dynamic>> getAllExpenses({
+    required int pgId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.get(
+        Uri.parse('${ApiConfig.getAllExpenses}?pg_id=$pgId'),
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to fetch expenses');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // UPDATE EXPENSE
+  // ============================================================
+
+  static Future<Map<String, dynamic>> updateExpense({
+    required int pgId,
+    required int expenseId,
+    required String title,
+    required String category,
+    required double amount,
+    required String paymentMethod,
+    required String expenseDate,
+    String description = '',
+    String receiptPath = '',
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.put(
+        Uri.parse(ApiConfig.updateExpense),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'expense_id': expenseId,
+          'title': title,
+          'category': category,
+          'amount': amount,
+          'payment_method': paymentMethod,
+          'expense_date': expenseDate,
+          'description': description,
+          'receipt_path': receiptPath,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to update expense');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // DELETE EXPENSE
+  // ============================================================
+
+  static Future<Map<String, dynamic>> deleteExpense({
+    required int pgId,
+    required int expenseId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.delete(
+        Uri.parse(ApiConfig.deleteExpense),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'expense_id': expenseId,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to delete expense');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+
+  // GET ALL COMPLAINTS FOR A SELECTED PG
+  static Future<Map<String, dynamic>> getAllComplaints({
+    required int pgId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}complaints/get_all_complaints.php?pg_id=$pgId',
+        ),
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode == 200 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to fetch complaints',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // UPDATE COMPLAINT STATUS
+  static Future<Map<String, dynamic>> updateComplaintStatus({
+    required int pgId,
+    required int complaintId,
+    required String status,
+    String resolutionNote = '',
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.patch(
+        Uri.parse(
+          '${ApiConfig.baseUrl}complaints/update_complaint_status.php',
+        ),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'complaint_id': complaintId,
+          'status': status,
+          'resolution_note': resolutionNote,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode == 200 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to update complaint status',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+
+  // ============================================================
+  // GET ALL NOTIFICATIONS
+  // ============================================================
+
+  static Future<Map<String, dynamic>> getAllNotifications({
+    required int pgId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.get(
+        Uri.parse(
+          '${ApiConfig.getAllNotifications}?pg_id=$pgId',
+        ),
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to fetch notifications',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // MARK NOTIFICATION AS READ
+  // ============================================================
+
+  static Future<Map<String, dynamic>> markNotificationAsRead({
+    required int pgId,
+    required int notificationId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.post(
+        Uri.parse(ApiConfig.markNotificationAsRead),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'notification_id': notificationId,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to mark notification as read',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // MARK ALL NOTIFICATIONS AS READ
+  // ============================================================
+
+  static Future<Map<String, dynamic>> markAllNotificationsAsRead({
+    required int pgId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.post(
+        Uri.parse(ApiConfig.markAllNotificationsAsRead),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to mark all notifications as read',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // DELETE NOTIFICATION
+  // ============================================================
+
+  static Future<Map<String, dynamic>> deleteNotification({
+    required int pgId,
+    required int notificationId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.post(
+        Uri.parse(ApiConfig.deleteNotification),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'notification_id': notificationId,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to delete notification',
+      );
     } on FormatException {
       throw Exception('Invalid response received from server');
     } catch (e) {

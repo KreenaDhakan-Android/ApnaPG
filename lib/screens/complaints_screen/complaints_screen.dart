@@ -1,47 +1,42 @@
+
 import 'package:flutter/material.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class ComplaintsScreen extends StatefulWidget {
-  const ComplaintsScreen({super.key});
+  final int pgId;
+
+  const ComplaintsScreen({
+    super.key,
+    required this.pgId,
+  });
 
   @override
   State<ComplaintsScreen> createState() => _ComplaintsScreenState();
 }
 
 class _ComplaintsScreenState extends State<ComplaintsScreen> {
-  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _searchController =
+  TextEditingController();
 
   String _selectedFilter = 'All';
 
-  // Hardcoded sample complaint data removed.
-  // Connect this list to the actual complaint data source.
-  final List<PGComplaint> _complaints = [];
+  List<PGComplaint> _complaints = [];
 
-  List<PGComplaint> get _filteredComplaints {
-    final query = _searchController.text.trim().toLowerCase();
+  bool _isLoading = true;
+  bool _isUpdating = false;
+  String? _errorMessage;
 
-    return _complaints.where((complaint) {
-      final matchesFilter =
-          _selectedFilter == 'All' || complaint.status.label == _selectedFilter;
+  int _pendingCount = 0;
+  int _inProgressCount = 0;
+  int _resolvedCount = 0;
 
-      final matchesSearch =
-          complaint.title.toLowerCase().contains(query) ||
-              complaint.description.toLowerCase().contains(query) ||
-              complaint.studentName.toLowerCase().contains(query) ||
-              complaint.roomNumber.toLowerCase().contains(query);
-
-      return matchesFilter && matchesSearch;
-    }).toList();
+  @override
+  void initState() {
+    super.initState();
+    _loadComplaints();
   }
-
-  int get _pendingCount =>
-      _complaints.where((c) => c.status == ComplaintStatus.pending).length;
-
-  int get _inProgressCount =>
-      _complaints.where((c) => c.status == ComplaintStatus.inProgress).length;
-
-  int get _resolvedCount =>
-      _complaints.where((c) => c.status == ComplaintStatus.resolved).length;
 
   @override
   void dispose() {
@@ -49,311 +44,581 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     super.dispose();
   }
 
+  // ------------------------------------------------------------
+  // LOAD COMPLAINTS
+  // ------------------------------------------------------------
+
+  Future<void> _loadComplaints() async {
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final response = await ApiService.getAllComplaints(
+        pgId: widget.pgId,
+      );
+
+      final data = response['data'];
+
+      if (data is! Map) {
+        throw Exception('Invalid complaints response');
+      }
+
+      final complaintList = data['complaints'];
+
+      if (complaintList is! List) {
+        throw Exception('Invalid complaints list');
+      }
+
+      final summary = data['summary'];
+
+      final loadedComplaints = complaintList.map((item) {
+        return PGComplaint.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+      }).toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _complaints = loadedComplaints;
+
+        _pendingCount =
+            int.tryParse('${summary['pending_complaints']}') ?? 0;
+
+        _inProgressCount =
+            int.tryParse('${summary['in_progress_complaints']}') ?? 0;
+
+        _resolvedCount =
+            int.tryParse('${summary['resolved_complaints']}') ?? 0;
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  // ------------------------------------------------------------
+  // FILTERED COMPLAINTS
+  // ------------------------------------------------------------
+
+  List<PGComplaint> get _filteredComplaints {
+    final query = _searchController.text.trim().toLowerCase();
+
+    return _complaints.where((complaint) {
+      final matchesFilter = _selectedFilter == 'All' ||
+          complaint.status.label == _selectedFilter;
+
+      final matchesSearch =
+          complaint.title.toLowerCase().contains(query) ||
+              complaint.description.toLowerCase().contains(query) ||
+              complaint.studentName.toLowerCase().contains(query) ||
+              complaint.residentPhone.toLowerCase().contains(query) ||
+              complaint.category.toLowerCase().contains(query);
+
+      return matchesFilter && matchesSearch;
+    }).toList();
+  }
+
+  // ------------------------------------------------------------
+  // UPDATE COMPLAINT STATUS
+  // ------------------------------------------------------------
+
+  Future<void> _updateComplaintStatus({
+    required PGComplaint complaint,
+    required ComplaintStatus status,
+    required String resolutionNote,
+  }) async {
+    if (_isUpdating) return;
+
+    setState(() {
+      _isUpdating = true;
+    });
+
+    try {
+      await ApiService.updateComplaintStatus(
+        pgId: widget.pgId,
+        complaintId: int.parse(complaint.id),
+        status: status.apiValue,
+        resolutionNote: resolutionNote,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Complaint status updated to ${status.label}.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      await _loadComplaints();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdating = false;
+        });
+      }
+    }
+  }
+
+  // ------------------------------------------------------------
+  // STATUS UPDATE DIALOG
+  // ------------------------------------------------------------
+
+  Future<void> _showStatusDialog(PGComplaint complaint) async {
+    ComplaintStatus selectedStatus = complaint.status;
+
+    final noteController = TextEditingController(
+      text: complaint.resolutionNote ?? '',
+    );
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final requiresNote =
+                selectedStatus == ComplaintStatus.resolved;
+
+            return AlertDialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: Text(
+                'Update Complaint',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Select Status',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    DropdownButtonFormField<ComplaintStatus>(
+                      value: selectedStatus,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: AppColors.background,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      items: ComplaintStatus.values.map((status) {
+                        return DropdownMenuItem(
+                          value: status,
+                          child: Text(status.label),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+
+                        setDialogState(() {
+                          selectedStatus = value;
+                        });
+                      },
+                    ),
+
+                    if (requiresNote) ...[
+                      const SizedBox(height: 20),
+                      Text(
+                        'Resolution Note',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: noteController,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          hintText: 'Describe how the complaint was resolved',
+                          filled: true,
+                          fillColor: AppColors.background,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                  },
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: _isUpdating
+                      ? null
+                      : () {
+                    if (requiresNote &&
+                        noteController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Please enter a resolution note.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.pop(dialogContext);
+
+                    _updateComplaintStatus(
+                      complaint: complaint,
+                      status: selectedStatus,
+                      resolutionNote:
+                      noteController.text.trim(),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryBlue,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Update'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    noteController.dispose();
+  }
+
+  // ------------------------------------------------------------
+  // COMPLAINT DETAILS
+  // ------------------------------------------------------------
+
   void _showComplaintDetails(PGComplaint complaint) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final currentComplaint = _complaints.firstWhere(
-                  (item) => item.id == complaint.id,
-            );
+        return Container(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            12,
+            24,
+            24 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(28),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
 
-            final isResolved =
-                currentComplaint.status == ComplaintStatus.resolved;
-
-            return Container(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                12,
-                24,
-                24 + MediaQuery.of(context).viewInsets.bottom,
-              ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                  Row(
                     children: [
-                      Center(
-                        child: Container(
-                          width: 42,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: AppColors.border,
-                            borderRadius: BorderRadius.circular(10),
+                      Expanded(
+                        child: Text(
+                          'Complaint Details',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Complaint Details',
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  Row(
+                    children: [
+                      Container(
+                        height: 56,
+                        width: 56,
+                        decoration: BoxDecoration(
+                          color: complaint.iconBackground,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          complaint.icon,
+                          color: complaint.iconColor,
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              complaint.title,
                               style: TextStyle(
-                                fontSize: 22,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
                               ),
                             ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(sheetContext),
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                        ],
+                            const SizedBox(height: 8),
+                            _StatusBadge(status: complaint.status),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 18),
-                      Row(
+                    ],
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  _sectionTitle('Description'),
+                  const SizedBox(height: 8),
+                  Text(
+                    complaint.description,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.6,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  _DetailRow(
+                    icon: Icons.person_outline_rounded,
+                    label: 'Reported by',
+                    value: complaint.studentName,
+                  ),
+                  const SizedBox(height: 14),
+
+                  _DetailRow(
+                    icon: Icons.phone_outlined,
+                    label: 'Phone',
+                    value: complaint.residentPhone,
+                  ),
+                  const SizedBox(height: 14),
+
+                  _DetailRow(
+                    icon: Icons.category_outlined,
+                    label: 'Category',
+                    value: complaint.category,
+                  ),
+                  const SizedBox(height: 14),
+
+                  _DetailRow(
+                    icon: Icons.flag_outlined,
+                    label: 'Priority',
+                    value: complaint.priority,
+                  ),
+                  const SizedBox(height: 14),
+
+                  _DetailRow(
+                    icon: Icons.calendar_today_outlined,
+                    label: 'Submitted on',
+                    value: _formatDate(complaint.date),
+                  ),
+
+                  if (complaint.resolutionNote != null &&
+                      complaint.resolutionNote!.isNotEmpty) ...[
+                    const SizedBox(height: 22),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFBBF7D0),
+                        ),
+                      ),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            height: 56,
-                            width: 56,
-                            decoration: BoxDecoration(
-                              color: currentComplaint.iconBackground,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Icon(
-                              currentComplaint.icon,
-                              color: currentComplaint.iconColor,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  currentComplaint.title,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                _StatusBadge(status: currentComplaint.status),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Description',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        currentComplaint.description,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.6,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      _DetailRow(
-                        icon: Icons.person_outline_rounded,
-                        label: 'Reported by',
-                        value: currentComplaint.studentName,
-                      ),
-                      const SizedBox(height: 14),
-                      _DetailRow(
-                        icon: Icons.meeting_room_outlined,
-                        label: 'Room number',
-                        value: currentComplaint.roomNumber,
-                      ),
-                      const SizedBox(height: 14),
-                      _DetailRow(
-                        icon: Icons.calendar_today_outlined,
-                        label: 'Submitted on',
-                        value:
-                        '${_formatDate(currentComplaint.date)} • ${currentComplaint.time}',
-                      ),
-                      const SizedBox(height: 14),
-                      _DetailRow(
-                        icon: Icons.support_agent_rounded,
-                        label: 'Assigned to',
-                        value: currentComplaint.assignedTo,
-                      ),
-                      if (currentComplaint.resolutionNote != null) ...[
-                        const SizedBox(height: 22),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFBBF7D0)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Row(
-                                children: [
-                                  Icon(
-                                    Icons.check_circle_rounded,
-                                    color: Color(0xFF16A34A),
-                                    size: 19,
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Resolution note',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF166534),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                currentComplaint.resolutionNote!,
-                                style: const TextStyle(
-                                  color: Color(0xFF166534),
-                                  height: 1.5,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 26),
-                      if (!isResolved) ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                color: AppColors.primaryBlue,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'The warden is responsible for handling this complaint. '
-                                      'As the PG owner, you can resolve it if it remains unresolved.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.5,
-                                    color: AppColors.darkBlue,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              setState(() {
-                                currentComplaint.status =
-                                    ComplaintStatus.resolved;
-                                currentComplaint.assignedTo = 'PG Owner';
-                                currentComplaint.resolutionNote =
-                                'Resolved by the PG owner.';
-                              });
-
-                              setSheetState(() {});
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Complaint marked as resolved.',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            icon: const Icon(
-                              Icons.check_circle_outline_rounded,
-                            ),
-                            label: const Text(
-                              'Mark as Resolved',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryBlue,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ] else
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          const Row(
                             children: [
                               Icon(
                                 Icons.check_circle_rounded,
                                 color: Color(0xFF16A34A),
+                                size: 19,
                               ),
                               SizedBox(width: 8),
                               Text(
-                                'This complaint has been resolved',
+                                'Resolution note',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   color: Color(0xFF166534),
                                 ),
                               ),
                             ],
                           ),
+                          const SizedBox(height: 8),
+                          Text(
+                            complaint.resolutionNote!,
+                            style: const TextStyle(
+                              color: Color(0xFF166534),
+                              height: 1.5,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 26),
+
+                  if (complaint.status != ComplaintStatus.resolved)
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _showStatusDialog(complaint);
+                        },
+                        icon: const Icon(
+                          Icons.edit_note_rounded,
                         ),
-                    ],
-                  ),
-                ),
+                        label: const Text(
+                          'Update Complaint Status',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: Color(0xFF16A34A),
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'This complaint has been resolved',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF166534),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
   }
+
+  Widget _sectionTitle(String title) {
+    return Text(
+      title,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // FILTER MENU
+  // ------------------------------------------------------------
 
   void _showFilterMenu() {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
       ),
       builder: (sheetContext) {
         return SafeArea(
@@ -372,12 +637,15 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                ...['All', 'Pending', 'In Progress', 'Resolved'].map((filter) {
+                ...['All', 'Pending', 'In Progress', 'Resolved']
+                    .map((filter) {
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       filter,
-                      style: TextStyle(color: AppColors.textPrimary),
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     trailing: _selectedFilter == filter
                         ? Icon(
@@ -386,7 +654,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                     )
                         : null,
                     onTap: () {
-                      setState(() => _selectedFilter = filter);
+                      setState(() {
+                        _selectedFilter = filter;
+                      });
                       Navigator.pop(sheetContext);
                     },
                   );
@@ -399,6 +669,10 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     );
   }
 
+  // ------------------------------------------------------------
+  // BUILD
+  // ------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
     final complaints = _filteredComplaints;
@@ -409,226 +683,272 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         child: Column(
           children: [
             Expanded(
-              child: CustomScrollView(
-                keyboardDismissBehavior:
-                ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              IconButton(
-                                onPressed: () {
-                                  Navigator.maybePop(context);
-                                },
-                                icon: Icon(
-                                  Icons.arrow_back_rounded,
-                                  color: AppColors.textPrimary,
-                                  size: 27,
-                                ),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(
-                                  minWidth: 40,
-                                  minHeight: 40,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Complaints',
-                                      style: TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.textPrimary,
-                                        letterSpacing: -0.6,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'View and manage student complaints',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: _showFilterMenu,
-                                tooltip: 'Filter complaints',
-                                icon: Icon(
-                                  Icons.filter_list_rounded,
-                                  color: AppColors.textPrimary,
-                                  size: 27,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 24),
-
-                          // Complaint summary
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _SummaryCard(
-                                  count: _pendingCount,
-                                  label: 'Pending',
-                                  color: const Color(0xFFEA580C),
-                                  background: const Color(0xFFFFF0E2),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _SummaryCard(
-                                  count: _inProgressCount,
-                                  label: 'In Progress',
-                                  color: const Color(0xFF0284C7),
-                                  background: const Color(0xFFE6F4FF),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _SummaryCard(
-                                  count: _resolvedCount,
-                                  label: 'Resolved',
-                                  color: const Color(0xFF16A34A),
-                                  background: const Color(0xFFE5F7E8),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 22),
-
-                          // Status filters
-                          Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Row(
+              child: RefreshIndicator(
+                onRefresh: _loadComplaints,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                _buildFilterTab('All'),
-                                _buildFilterTab('Pending'),
-                                _buildFilterTab('In Progress'),
-                                _buildFilterTab('Resolved'),
+                                IconButton(
+                                  onPressed: () {
+                                    Navigator.maybePop(context);
+                                  },
+                                  icon: Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: AppColors.textPrimary,
+                                    size: 27,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 40,
+                                    minHeight: 40,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Complaints',
+                                        style: TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.textPrimary,
+                                          letterSpacing: -0.6,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'View and manage student complaints',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: _showFilterMenu,
+                                  tooltip: 'Filter complaints',
+                                  icon: Icon(
+                                    Icons.filter_list_rounded,
+                                    color: AppColors.textPrimary,
+                                    size: 27,
+                                  ),
+                                ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 18),
 
-                          // Search field
-                          TextField(
-                            controller: _searchController,
-                            onChanged: (_) => setState(() {}),
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: AppColors.textPrimary,
+                            const SizedBox(height: 24),
+
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _SummaryCard(
+                                    count: _pendingCount,
+                                    label: 'Pending',
+                                    color: const Color(0xFFEA580C),
+                                    background: const Color(0xFFFFF0E2),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _SummaryCard(
+                                    count: _inProgressCount,
+                                    label: 'In Progress',
+                                    color: const Color(0xFF0284C7),
+                                    background: const Color(0xFFE6F4FF),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _SummaryCard(
+                                    count: _resolvedCount,
+                                    label: 'Resolved',
+                                    color: const Color(0xFF16A34A),
+                                    background: const Color(0xFFE5F7E8),
+                                  ),
+                                ),
+                              ],
                             ),
-                            decoration: InputDecoration(
-                              hintText: 'Search complaints...',
-                              hintStyle: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 15,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.search_rounded,
-                                color: AppColors.textSecondary,
-                                size: 25,
-                              ),
-                              suffixIcon: _searchController.text.isNotEmpty
-                                  ? IconButton(
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {});
-                                },
-                                icon: const Icon(Icons.close_rounded),
-                              )
-                                  : null,
-                              filled: true,
-                              fillColor: AppColors.surface,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 18,
-                                horizontal: 16,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide(color: AppColors.border),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide(color: AppColors.border),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide(
-                                  color: AppColors.primaryBlue,
-                                  width: 1.5,
+
+                            const SizedBox(height: 22),
+
+                            Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: AppColors.border,
                                 ),
                               ),
+                              child: Row(
+                                children: [
+                                  _buildFilterTab('All'),
+                                  _buildFilterTab('Pending'),
+                                  _buildFilterTab('In Progress'),
+                                  _buildFilterTab('Resolved'),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 22),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _selectedFilter == 'All'
-                                      ? 'All Complaints'
-                                      : '$_selectedFilter Complaints',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
+
+                            const SizedBox(height: 18),
+
+                            TextField(
+                              controller: _searchController,
+                              onChanged: (_) => setState(() {}),
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: AppColors.textPrimary,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Search complaints...',
+                                hintStyle: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 15,
+                                ),
+                                prefixIcon: Icon(
+                                  Icons.search_rounded,
+                                  color: AppColors.textSecondary,
+                                  size: 25,
+                                ),
+                                suffixIcon:
+                                _searchController.text.isNotEmpty
+                                    ? IconButton(
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                  ),
+                                )
+                                    : null,
+                                filled: true,
+                                fillColor: AppColors.surface,
+                                contentPadding:
+                                const EdgeInsets.symmetric(
+                                  vertical: 18,
+                                  horizontal: 16,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: AppColors.primaryBlue,
+                                    width: 1.5,
                                   ),
                                 ),
                               ),
-                              Text(
-                                '${complaints.length} found',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (complaints.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _EmptyComplaints(),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final complaint = complaints[index];
-
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: _ComplaintCard(
-                              complaint: complaint,
-                              onTap: () => _showComplaintDetails(complaint),
                             ),
-                          );
-                        }, childCount: complaints.length),
+
+                            const SizedBox(height: 22),
+
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _selectedFilter == 'All'
+                                        ? 'All Complaints'
+                                        : '$_selectedFilter Complaints',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${complaints.length} found',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 14),
+                          ],
+                        ),
                       ),
                     ),
-                ],
+
+                    if (_isLoading)
+                      const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (_errorMessage != null)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _ErrorComplaints(
+                          message: _errorMessage!,
+                          onRetry: _loadComplaints,
+                        ),
+                      )
+                    else if (complaints.isEmpty)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _EmptyComplaints(),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            20,
+                            0,
+                            20,
+                            24,
+                          ),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                final complaint = complaints[index];
+
+                                return Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: 14,
+                                  ),
+                                  child: _ComplaintCard(
+                                    complaint: complaint,
+                                    onTap: () {
+                                      _showComplaintDetails(complaint);
+                                    },
+                                  ),
+                                );
+                              },
+                              childCount: complaints.length,
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -643,14 +963,21 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          setState(() => _selectedFilter = filter);
+          setState(() {
+            _selectedFilter = filter;
+          });
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+          padding: const EdgeInsets.symmetric(
+            vertical: 12,
+            horizontal: 2,
+          ),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primaryBlue : Colors.transparent,
+            color: isSelected
+                ? AppColors.primaryBlue
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -660,8 +987,11 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color: isSelected ? Colors.white : AppColors.textSecondary,
+              fontWeight:
+              isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected
+                  ? Colors.white
+                  : AppColors.textSecondary,
             ),
           ),
         ),
@@ -670,9 +1000,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
   }
 }
 
-// -----------------------------------------------------------------------------
-// COMPLAINT MODEL
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
+// COMPLAINT STATUS
+// ------------------------------------------------------------
 
 enum ComplaintStatus {
   pending,
@@ -689,21 +1019,50 @@ enum ComplaintStatus {
         return 'Resolved';
     }
   }
+
+  String get apiValue {
+    switch (this) {
+      case ComplaintStatus.pending:
+        return 'pending';
+      case ComplaintStatus.inProgress:
+        return 'in_progress';
+      case ComplaintStatus.resolved:
+        return 'resolved';
+    }
+  }
+
+  static ComplaintStatus fromApi(String value) {
+    switch (value.toLowerCase()) {
+      case 'in_progress':
+        return ComplaintStatus.inProgress;
+      case 'resolved':
+        return ComplaintStatus.resolved;
+      default:
+        return ComplaintStatus.pending;
+    }
+  }
 }
+
+// ------------------------------------------------------------
+// COMPLAINT MODEL
+// ------------------------------------------------------------
 
 class PGComplaint {
   final String id;
   final String title;
   final String description;
   final String studentName;
-  final String roomNumber;
+  final String residentPhone;
+  final String category;
+  final String priority;
   final DateTime date;
-  final String time;
+
   ComplaintStatus status;
+
   final IconData icon;
   final Color iconColor;
   final Color iconBackground;
-  String assignedTo;
+
   String? resolutionNote;
 
   PGComplaint({
@@ -711,27 +1070,97 @@ class PGComplaint {
     required this.title,
     required this.description,
     required this.studentName,
-    required this.roomNumber,
+    required this.residentPhone,
+    required this.category,
+    required this.priority,
     required this.date,
-    required this.time,
     required this.status,
     required this.icon,
     required this.iconColor,
     required this.iconBackground,
-    required this.assignedTo,
     this.resolutionNote,
   });
+
+  factory PGComplaint.fromJson(Map<String, dynamic> json) {
+    final category = (json['category'] ?? 'other').toString();
+
+    final date = DateTime.tryParse(
+      (json['created_at'] ?? '').toString(),
+    );
+
+    final iconData = _getCategoryIcon(category);
+
+    return PGComplaint(
+      id: json['complaint_id'].toString(),
+      title: (json['title'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      studentName: (json['resident_name'] ?? 'Unknown Resident').toString(),
+      residentPhone: (json['resident_phone'] ?? 'Not available').toString(),
+      category: _formatCategory(category),
+      priority: _formatPriority(
+        (json['priority'] ?? 'medium').toString(),
+      ),
+      date: date ?? DateTime.now(),
+      status: ComplaintStatus.fromApi(
+        (json['status'] ?? 'pending').toString(),
+      ),
+      icon: iconData,
+      iconColor: AppColors.primaryBlue,
+      iconBackground: const Color(0xFFEFF6FF),
+      resolutionNote: json['resolution_note']?.toString(),
+    );
+  }
 }
 
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
+// CATEGORY HELPERS
+// ------------------------------------------------------------
+
+IconData _getCategoryIcon(String category) {
+  switch (category.toLowerCase()) {
+    case 'maintenance':
+      return Icons.build_outlined;
+    case 'electricity':
+      return Icons.electrical_services_outlined;
+    case 'water':
+      return Icons.water_drop_outlined;
+    case 'cleanliness':
+      return Icons.cleaning_services_outlined;
+    case 'food':
+      return Icons.restaurant_outlined;
+    default:
+      return Icons.report_problem_outlined;
+  }
+}
+
+String _formatCategory(String category) {
+  if (category.isEmpty) return 'Other';
+
+  return category
+      .split('_')
+      .map((word) =>
+  word.isEmpty ? '' : '${word[0].toUpperCase()}${word.substring(1)}')
+      .join(' ');
+}
+
+String _formatPriority(String priority) {
+  if (priority.isEmpty) return 'Medium';
+
+  return '${priority[0].toUpperCase()}${priority.substring(1)}';
+}
+
+// ------------------------------------------------------------
 // COMPLAINT CARD
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 
 class _ComplaintCard extends StatelessWidget {
   final PGComplaint complaint;
   final VoidCallback onTap;
 
-  const _ComplaintCard({required this.complaint, required this.onTap});
+  const _ComplaintCard({
+    required this.complaint,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -828,10 +1257,14 @@ class _ComplaintCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(width: 1, height: 16, color: AppColors.border),
+                  Container(
+                    width: 1,
+                    height: 16,
+                    color: AppColors.border,
+                  ),
                   const SizedBox(width: 10),
                   Text(
-                    'Room ${complaint.roomNumber}',
+                    complaint.priority,
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,
@@ -850,7 +1283,7 @@ class _ComplaintCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '${_formatDate(complaint.date)}  •  ${complaint.time}',
+                      _formatDate(complaint.date),
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -868,14 +1301,16 @@ class _ComplaintCard extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 // STATUS BADGE
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 
 class _StatusBadge extends StatelessWidget {
   final ComplaintStatus status;
 
-  const _StatusBadge({required this.status});
+  const _StatusBadge({
+    required this.status,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -898,7 +1333,10 @@ class _StatusBadge extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 6,
+      ),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(20),
@@ -916,9 +1354,9 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 // SUMMARY CARD
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 
 class _SummaryCard extends StatelessWidget {
   final int count;
@@ -936,7 +1374,10 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 14,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
@@ -979,9 +1420,9 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// COMPLAINT DETAILS ROW
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
+// DETAIL ROW
+// ------------------------------------------------------------
 
 class _DetailRow extends StatelessWidget {
   final IconData icon;
@@ -999,13 +1440,20 @@ class _DetailRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: AppColors.textSecondary),
+        Icon(
+          icon,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
         const SizedBox(width: 12),
         SizedBox(
           width: 105,
           child: Text(
             label,
-            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
         Expanded(
@@ -1023,11 +1471,13 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 // EMPTY STATE
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 
 class _EmptyComplaints extends StatelessWidget {
+  const _EmptyComplaints();
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -1075,9 +1525,70 @@ class _EmptyComplaints extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
+// ERROR STATE
+// ------------------------------------------------------------
+
+class _ErrorComplaints extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ErrorComplaints({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              color: Colors.red,
+              size: 48,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Unable to load complaints',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Try Again'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------
 // DATE FORMATTER
-// -----------------------------------------------------------------------------
+// ------------------------------------------------------------
 
 String _formatDate(DateTime date) {
   const months = [

@@ -1,9 +1,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   final List<String> categories;
+
+  // THE SELECTED PG ID.
+  final int pgId;
 
   // WHEN AN EXPENSE IS GIVEN, THE SCREEN OPENS IN EDIT MODE WITH ITS DETAILS.
   final Expense? initialExpense;
@@ -11,6 +15,7 @@ class AddExpenseScreen extends StatefulWidget {
   const AddExpenseScreen({
     super.key,
     required this.categories,
+    required this.pgId,
     this.initialExpense,
   });
 
@@ -42,6 +47,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   DateTime _newExpenseDate = DateTime.now();
 
   bool _newExpensePaid = true;
+
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -110,6 +117,33 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     ];
 
     return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  // ============================================================
+  // DATABASE CATEGORY MAPPING
+  // ============================================================
+
+  String _getDatabaseCategory(String category) {
+    switch (category) {
+      case 'Food & Mess':
+      case 'Groceries':
+        return 'food';
+
+      case 'Utilities':
+        return 'electricity';
+
+      case 'Maintenance':
+        return 'maintenance';
+
+      case 'Salary':
+        return 'salary';
+
+      case 'Cleaning':
+        return 'housekeeping';
+
+      default:
+        return 'other';
+    }
   }
 
   // ============================================================
@@ -788,13 +822,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 child: SizedBox(
                   height: 56,
                   child: ElevatedButton.icon(
-                    onPressed: _saveExpense,
+                    onPressed: _isSaving ? null : _saveExpense,
                     icon: Icon(
                       _isEditing ? Icons.check_rounded : Icons.add_rounded,
                       size: 22,
                     ),
                     label: Text(
-                      _isEditing ? 'Update Expense' : 'Save Expense',
+                      _isSaving
+                          ? 'Please wait...'
+                          : _isEditing
+                          ? 'Update Expense'
+                          : 'Save Expense',
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -819,10 +857,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   // ============================================================
-  // SAVE EXPENSE
+  // SAVE / UPDATE EXPENSE
   // ============================================================
 
-  void _saveExpense() {
+  Future<void> _saveExpense() async {
+    if (_isSaving) return;
+
     final title = _titleController.text.trim();
 
     final amount = double.tryParse(_amountController.text.trim());
@@ -842,23 +882,102 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       return;
     }
 
-    final expense = Expense(
-      title: title,
-      category: _newCategory,
-      amount: amount,
-      date: _newExpenseDate,
-      icon: _categoryIcon(_newCategory),
-      isPaid: _newExpensePaid,
-      notes: _notesController.text.trim(),
-    );
+    if (widget.pgId <= 0) {
+      _showMessage('Please select a valid PG.');
+      return;
+    }
 
-    Navigator.pop(
-      context,
-      AddExpenseResult(
-        expense: expense,
-        categories: List<String>.from(_categories),
-      ),
-    );
+    final expenseDate =
+        '${_newExpenseDate.year}-'
+        '${_newExpenseDate.month.toString().padLeft(2, '0')}-'
+        '${_newExpenseDate.day.toString().padLeft(2, '0')}';
+
+    final databaseCategory = _getDatabaseCategory(_newCategory);
+
+    final description = _notesController.text.trim();
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      Map<String, dynamic> response;
+
+      int? savedExpenseId = widget.initialExpense?.expenseId;
+
+      if (_isEditing) {
+        if (savedExpenseId == null) {
+          _showMessage(
+            'Expense ID is missing. Cannot update this expense.',
+          );
+          return;
+        }
+
+        response = await ApiService.updateExpense(
+          pgId: widget.pgId,
+          expenseId: savedExpenseId,
+          title: title,
+          category: databaseCategory,
+          amount: amount,
+          paymentMethod: 'cash',
+          expenseDate: expenseDate,
+          description: description,
+        );
+      } else {
+        response = await ApiService.addExpense(
+          pgId: widget.pgId,
+          title: title,
+          category: databaseCategory,
+          amount: amount,
+          paymentMethod: 'cash',
+          expenseDate: expenseDate,
+          description: description,
+        );
+
+        final responseData = response['data'];
+
+        savedExpenseId = response['expense_id'] is int
+            ? response['expense_id'] as int
+            : responseData is Map
+            ? int.tryParse(
+          responseData['expense_id']?.toString() ?? '',
+        )
+            : int.tryParse(
+          response['expense_id']?.toString() ?? '',
+        );
+      }
+
+      if (!mounted) return;
+
+      final expense = Expense(
+        expenseId: savedExpenseId,
+        title: title,
+        category: _newCategory,
+        amount: amount,
+        date: _newExpenseDate,
+        icon: _categoryIcon(_newCategory),
+        isPaid: _newExpensePaid,
+        notes: description,
+      );
+
+      Navigator.pop(
+        context,
+        AddExpenseResult(
+          expense: expense,
+          categories: List<String>.from(_categories),
+        ),
+      );
+    } catch (e) {
+      _showMessage(
+        'Failed to ${_isEditing ? 'update' : 'save'} expense: $e',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 }
 
@@ -867,6 +986,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 // ================================================================
 
 class Expense {
+  final int? expenseId;
   final String title;
   final String category;
   final double amount;
@@ -876,6 +996,7 @@ class Expense {
   final String notes;
 
   const Expense({
+    this.expenseId,
     required this.title,
     required this.category,
     required this.amount,
@@ -894,5 +1015,8 @@ class AddExpenseResult {
   final Expense expense;
   final List<String> categories;
 
-  const AddExpenseResult({required this.expense, required this.categories});
+  const AddExpenseResult({
+    required this.expense,
+    required this.categories,
+  });
 }

@@ -1,11 +1,17 @@
 
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class NoticesScreen extends StatefulWidget {
   final bool canCreateNotice;
+  final int pgId;
 
-  const NoticesScreen({super.key, this.canCreateNotice = true});
+  const NoticesScreen({
+    super.key,
+    this.canCreateNotice = true,
+    required this.pgId,
+  });
 
   @override
   State<NoticesScreen> createState() => _NoticesScreenState();
@@ -17,6 +23,19 @@ class _NoticesScreenState extends State<NoticesScreen> {
   String _searchQuery = '';
 
   final List<_Notice> _notices = [];
+
+  bool _isLoading = false;
+  bool _isDeleting = false;
+  bool _isUpdating = false;
+  String? _errorMessage;
+
+  int _totalNotices = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotices();
+  }
 
   @override
   void dispose() {
@@ -31,20 +50,125 @@ class _NoticesScreenState extends State<NoticesScreen> {
       return notice.title.toLowerCase().contains(query) ||
           notice.description.toLowerCase().contains(query) ||
           notice.category.toLowerCase().contains(query);
-    }).toList()..sort((a, b) => b.date.compareTo(a.date));
+    }).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   String _formatDate(DateTime date) {
     return _formatNoticeDate(date);
   }
 
+  // FETCH NOTICES FROM DATABASE
+  Future<void> _loadNotices() async {
+    if (widget.pgId <= 0) {
+      setState(() {
+        _errorMessage = 'Please select a PG first.';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final response = await ApiService.getNotices(
+        pgId: widget.pgId,
+      );
+
+      if (!mounted) return;
+
+      if (response['success'] != true) {
+        throw Exception(
+          response['message'] ?? 'Failed to load notices',
+        );
+      }
+
+      final responseData = response['data'];
+
+      if (responseData is! Map<String, dynamic>) {
+        throw Exception('Invalid notices response from server.');
+      }
+
+      final List<dynamic> noticeList =
+      responseData['notices'] is List
+          ? responseData['notices']
+          : [];
+
+      final loadedNotices = noticeList.map((item) {
+        final notice = Map<String, dynamic>.from(item);
+
+        final dateValue =
+            notice['publish_date'] ?? notice['created_at'];
+
+        return _Notice(
+          id: int.tryParse(
+            notice['notice_id']?.toString() ?? '',
+          ) ??
+              0,
+          title: notice['title']?.toString() ?? '',
+          description: notice['description']?.toString() ?? '',
+          date: DateTime.tryParse(
+            dateValue?.toString() ?? '',
+          ) ??
+              DateTime.now(),
+          icon: Icons.campaign_rounded,
+          category: _formatCategory(
+            notice['category']?.toString() ?? 'general',
+          ),
+        );
+      }).toList();
+
+      setState(() {
+        _notices
+          ..clear()
+          ..addAll(loadedNotices);
+
+        _totalNotices = int.tryParse(
+          responseData['total_notices']?.toString() ?? '',
+        ) ??
+            loadedNotices.length;
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString().replaceFirst(
+          'Exception: ',
+          '',
+        );
+      });
+    }
+
+    final response = await ApiService.getNotices(
+      pgId: widget.pgId,
+    );
+
+    debugPrint('GET NOTICES RESPONSE: $response');
+  }
+
+  String _formatCategory(String category) {
+    if (category.isEmpty) return 'General';
+
+    return category[0].toUpperCase() +
+        category.substring(1).toLowerCase();
+  }
+
+  // ADD NOTICE
   Future<void> _showAddNoticeDialog() async {
     final noticeDate = DateTime.now();
 
     final newNotice = await showDialog<_Notice>(
       context: context,
       builder: (dialogContext) {
-        return _AddNoticeDialog(noticeDate: noticeDate);
+        return _AddNoticeDialog(
+          noticeDate: noticeDate,
+        );
       },
     );
 
@@ -52,23 +176,127 @@ class _NoticesScreenState extends State<NoticesScreen> {
       return;
     }
 
-    setState(() {
-      _notices.insert(0, newNotice);
-      _searchQuery = '';
+    try {
+      final response = await ApiService.addNotice(
+        pgId: widget.pgId,
+        title: newNotice.title,
+        description: newNotice.description,
+        category: 'general',
+        targetAudience: 'all',
+        status: 'published',
+      );
+
+      if (!mounted) return;
+
+      if (response['success'] != true) {
+        throw Exception(
+          response['message'] ?? 'Failed to publish notice',
+        );
+      }
+
       _searchController.clear();
-    });
 
-    if (!mounted) return;
+      setState(() {
+        _searchQuery = '';
+      });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Notice published successfully'),
-        backgroundColor: AppColors.primaryBlue,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      await _loadNotices();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Notice published successfully'),
+          backgroundColor: AppColors.primaryBlue,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
+  // EDIT NOTICE
+  Future<void> _showEditNoticeDialog(_Notice notice) async {
+    final updatedNotice = await showDialog<_Notice>(
+      context: context,
+      builder: (dialogContext) {
+        return _AddNoticeDialog(
+          noticeDate: notice.date,
+          initialTitle: notice.title,
+          initialDescription: notice.description,
+          isEditMode: true,
+        );
+      },
+    );
+
+    if (!mounted || updatedNotice == null) {
+      return;
+    }
+
+    setState(() {
+      _isUpdating = true;
+    });
+
+    try {
+      final response = await ApiService.updateNotice(
+        pgId: widget.pgId,
+        noticeId: notice.id,
+        title: updatedNotice.title,
+        description: updatedNotice.description,
+      );
+
+      if (!mounted) return;
+
+      if (response['success'] != true) {
+        throw Exception(
+          response['message'] ?? 'Failed to update notice',
+        );
+      }
+
+      await _loadNotices();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Notice updated successfully'),
+          backgroundColor: AppColors.primaryBlue,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdating = false;
+        });
+      }
+    }
+  }
+
+  // DELETE NOTICE
   Future<void> _deleteNotice(_Notice notice) async {
     final shouldDelete = await showDialog<bool>(
       context: context,
@@ -87,7 +315,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
           ),
           content: const Text(
             'Are you sure you want to delete this notice?',
-            style: TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(
+              color: AppColors.textSecondary,
+            ),
           ),
           actions: [
             TextButton(
@@ -96,7 +326,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
               },
               child: const Text(
                 'Cancel',
-                style: TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             ElevatedButton(
@@ -118,42 +350,64 @@ class _NoticesScreenState extends State<NoticesScreen> {
       return;
     }
 
+    if (notice.id <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid notice ID'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     setState(() {
-      _notices.remove(notice);
+      _isDeleting = true;
     });
 
-    if (!mounted) return;
+    try {
+      final response = await ApiService.deleteNotice(
+        pgId: widget.pgId,
+        noticeId: notice.id,
+      );
 
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Notice deleted successfully'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: 'UNDO',
-          textColor: Colors.white,
-          onPressed: () {
-            if (!mounted) return;
+      if (response['success'] != true) {
+        throw Exception(
+          response['message'] ?? 'Failed to delete notice',
+        );
+      }
 
-            setState(() {
-              if (!_notices.contains(notice)) {
-                _notices.add(notice);
-              }
-            });
+      await _loadNotices();
 
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Notice restored successfully'),
-                backgroundColor: AppColors.primaryBlue,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Notice deleted successfully'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.primaryBlue,
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDeleting = false;
+        });
+      }
+    }
   }
 
   @override
@@ -172,7 +426,10 @@ class _NoticesScreenState extends State<NoticesScreen> {
           children: [
             Text(
               'Notices',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             SizedBox(height: 2),
             Text(
@@ -190,7 +447,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
             IconButton(
               tooltip: 'Add Notice',
               onPressed: _showAddNoticeDialog,
-              icon: const Icon(Icons.add_circle_outline_rounded),
+              icon: const Icon(
+                Icons.add_circle_outline_rounded,
+              ),
             ),
           const SizedBox(width: 6),
         ],
@@ -201,7 +460,10 @@ class _NoticesScreenState extends State<NoticesScreen> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: Colors.white,
         tooltip: 'Create New Notice',
-        child: const Icon(Icons.add_rounded, size: 30),
+        child: const Icon(
+          Icons.add_rounded,
+          size: 30,
+        ),
       )
           : null,
       body: SafeArea(
@@ -211,12 +473,15 @@ class _NoticesScreenState extends State<NoticesScreen> {
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primaryBlue,
-                onRefresh: () async {
-                  if (!mounted) return;
-                  setState(() {});
-                },
+                onRefresh: _loadNotices,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    18,
+                    16,
+                    24,
+                  ),
                   children: [
                     _buildSummaryCard(),
                     const SizedBox(height: 24),
@@ -244,10 +509,35 @@ class _NoticesScreenState extends State<NoticesScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    if (notices.isEmpty)
-                      _buildEmptyState()
-                    else
-                      ...notices.map(_buildNoticeCard),
+
+                    if (_isLoading && _notices.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          vertical: 50,
+                        ),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      )
+                    else if (_errorMessage != null &&
+                        _notices.isEmpty)
+                      _buildErrorState()
+                    else if (notices.isEmpty)
+                        _buildEmptyState()
+                      else
+                        ...notices.map(_buildNoticeCard),
+
+                    if (_isDeleting || _isUpdating)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -264,7 +554,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
       decoration: const BoxDecoration(
         color: AppColors.primaryBlue,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(24),
+        ),
       ),
       child: Row(
         children: [
@@ -297,7 +589,10 @@ class _NoticesScreenState extends State<NoticesScreen> {
                 SizedBox(height: 5),
                 Text(
                   'Important updates and announcements',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -354,7 +649,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
             ),
           ),
           Text(
-            '${_notices.length}',
+            '$_totalNotices',
             style: const TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w800,
@@ -372,7 +667,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: (value) {
-          setState(() => _searchQuery = value.trim());
+          setState(() {
+            _searchQuery = value.trim();
+          });
         },
         decoration: InputDecoration(
           hintText: 'Search notices...',
@@ -387,14 +684,20 @@ class _NoticesScreenState extends State<NoticesScreen> {
           ),
           filled: true,
           fillColor: AppColors.surface,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.border),
+            borderSide: const BorderSide(
+              color: AppColors.border,
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.border),
+            borderSide: const BorderSide(
+              color: AppColors.border,
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -467,17 +770,32 @@ class _NoticesScreenState extends State<NoticesScreen> {
                   ],
                 ),
               ),
-              if (widget.canCreateNotice)
+              if (widget.canCreateNotice) ...[
+                IconButton(
+                  tooltip: 'Edit Notice',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _isDeleting || _isUpdating
+                      ? null
+                      : () => _showEditNoticeDialog(notice),
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: AppColors.primaryBlue,
+                    size: 20,
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Delete Notice',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => _deleteNotice(notice),
+                  onPressed: _isDeleting || _isUpdating
+                      ? null
+                      : () => _deleteNotice(notice),
                   icon: const Icon(
                     Icons.delete_outline_rounded,
                     color: Colors.red,
                     size: 21,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -490,7 +808,10 @@ class _NoticesScreenState extends State<NoticesScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          const Divider(height: 1, color: AppColors.border),
+          const Divider(
+            height: 1,
+            color: AppColors.border,
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -519,7 +840,10 @@ class _NoticesScreenState extends State<NoticesScreen> {
   Widget _buildEmptyState() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 40,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
@@ -564,6 +888,58 @@ class _NoticesScreenState extends State<NoticesScreen> {
       ),
     );
   }
+
+  Widget _buildErrorState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 35,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: Colors.red,
+            size: 38,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Unable to Load Notices',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _errorMessage ?? 'Something went wrong.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton.icon(
+            onPressed: _loadNotices,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _formatNoticeDate(DateTime date) {
@@ -589,17 +965,39 @@ String _formatNoticeDate(DateTime date) {
 /// only when the dialog is completely removed from the tree.
 class _AddNoticeDialog extends StatefulWidget {
   final DateTime noticeDate;
+  final String initialTitle;
+  final String initialDescription;
+  final bool isEditMode;
 
-  const _AddNoticeDialog({required this.noticeDate});
+  const _AddNoticeDialog({
+    required this.noticeDate,
+    this.initialTitle = '',
+    this.initialDescription = '',
+    this.isEditMode = false,
+  });
 
   @override
-  State<_AddNoticeDialog> createState() => _AddNoticeDialogState();
+  State<_AddNoticeDialog> createState() =>
+      _AddNoticeDialogState();
 }
 
 class _AddNoticeDialogState extends State<_AddNoticeDialog> {
-  final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _descriptionController = TextEditingController();
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _titleController =
+  TextEditingController();
+
+  final TextEditingController _descriptionController =
+  TextEditingController();
+
+  final GlobalKey<FormState> _formKey =
+  GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+
+    _titleController.text = widget.initialTitle;
+    _descriptionController.text = widget.initialDescription;
+  }
 
   @override
   void dispose() {
@@ -613,34 +1011,61 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
     required IconData icon,
     bool alignTop = false,
   }) {
-    OutlineInputBorder border(Color color, [double width = 1]) {
+    OutlineInputBorder border(
+        Color color, [
+          double width = 1,
+        ]) {
       return OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: color, width: width),
+        borderSide: BorderSide(
+          color: color,
+          width: width,
+        ),
       );
     }
 
     return InputDecoration(
       hintText: hintText,
-      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+      hintStyle: const TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 13,
+      ),
       prefixIcon: Padding(
-        padding: EdgeInsets.only(bottom: alignTop ? 52 : 0),
-        child: Icon(icon, color: AppColors.textSecondary, size: 21),
+        padding: EdgeInsets.only(
+          bottom: alignTop ? 52 : 0,
+        ),
+        child: Icon(
+          icon,
+          color: AppColors.textSecondary,
+          size: 21,
+        ),
       ),
       filled: true,
       fillColor: const Color(0xFFF3FAFF),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 14,
+      ),
       border: border(AppColors.border),
       enabledBorder: border(AppColors.border),
-      focusedBorder: border(AppColors.primaryBlue, 1.5),
+      focusedBorder: border(
+        AppColors.primaryBlue,
+        1.5,
+      ),
       errorBorder: border(Colors.red),
-      focusedErrorBorder: border(Colors.red, 1.5),
+      focusedErrorBorder: border(
+        Colors.red,
+        1.5,
+      ),
     );
   }
 
   Widget _fieldLabel(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 2),
+      padding: const EdgeInsets.only(
+        bottom: 8,
+        left: 2,
+      ),
       child: Text(
         text,
         style: const TextStyle(
@@ -656,18 +1081,30 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: AppColors.surface,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 24,
+      ),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+      ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
+        constraints: const BoxConstraints(
+          maxWidth: 440,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ---------- Header ----------
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 18, 8, 18),
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                18,
+                8,
+                18,
+              ),
               color: AppColors.primaryBlue,
               child: Row(
                 children: [
@@ -685,22 +1122,26 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Create Notice',
-                          style: TextStyle(
+                          widget.isEditMode
+                              ? 'Edit Notice'
+                              : 'Create Notice',
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        SizedBox(height: 3),
+                        const SizedBox(height: 3),
                         Text(
-                          'Share an update with everyone in your PG',
-                          style: TextStyle(
+                          widget.isEditMode
+                              ? 'Update your existing PG notice'
+                              : 'Share an update with everyone in your PG',
+                          style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 11.5,
                           ),
@@ -726,7 +1167,12 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
             // ---------- Form ----------
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  8,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -735,7 +1181,8 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                       _fieldLabel('Notice Title'),
                       TextFormField(
                         controller: _titleController,
-                        textCapitalization: TextCapitalization.sentences,
+                        textCapitalization:
+                        TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
                         style: const TextStyle(
                           fontSize: 14,
@@ -746,7 +1193,8 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                           icon: Icons.title_rounded,
                         ),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
                             return 'Please enter a notice title';
                           }
                           return null;
@@ -758,7 +1206,8 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         controller: _descriptionController,
                         minLines: 4,
                         maxLines: 6,
-                        textCapitalization: TextCapitalization.sentences,
+                        textCapitalization:
+                        TextCapitalization.sentences,
                         style: const TextStyle(
                           fontSize: 14,
                           height: 1.45,
@@ -770,7 +1219,8 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                           alignTop: true,
                         ),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
                             return 'Please enter notice details';
                           }
                           return null;
@@ -786,7 +1236,9 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         decoration: BoxDecoration(
                           color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(
+                            color: AppColors.border,
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -795,7 +1247,8 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                               width: 38,
                               decoration: BoxDecoration(
                                 color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(11),
+                                borderRadius:
+                                BorderRadius.circular(11),
                               ),
                               child: const Icon(
                                 Icons.calendar_today_outlined,
@@ -806,7 +1259,8 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment:
+                                CrossAxisAlignment.start,
                                 children: [
                                   const Text(
                                     'Notice Upload Date',
@@ -817,7 +1271,9 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    _formatNoticeDate(widget.noticeDate),
+                                    _formatNoticeDate(
+                                      widget.noticeDate,
+                                    ),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
@@ -843,15 +1299,24 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
 
             // ---------- Actions ----------
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                20,
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textSecondary,
-                        side: const BorderSide(color: AppColors.border),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(
+                          color: AppColors.border,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -876,7 +1341,9 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         backgroundColor: AppColors.primaryBlue,
                         foregroundColor: Colors.white,
                         elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -889,11 +1356,13 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         }
 
                         final title = _titleController.text.trim();
+
                         final description =
                         _descriptionController.text.trim();
 
                         Navigator.of(context).pop(
                           _Notice(
+                            id: 0,
                             title: title,
                             description: description,
                             date: widget.noticeDate,
@@ -902,10 +1371,17 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.send_rounded, size: 18),
-                      label: const Text(
-                        'Publish Notice',
-                        style: TextStyle(
+                      icon: Icon(
+                        widget.isEditMode
+                            ? Icons.save_rounded
+                            : Icons.send_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        widget.isEditMode
+                            ? 'Save Changes'
+                            : 'Publish Notice',
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -923,6 +1399,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
 }
 
 class _Notice {
+  final int id;
   final String title;
   final String description;
   final DateTime date;
@@ -930,6 +1407,7 @@ class _Notice {
   final String category;
 
   const _Notice({
+    required this.id,
     required this.title,
     required this.description,
     required this.date,

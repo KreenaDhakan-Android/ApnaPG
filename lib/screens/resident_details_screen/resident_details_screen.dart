@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:apna_pg/core/constants/api_config.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
@@ -29,11 +31,68 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
   bool _isSaving = false;
 
+  // FIX: base URL used to build full URLs for uploaded files.
+  static const String _filesBaseUrl = 'http://10.143.75.72/APIs/apna_pg_api/';
+
+  // FIX: returns the first non-empty value from the given keys.
+  dynamic _pick(List<String> keys) {
+    for (final k in keys) {
+      final v = _student[k];
+      if (v != null && '$v'.trim().isNotEmpty && '$v' != 'null') return v;
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
 
     _student = Map<String, dynamic>.from(widget.student);
+
+    // Normalize database fields into the keys used by this screen.
+    _student['residentId'] ??=
+        _student['resident_id'] ?? _student['id'];
+
+    _student['pgId'] ??= _student['pg_id'];
+
+    _student['name'] ??= _student['full_name'];
+
+    // FIX: _pick skips null/empty values so real data is not blocked.
+    _student['dob'] = _pick([
+      'dob',
+      'date_of_birth',
+      'dateOfBirth',
+      'DOB',
+      'birth_date',
+    ]);
+
+    _student['email'] ??= _student['email_address'];
+
+    _student['joiningDate'] ??= _student['joining_date'];
+
+    // FIX: use _pick for document fields.
+    _student['documentType'] = _pick(['documentType', 'document_type']);
+
+    _student['document_name'] = _pick(['document_name', 'documentName']);
+
+    _student['documentPath'] = _pick(['documentPath', 'document_path']);
+
+    _student['photoPath'] ??= _student['photo_path'];
+
+    _student['rent'] ??= _student['monthly_rent'];
+
+    _student['deposit'] ??= _student['security_deposit'];
+
+    debugPrint('========== RESIDENT DETAILS DATA ==========');
+    debugPrint('STUDENT DATA: $_student');
+    debugPrint('DOB: ${_student['dob']}');
+    debugPrint('EMAIL: ${_student['email']}');
+    debugPrint('DOCUMENT NAME: ${_student['document_name']}');
+    debugPrint('DOCUMENT PATH: ${_student['documentPath']}');
+    debugPrint('DOCUMENT TYPE: ${_student['documentType']}');
+    debugPrint('PHOTO PATH: ${_student['photoPath']}');
+    debugPrint('ALL KEYS: ${_student.keys.toList()}');
+    debugPrint('============================================');
 
     if ('${_student['joiningDate'] ?? ''}'.trim().isEmpty) {
       _student['joiningDate'] = _currentDate();
@@ -128,17 +187,50 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   String _toDisplayDate(String value) {
-    final parts = value.trim().split('-');
+    final String date = value.trim();
 
-    if (parts.length == 3 && parts[0].length == 4) {
-      return '${parts[2]}/${parts[1]}/${parts[0]}';
+    if (date.isEmpty) return '';
+
+    final RegExpMatch? match = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})',
+    ).firstMatch(date);
+
+    if (match != null) {
+      return '${match.group(3)}/${match.group(2)}/${match.group(1)}';
     }
 
-    return value;
+    return date;
   }
 
   bool _isNetworkPath(String path) {
     return path.startsWith('http://') || path.startsWith('https://');
+  }
+
+  // Converts a server-relative upload path into a complete URL.
+  // Local files selected from the device remain local.
+  // FIX: uses _filesBaseUrl and normalizes backslashes.
+  String _getFullFileUrl(String path) {
+    final String cleaned = path.trim().replaceAll('\\', '/');
+
+    if (cleaned.isEmpty) return '';
+
+    if (_isNetworkPath(cleaned)) return cleaned;
+
+    if (File(cleaned).existsSync()) return cleaned;
+
+    final String rel =
+    cleaned.startsWith('/') ? cleaned.substring(1) : cleaned;
+
+    return '$_filesBaseUrl$rel';
+  }
+
+  // FIX: never send a full http URL back to the server as a path.
+  String? _pathForSave(dynamic v) {
+    final String s = v?.toString() ?? '';
+
+    if (s.isEmpty || _isNetworkPath(s)) return null;
+
+    return s;
   }
 
   bool _hasPhoto(String path) {
@@ -146,7 +238,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     if (_isNetworkPath(path)) return true;
 
-    return File(path).existsSync();
+    if (File(path).existsSync()) return true;
+
+    return true;
   }
 
   // ------------------------------------------------------------
@@ -204,7 +298,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     final int? pgId = _toInt(_student['pgId'] ?? _student['pg_id']);
 
     final int? residentId = _toInt(
-      _student['residentId'] ?? _student['resident_id'],
+      _student['residentId'] ?? _student['resident_id'] ?? _student['id'],
     );
 
     if (pgId == null || residentId == null) {
@@ -244,8 +338,13 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       bedId: _getSelectedBedId(),
       email: _student['email']?.toString(),
       address: _student['address']?.toString(),
-      photoPath: _student['photo_path']?.toString(),
-      documentPath: _student['document_path']?.toString(),
+      // FIX: send only local/relative paths, never a full http URL.
+      photoPath: _pathForSave(
+        _student['photoPath'] ?? _student['photo_path'],
+      ),
+      documentPath: _pathForSave(
+        _student['documentPath'] ?? _student['document_path'],
+      ),
     );
 
     await RoomDataService.loadRooms(pgId: pgId);
@@ -289,12 +388,14 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       final String path = _pathFrom(value);
 
       if (path.isNotEmpty) {
-        list.add(MapEntry(label, path));
+        list.add(MapEntry(label, _getFullFileUrl(path)));
       }
     }
 
     add(
-      _documentLabel('${_student['documentType'] ?? ''}'),
+      _documentLabel(
+        '${_student['documentType'] ?? _student['document_type'] ?? ''}',
+      ),
       _student['documentPath'] ?? _student['document_path'],
     );
 
@@ -330,20 +431,105 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return list;
   }
 
+  // FIX: reads the uploaded document's data from several possible keys,
+  // decodes JSON strings (even double-encoded), flattens nested maps/lists,
+  // and falls back to common number fields so the data shows below the
+  // document.
   List<MapEntry<String, String>> _documentDetails() {
-    final dynamic details = _student['documentDetails'];
-
     final List<MapEntry<String, String>> list = [];
 
-    if (details is Map) {
-      details.forEach((key, value) {
-        final String text = '${value ?? ''}'.trim();
+    dynamic details = _pick([
+      'documentDetails',
+      'document_details',
+      'documentData',
+      'document_data',
+      'extractedData',
+      'extracted_data',
+      'ocrData',
+      'ocr_data',
+    ]);
 
-        if (text.isNotEmpty) {
-          list.add(MapEntry('$key', text));
+    // The API may return JSON as a string (sometimes encoded twice).
+    for (int i = 0; i < 2; i++) {
+      if (details is String && details.trim().isNotEmpty) {
+        try {
+          details = jsonDecode(details);
+        } catch (_) {
+          break;
         }
-      });
+      }
     }
+
+    void addEntry(String key, dynamic value) {
+      if (value == null) return;
+
+      if (value is Map) {
+        value.forEach((k, v) => addEntry('$k', v));
+        return;
+      }
+
+      if (value is List) {
+        for (final item in value) {
+          if (item is Map &&
+              (item.containsKey('value')) &&
+              (item.containsKey('key') || item.containsKey('label'))) {
+            addEntry('${item['key'] ?? item['label']}', item['value']);
+          } else if (item is Map) {
+            item.forEach((k, v) => addEntry('$k', v));
+          } else {
+            addEntry(key, item);
+          }
+        }
+        return;
+      }
+
+      final String text = '$value'.trim();
+
+      if (text.isEmpty || text == 'null') return;
+
+      list.add(MapEntry(_formatLabel(key), text));
+    }
+
+    if (details is Map || details is List) {
+      addEntry('Details', details);
+    } else if (details is String && details.trim().isNotEmpty) {
+      list.add(MapEntry('Details', details.trim()));
+    }
+
+    // Fallback: common document number fields stored directly on the resident.
+    if (list.isEmpty) {
+      const List<String> numberKeys = [
+        'documentNumber',
+        'document_number',
+        'aadhaar_number',
+        'aadhaarNumber',
+        'pan_number',
+        'panNumber',
+        'passport_number',
+        'passportNumber',
+      ];
+
+      for (final k in numberKeys) {
+        final dynamic v = _student[k];
+
+        if (v != null && '$v'.trim().isNotEmpty && '$v' != 'null') {
+          list.add(MapEntry(_formatLabel(k), '$v'.trim()));
+        }
+      }
+    }
+
+    // Show document name saved in the residents table.
+    final String documentName =
+    '${_student['document_name'] ?? _student['documentName'] ?? ''}'
+        .trim();
+
+    if (documentName.isNotEmpty &&
+        documentName != 'null' &&
+        !list.any((item) => item.value == documentName)) {
+      list.add(MapEntry('Document Name', documentName));
+    }
+
+    debugPrint('DOCUMENT DETAILS PARSED: $list');
 
     return list;
   }
@@ -653,10 +839,20 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   // ------------------------------------------------------------
 
   Widget _buildProfileHeader() {
-    final String name = _text(_student['name'], fallback: 'Unnamed Resident');
-    final String phone = _text(_student['phone'], fallback: 'No phone number');
+    final String name = _text(
+      _student['name'] ?? _student['full_name'],
+      fallback: 'Unnamed Resident',
+    );
 
-    final String photoPath = (_student['photoPath'] ?? '').toString();
+    final String phone = _text(
+      _student['phone'],
+      fallback: 'No phone number',
+    );
+
+    final String photoPath = _getFullFileUrl(
+      '${_student['photoPath'] ?? _student['photo_path'] ?? ''}',
+    );
+
     final bool hasPhoto = _hasPhoto(photoPath);
 
     final Widget initialsText = Text(
@@ -992,9 +1188,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        fileExists
-                            ? 'Document uploaded'
-                            : 'File not found',
+                        fileExists ? 'Document uploaded' : 'File not found',
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: AppColors.textSecondary,
@@ -1154,6 +1348,12 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                         maxLength: 10,
                       ),
                       _EditField(
+                        'email',
+                        'Email Address',
+                        Icons.email_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                      ),
+                      _EditField(
                         'dob',
                         'Date of Birth',
                         Icons.cake_outlined,
@@ -1179,9 +1379,16 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                       value: _text(_student['phone']),
                     ),
                     _buildRow(
+                      icon: Icons.email_outlined,
+                      label: 'Email Address',
+                      value: _text(_student['email']),
+                    ),
+                    _buildRow(
                       icon: Icons.cake_outlined,
                       label: 'Date of Birth',
-                      value: _text(_toDisplayDate('${_student['dob'] ?? ''}')),
+                      value: _text(
+                        _toDisplayDate('${_student['dob'] ?? ''}'),
+                      ),
                     ),
                     _buildRow(
                       icon: Icons.wc_outlined,
@@ -1275,6 +1482,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                       value: _money(
                         _student['rent'] ??
                             _student['monthlyRent'] ??
+                            _student['monthly_rent'] ??
                             _student['rentAmount'],
                       ),
                     ),
@@ -1282,7 +1490,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                       icon: Icons.savings_outlined,
                       label: 'Security Deposit Set',
                       value: _money(
-                        _student['deposit'] ?? _student['depositAmount'],
+                        _student['deposit'] ??
+                            _student['security_deposit'] ??
+                            _student['depositAmount'],
                       ),
                       showDivider: false,
                     ),
@@ -1381,13 +1591,19 @@ class _EditSheetState extends State<_EditSheet> {
   }
 
   String _formatInitialDate(String value) {
-    final parts = value.trim().split('-');
+    final String date = value.trim();
 
-    if (parts.length == 3 && parts[0].length == 4) {
-      return '${parts[2]}/${parts[1]}/${parts[0]}';
+    if (date.isEmpty) return '';
+
+    final RegExpMatch? match = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})',
+    ).firstMatch(date);
+
+    if (match != null) {
+      return '${match.group(3)}/${match.group(2)}/${match.group(1)}';
     }
 
-    return value;
+    return date;
   }
 
   @override
@@ -1524,8 +1740,8 @@ class _EditSheetState extends State<_EditSheet> {
         room['totalBeds'] ??
         room['capacity'];
 
-    final dynamic availableValue = room['availableBedDetails'] ??
-        room['availableBeds'];
+    final dynamic availableValue =
+        room['availableBedDetails'] ?? room['availableBeds'];
     final dynamic occupiedValue = room['occupiedBeds'];
 
     List<String> allBeds = [];

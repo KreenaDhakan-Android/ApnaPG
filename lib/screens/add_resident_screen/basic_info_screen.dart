@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/screens/add_resident_screen/documents_screen.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -6,10 +5,7 @@ import 'package:apna_pg/core/constants/app_colors.dart';
 class BasicInfoScreen extends StatefulWidget {
   final List<Map<String, dynamic>> pgs;
 
-  const BasicInfoScreen({
-    super.key,
-    required this.pgs,
-  });
+  const BasicInfoScreen({super.key, required this.pgs});
 
   @override
   State<BasicInfoScreen> createState() => _BasicInfoScreenState();
@@ -22,7 +18,9 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _dobController = TextEditingController();
+  final TextEditingController _joiningDateController = TextEditingController();
 
   // ------------------------------------------------------------
   // DROPDOWN VALUES
@@ -40,13 +38,15 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     _dobController.dispose();
+    _joiningDateController.dispose();
 
     super.dispose();
   }
 
   // ------------------------------------------------------------
-  // DATE PICKER
+  // DATE PICKER - DATE OF BIRTH
   // ------------------------------------------------------------
 
   Future<void> _selectDateOfBirth() async {
@@ -73,7 +73,42 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
     if (selectedDate != null) {
       setState(() {
         _dobController.text =
-        '${selectedDate.day.toString().padLeft(2, '0')} / '
+            '${selectedDate.day.toString().padLeft(2, '0')} / '
+            '${selectedDate.month.toString().padLeft(2, '0')} / '
+            '${selectedDate.year}';
+      });
+    }
+  }
+
+  // ------------------------------------------------------------
+  // DATE PICKER - JOINING DATE
+  // ------------------------------------------------------------
+
+  Future<void> _selectJoiningDate() async {
+    final DateTime? selectedDate = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(1950),
+      lastDate: DateTime.now(),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primaryBlue,
+              onPrimary: AppColors.textWhite,
+              surface: AppColors.surface,
+              onSurface: AppColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (selectedDate != null) {
+      setState(() {
+        _joiningDateController.text =
+            '${selectedDate.day.toString().padLeft(2, '0')} / '
             '${selectedDate.month.toString().padLeft(2, '0')} / '
             '${selectedDate.year}';
       });
@@ -85,20 +120,37 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
   // ------------------------------------------------------------
 
   Future<void> _goToNextStep() async {
+    final String email = _emailController.text.trim();
+
+    if (email.isEmpty) {
+      _showMessage('Please enter email address');
+      return;
+    }
+
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      _showMessage('Please enter a valid email address');
+      return;
+    }
+
+    if (_joiningDateController.text.trim().isEmpty) {
+      _showMessage('Please select joining date');
+      return;
+    }
+
     final Map<String, dynamic> residentData = {
       'name': _nameController.text.trim(),
       'phone': _phoneController.text.trim(),
+      'email': email,
       'dob': _dobController.text.trim(),
+      'joining_date': _joiningDateController.text.trim(),
       'gender': _selectedGender,
     };
 
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => DocumentsScreen(
-          residentData: residentData,
-          pgs: widget.pgs,
-        ),
+        builder: (context) =>
+            DocumentsScreen(residentData: residentData, pgs: widget.pgs),
       ),
     );
 
@@ -172,16 +224,10 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
-        style: const TextStyle(
-          fontSize: 13,
-          color: AppColors.textPrimary,
-        ),
+        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
         decoration: InputDecoration(
           hintText: hintText,
-          hintStyle: const TextStyle(
-            fontSize: 13,
-            color: AppColors.textLight,
-          ),
+          hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 12,
@@ -190,17 +236,11 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
           fillColor: const Color(0xFFF3FAFF),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(
-              color: AppColors.border,
-              width: 1,
-            ),
+            borderSide: const BorderSide(color: AppColors.border, width: 1),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(
-              color: AppColors.border,
-              width: 1,
-            ),
+            borderSide: const BorderSide(color: AppColors.border, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
@@ -215,7 +255,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
   }
 
   // ------------------------------------------------------------
-  // DATE FIELD
+  // DATE FIELD - DATE OF BIRTH
   // ------------------------------------------------------------
 
   Widget _dateField() {
@@ -225,16 +265,10 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
         controller: _dobController,
         readOnly: true,
         onTap: _selectDateOfBirth,
-        style: const TextStyle(
-          fontSize: 13,
-          color: AppColors.textPrimary,
-        ),
+        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
         decoration: InputDecoration(
           hintText: 'DD / MM / YYYY',
-          hintStyle: const TextStyle(
-            fontSize: 13,
-            color: AppColors.textLight,
-          ),
+          hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
           suffixIcon: const Icon(
             Icons.calendar_today_outlined,
             size: 17,
@@ -248,17 +282,57 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
           fillColor: const Color(0xFFF3FAFF),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(
-              color: AppColors.border,
-              width: 1,
-            ),
+            borderSide: const BorderSide(color: AppColors.border, width: 1),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: AppColors.border, width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(
-              color: AppColors.border,
-              width: 1,
+              color: AppColors.primaryBlue,
+              width: 1.3,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // DATE FIELD - JOINING DATE
+  // ------------------------------------------------------------
+
+  Widget _joiningDateField() {
+    return SizedBox(
+      height: 46,
+      child: TextField(
+        controller: _joiningDateController,
+        readOnly: true,
+        onTap: _selectJoiningDate,
+        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+        decoration: InputDecoration(
+          hintText: 'DD / MM / YYYY',
+          hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
+          suffixIcon: const Icon(
+            Icons.calendar_today_outlined,
+            size: 17,
+            color: AppColors.textSecondary,
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 12,
+          ),
+          filled: true,
+          fillColor: const Color(0xFFF3FAFF),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: AppColors.border, width: 1),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: AppColors.border, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
@@ -353,10 +427,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
           decoration: BoxDecoration(
             color: const Color(0xFFF3FAFF),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: AppColors.border,
-              width: 1,
-            ),
+            border: Border.all(color: AppColors.border, width: 1),
           ),
           child: Row(
             children: [
@@ -442,10 +513,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
                     ],
                   ),
                 ),
-                const Divider(
-                  height: 1,
-                  color: AppColors.divider,
-                ),
+                const Divider(height: 1, color: AppColors.divider),
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
@@ -521,19 +589,9 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
           Row(
             children: [
               _stepCircle(number: '1', isActive: true),
-              Expanded(
-                child: Container(
-                  height: 1.5,
-                  color: AppColors.border,
-                ),
-              ),
+              Expanded(child: Container(height: 1.5, color: AppColors.border)),
               _stepCircle(number: '2', isActive: false),
-              Expanded(
-                child: Container(
-                  height: 1.5,
-                  color: AppColors.border,
-                ),
-              ),
+              Expanded(child: Container(height: 1.5, color: AppColors.border)),
               _stepCircle(number: '3', isActive: false),
             ],
           ),
@@ -584,26 +642,19 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
   // STEP CIRCLE
   // ------------------------------------------------------------
 
-  Widget _stepCircle({
-    required String number,
-    required bool isActive,
-  }) {
+  Widget _stepCircle({required String number, required bool isActive}) {
     return Container(
       width: 30,
       height: 30,
       decoration: BoxDecoration(
-        color: isActive
-            ? AppColors.primaryBlue
-            : AppColors.border,
+        color: isActive ? AppColors.primaryBlue : AppColors.border,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
       child: Text(
         number,
         style: TextStyle(
-          color: isActive
-              ? AppColors.textWhite
-              : AppColors.textSecondary,
+          color: isActive ? AppColors.textWhite : AppColors.textSecondary,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
@@ -633,10 +684,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
           onPressed: () {
             Navigator.pop(context);
           },
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 18,
-          ),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
         ),
         title: const Text(
           'Add Resident',
@@ -711,11 +759,33 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
                     const SizedBox(height: 16),
 
                     // ------------------------------------------------
+                    // EMAIL ADDRESS
+                    // ------------------------------------------------
+                    _fieldLabel(title: 'Email Address'),
+
+                    _textField(
+                      controller: _emailController,
+                      hintText: 'Enter email address',
+                      keyboardType: TextInputType.emailAddress,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // ------------------------------------------------
                     // DATE OF BIRTH
                     // ------------------------------------------------
                     _fieldLabel(title: 'Date of Birth'),
 
                     _dateField(),
+
+                    const SizedBox(height: 16),
+
+                    // ------------------------------------------------
+                    // JOINING DATE
+                    // ------------------------------------------------
+                    _fieldLabel(title: 'Joining Date'),
+
+                    _joiningDateField(),
 
                     const SizedBox(height: 16),
 

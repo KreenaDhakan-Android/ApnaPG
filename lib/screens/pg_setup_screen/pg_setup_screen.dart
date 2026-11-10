@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/pg_configuration_screen/pg_configuration_screen.dart';
 
 class PGSetupScreen extends StatefulWidget {
+  final int? pgId;
   final String? pgName;
   final String? address;
   final String? state;
@@ -17,6 +19,7 @@ class PGSetupScreen extends StatefulWidget {
 
   const PGSetupScreen({
     super.key,
+    this.pgId,
     this.pgName,
     this.address,
     this.state,
@@ -660,9 +663,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
             ),
           ],
         ),
-
         const SizedBox(height: 14),
-
         SizedBox(
           height: thumbSize + 8,
           child: ListView.separated(
@@ -1606,8 +1607,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                                   fontSize: 14,
                                   color: AppColors.darkTextBlue,
                                 ),
-                                decoration:
-                                _inputDecoration(
+                                decoration: _inputDecoration(
                                   label: 'State',
                                   icon: Icons.map_outlined,
                                   hintText: 'Search and select your state',
@@ -1637,8 +1637,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                                   fontSize: 14,
                                   color: AppColors.darkTextBlue,
                                 ),
-                                decoration:
-                                _inputDecoration(
+                                decoration: _inputDecoration(
                                   label: 'City',
                                   hintText: 'Search and select your city',
                                   icon: Icons.location_city_outlined,
@@ -1754,11 +1753,64 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                           // EDIT MODE
                           if (isEditMode) {
-                            Navigator.pop(context, {
-                              ...pgData,
-                              'pgImages': List<String>.from(pgImages),
-                              'coverPhoto': pgImages.isNotEmpty ? pgImages.first : '',
-                            });
+                            if (widget.pgId == null || widget.pgId! <= 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Valid PG ID is required.'),
+                                ),
+                              );
+                              return;
+                            }
+
+                            try {
+                              // Keep an existing server image URL if the selected
+                              // first image is only a local device path.
+                              final existingCoverPhoto = widget.pgImages
+                                  ?.where((image) => image.startsWith('http'))
+                                  .firstOrNull ??
+                                  '';
+
+                              final coverPhoto = pgImages.isNotEmpty &&
+                                  pgImages.first.startsWith('http')
+                                  ? pgImages.first
+                                  : existingCoverPhoto;
+
+                              final response = await ApiService.updatePG(
+                                pgId: widget.pgId!,
+                                pgName: pgData['pgName'] ?? '',
+                                address: pgData['address'] ?? '',
+                                state: pgData['state'] ?? '',
+                                city: pgData['city'] ?? '',
+                                pinCode: pgData['pinCode'] ?? '',
+                                contactNumber: pgData['contactNumber'] ?? '',
+                                coverPhoto: coverPhoto,
+                              );
+
+                              if (!mounted) return;
+
+                              if (response['success'] == true) {
+                                Navigator.pop(context, {
+                                  ...pgData,
+                                  'id': widget.pgId,
+                                  'pgId': widget.pgId,
+                                  'pg_id': widget.pgId,
+                                  'pgImages': List<String>.from(pgImages),
+                                  'coverPhoto': coverPhoto,
+                                });
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Unable to update PG: ${e.toString().replaceFirst('Exception: ', '')}',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+
                             return;
                           }
 
@@ -1774,7 +1826,8 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                                 pinCode: pgData['pinCode']!,
                                 contactNumber: pgData['contactNumber']!,
                                 pgImages: List<String>.from(pgImages),
-                                coverPhoto: pgImages.isNotEmpty ? pgImages.first : '',
+                                coverPhoto:
+                                pgImages.isNotEmpty ? pgImages.first : '',
                               ),
                             ),
                           );
@@ -1785,7 +1838,8 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                               Navigator.pop(context, {
                                 ...result,
                                 'pgImages': List<String>.from(pgImages),
-                                'coverPhoto': pgImages.isNotEmpty ? pgImages.first : '',
+                                'coverPhoto':
+                                pgImages.isNotEmpty ? pgImages.first : '',
                               });
                             } else {
                               Navigator.pop(context, result);

@@ -1,13 +1,16 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'package:apna_pg/core/network/api_service.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/expense_screen/add_expense_screen/add_expense_screen.dart';
 import 'package:apna_pg/screens/expense_screen/all_expenses_screen/all_expenses_screen.dart';
 
 class ExpenseScreen extends StatefulWidget {
-  const ExpenseScreen({super.key});
+  final int pgId;
+
+  const ExpenseScreen({super.key, required this.pgId});
 
   @override
   State<ExpenseScreen> createState() => _ExpenseScreenState();
@@ -33,6 +36,164 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   final List<Expense> _expenses = [];
 
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExpenses();
+  }
+
+  // ============================================================
+  // LOAD EXPENSES FROM MYSQL
+  // ============================================================
+
+  Future<void> _loadExpenses() async {
+    if (widget.pgId <= 0) {
+      _showMessage('Please select a valid PG.');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
+
+    try {
+      final response = await ApiService.getAllExpenses(pgId: widget.pgId);
+
+      if (response['success'] == false) {
+        throw Exception(response['message'] ?? 'Unable to load expenses.');
+      }
+
+      final dynamic responseData = response['data'];
+
+      dynamic expenseRows;
+
+      if (responseData is List) {
+        expenseRows = responseData;
+      } else if (responseData is Map) {
+        expenseRows =
+            responseData['expenses'] ??
+            responseData['data'] ??
+            responseData['records'];
+      }
+
+      expenseRows ??= response['expenses'];
+
+      if (expenseRows is! List) {
+        throw Exception('Invalid expenses response from server.');
+      }
+
+      final loadedExpenses = expenseRows
+          .whereType<Map>()
+          .map((item) => _expenseFromJson(Map<String, dynamic>.from(item)))
+          .toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _expenses
+          ..clear()
+          ..addAll(loadedExpenses);
+      });
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Failed to load expenses: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  // ============================================================
+  // CONVERT DATABASE CATEGORY TO UI CATEGORY
+  // ============================================================
+
+  String _getDisplayCategory(String category) {
+    switch (category.toLowerCase()) {
+      case 'food':
+        return 'Food & Mess';
+      case 'electricity':
+      case 'water':
+      case 'internet':
+        return 'Utilities';
+      case 'maintenance':
+        return 'Maintenance';
+      case 'salary':
+        return 'Salary';
+      case 'housekeeping':
+        return 'Cleaning';
+      case 'other':
+      default:
+        return 'Others';
+    }
+  }
+
+  // ============================================================
+  // CATEGORY ICON
+  // ============================================================
+
+  IconData _getExpenseIcon(String category) {
+    switch (category) {
+      case 'Food & Mess':
+        return Icons.restaurant_rounded;
+      case 'Utilities':
+        return Icons.bolt_rounded;
+      case 'Maintenance':
+        return Icons.handyman_rounded;
+      case 'Salary':
+        return Icons.badge_rounded;
+      case 'Groceries':
+        return Icons.shopping_cart_rounded;
+      case 'Cleaning':
+        return Icons.cleaning_services_rounded;
+      default:
+        return Icons.receipt_long_rounded;
+    }
+  }
+
+  // ============================================================
+  // CONVERT API RESPONSE TO EXPENSE MODEL
+  // ============================================================
+
+  Expense _expenseFromJson(Map<String, dynamic> json) {
+    final category = _getDisplayCategory(
+      json['category']?.toString() ?? 'other',
+    );
+
+    final rawDate =
+        json['expense_date'] ??
+        json['date'] ??
+        DateTime.now().toIso8601String();
+
+    final parsedDate = DateTime.tryParse(rawDate.toString()) ?? DateTime.now();
+
+    final rawId = json['expense_id'] ?? json['id'];
+
+    return Expense(
+      expenseId: int.tryParse(rawId?.toString() ?? ''),
+      title: json['title']?.toString() ?? '',
+      category: category,
+      amount: double.tryParse(json['amount']?.toString() ?? '0') ?? 0,
+      date: parsedDate,
+      icon: _getExpenseIcon(category),
+      // The current MySQL expenses table has no payment-status column.
+      isPaid: true,
+      notes: json['description']?.toString() ?? '',
+    );
+  }
+
   List<Expense> get _monthExpenses {
     return _expenses.where((expense) {
       return expense.date.year == _selectedMonth.year &&
@@ -42,11 +203,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   List<Expense> get _filteredExpenses {
     if (_selectedCategory == 'All') {
-      return _monthExpenses;
+      return _monthExpenses.take(5).toList();
     }
 
     return _monthExpenses
         .where((expense) => expense.category == _selectedCategory)
+        .take(5)
         .toList();
   }
 
@@ -69,7 +231,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     final formattedRemaining = remaining.replaceAllMapped(
       RegExp(r'\B(?=(\d{2})+(?!\d))'),
-          (match) => ',',
+      (match) => ',',
     );
 
     return '₹$formattedRemaining,$lastThree';
@@ -162,8 +324,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     final result = await Navigator.push<AddExpenseResult>(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            AddExpenseScreen(categories: List<String>.from(_categories)),
+        builder: (context) => AddExpenseScreen(
+          categories: List<String>.from(_categories),
+          pgId: widget.pgId,
+        ),
       ),
     );
 
@@ -171,7 +335,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       setState(() {
         for (final category in result.categories) {
           final alreadyExists = _categories.any(
-                (item) => item.toLowerCase() == category.toLowerCase(),
+            (item) => item.toLowerCase() == category.toLowerCase(),
           );
 
           if (!alreadyExists) {
@@ -194,6 +358,115 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   // ============================================================
+  // EDIT EXPENSE
+  // ============================================================
+
+  Future<void> _openEditExpenseScreen(Expense expense) async {
+    final expenseIndex = _expenses.indexOf(expense);
+
+    final result = await Navigator.push<AddExpenseResult>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddExpenseScreen(
+          categories: List<String>.from(_categories),
+          pgId: widget.pgId,
+          initialExpense: expense,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        for (final category in result.categories) {
+          final alreadyExists = _categories.any(
+            (item) => item.toLowerCase() == category.toLowerCase(),
+          );
+
+          if (!alreadyExists) {
+            _categories.add(category);
+          }
+        }
+
+        if (expenseIndex >= 0 && expenseIndex < _expenses.length) {
+          _expenses[expenseIndex] = result.expense;
+        } else {
+          final existingIndex = _expenses.indexWhere(
+            (item) => item.expenseId == expense.expenseId,
+          );
+
+          if (existingIndex >= 0) {
+            _expenses[existingIndex] = result.expense;
+          }
+        }
+
+        _selectedMonth = DateTime(
+          result.expense.date.year,
+          result.expense.date.month,
+        );
+
+        _selectedCategory = 'All';
+      });
+
+      _showMessage('Expense updated successfully.');
+    }
+  }
+
+  // ============================================================
+  // DELETE EXPENSE
+  // ============================================================
+
+  Future<void> _deleteExpense(Expense expense) async {
+    if (expense.expenseId == null) {
+      _showMessage('Unable to delete: Invalid expense ID.');
+      return;
+    }
+
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('Delete Expense'),
+          content: Text('Are you sure you want to delete "${expense.title}"?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete != true || !mounted) return;
+
+    try {
+      final response = await ApiService.deleteExpense(
+        pgId: widget.pgId,
+        expenseId: expense.expenseId!,
+      );
+
+      if (response['success'] != true) {
+        throw Exception(response['message'] ?? 'Unable to delete expense.');
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _expenses.removeWhere((item) => item.expenseId == expense.expenseId);
+      });
+
+      _showMessage('Expense deleted successfully.');
+    } catch (e) {
+      _showMessage('Failed to delete expense: $e');
+    }
+  }
+
+  // ============================================================
   // OPEN ALL EXPENSES SCREEN
   // ============================================================
 
@@ -202,6 +475,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => AllExpensesScreen(
+          pgId: widget.pgId,
           expenses: List<Expense>.from(_expenses),
           categories: List<String>.from(_categories),
         ),
@@ -213,7 +487,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       setState(() {
         for (final category in result.categories) {
           final alreadyExists = _categories.any(
-                (item) => item.toLowerCase() == category.toLowerCase(),
+            (item) => item.toLowerCase() == category.toLowerCase(),
           );
 
           if (!alreadyExists) {
@@ -391,9 +665,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               Expanded(
                 child: RefreshIndicator(
                   color: AppColors.primaryBlue,
-                  onRefresh: () async {
-                    setState(() {});
-                  },
+                  onRefresh: _loadExpenses,
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(18, 20, 18, 100),
                     children: [
@@ -401,7 +673,16 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                       const SizedBox(height: 28),
                       _buildExpenseListHeader(),
                       const SizedBox(height: 14),
-                      if (_filteredExpenses.isEmpty)
+                      if (_isLoading && _expenses.isEmpty)
+                        const SizedBox(
+                          height: 180,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primaryBlue,
+                            ),
+                          ),
+                        )
+                      else if (_filteredExpenses.isEmpty)
                         _buildEmptyState()
                       else
                         ..._filteredExpenses.map(_buildExpenseCard),
@@ -687,106 +968,198 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   // ============================================================
 
   Widget _buildExpenseCard(Expense expense) {
+    const double trailingWidth = 92;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(expense.icon, color: AppColors.primaryBlue, size: 23),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _openEditExpenseScreen(expense),
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  expense.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    expense.icon,
+                    color: AppColors.primaryBlue,
+                    size: 23,
                   ),
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  expense.category,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.calendar_today_rounded,
-                      color: AppColors.textSecondary,
-                      size: 12,
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        _formatDate(expense.date),
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 11,
-                        ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              expense.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: trailingWidth,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryBlue.withOpacity(
+                                      0.10,
+                                    ),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: IconButton(
+                                    onPressed: () =>
+                                        _openEditExpenseScreen(expense),
+                                    tooltip: 'Edit expense',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      color: AppColors.primaryBlue,
+                                      size: 17,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.withOpacity(0.10),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: IconButton(
+                                    onPressed: () => _deleteExpense(expense),
+                                    tooltip: 'Delete expense',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Colors.red,
+                                      size: 17,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 5),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  expense.category,
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.calendar_today_rounded,
+                                      color: AppColors.textSecondary,
+                                      size: 12,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        _formatDate(expense.date),
+                                        style: const TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: trailingWidth,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  _formatCurrency(expense.amount),
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: expense.isPaid
+                                        ? const Color(0xFFEFF6FF)
+                                        : AppColors.background,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    expense.isPaid ? 'Paid' : 'Pending',
+                                    style: TextStyle(
+                                      color: expense.isPaid
+                                          ? AppColors.primaryBlue
+                                          : AppColors.textSecondary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _formatCurrency(expense.amount),
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: expense.isPaid
-                      ? const Color(0xFFEFF6FF)
-                      : AppColors.background,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  expense.isPaid ? 'Paid' : 'Pending',
-                  style: TextStyle(
-                    color: expense.isPaid
-                        ? AppColors.primaryBlue
-                        : AppColors.textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -829,7 +1202,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           const SizedBox(height: 7),
           const Text(
             'Try selecting another month or category, '
-                'or add a new expense.',
+            'or add a new expense.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.textSecondary,

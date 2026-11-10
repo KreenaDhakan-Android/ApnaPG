@@ -12,7 +12,9 @@ import 'package:apna_pg/services/resident_data_service.dart';
 import 'package:apna_pg/services/room_data_service.dart';
 
 class ResidentsScreen extends StatefulWidget {
-  const ResidentsScreen({super.key});
+  final VoidCallback onMenuPressed;
+
+  const ResidentsScreen({super.key, required this.onMenuPressed});
 
   @override
   State<ResidentsScreen> createState() => _ResidentsScreenState();
@@ -66,9 +68,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     // Remove leading slash so the existing API directory is preserved.
     final String relativePath = path.replaceFirst(RegExp(r'^/+'), '');
 
-    return Uri.parse(ApiConfig.baseUrl)
-        .resolve(relativePath)
-        .toString();
+    return Uri.parse(ApiConfig.baseUrl).resolve(relativePath).toString();
   }
 
   // ------------------------------------------------------------
@@ -93,29 +93,26 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         throw Exception('Invalid PG response received');
       }
 
-      final List<Map<String, dynamic>> pgs =
-      List<Map<String, dynamic>>.from(rawPgs);
+      final List<Map<String, dynamic>> pgs = List<Map<String, dynamic>>.from(
+        rawPgs,
+      );
 
       final List<Map<String, dynamic>> fetchedResidents = [];
 
       // Fetch residents separately for each PG.
       for (final pg in pgs) {
-        final int? pgId = int.tryParse(
-          '${pg['id'] ?? pg['pg_id'] ?? ''}',
-        );
+        final int? pgId = int.tryParse('${pg['id'] ?? pg['pg_id'] ?? ''}');
 
         if (pgId == null || pgId <= 0) continue;
 
-        final String pgName =
-        (pg['pg_name'] ?? pg['name'] ?? '').toString();
+        final String pgName = (pg['pg_name'] ?? pg['name'] ?? '').toString();
 
-        final residentResponse = await ApiService.getAllResidents(
-          pgId: pgId,
-        );
+        final residentResponse = await ApiService.getAllResidents(pgId: pgId);
 
         final residentData = residentResponse['data'];
-        final rawResidents =
-        residentData is Map ? residentData['residents'] : null;
+        final rawResidents = residentData is Map
+            ? residentData['residents']
+            : null;
 
         if (rawResidents is! List) continue;
 
@@ -126,8 +123,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
           // Convert PHP response fields to the keys used by the UI.
           // Convert relative photo path into a complete image URL.
-          final String residentPhotoUrl =
-          _buildResidentPhotoUrl(resident['photo_path']);
+          final String residentPhotoUrl = _buildResidentPhotoUrl(
+            resident['photo_path'],
+          );
 
           fetchedResidents.add({
             ...resident,
@@ -205,8 +203,17 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         automaticallyImplyLeading: false,
         centerTitle: false,
         titleSpacing: 0,
+        leading: IconButton(
+          onPressed: widget.onMenuPressed,
+          icon: const Icon(
+            Icons.menu_rounded,
+            color: AppColors.textWhite,
+            size: 25,
+          ),
+          tooltip: 'Open menu',
+        ),
         title: const Padding(
-          padding: EdgeInsets.only(left: 16),
+          padding: EdgeInsets.only(left: 4),
           child: Text(
             'Residents',
             style: TextStyle(
@@ -218,9 +225,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: _isLoadingResidents
-                ? null
-                : () => _loadResidents(),
+            onPressed: _isLoadingResidents ? null : () => _loadResidents(),
             icon: const Icon(Icons.refresh_rounded),
           ),
           IconButton(
@@ -251,12 +256,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                     ],
                   ),
                 ),
-                child: Column(
-                  children: [
-                    _buildHeader(),
-                    _buildSearchBar(),
-                  ],
-                ),
+                child: Column(children: [_buildHeader(), _buildSearchBar()]),
               ),
               const SizedBox(height: 12),
 
@@ -291,9 +291,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
         elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         icon: const Icon(Icons.add_rounded),
         label: const Text(
           'Add Resident',
@@ -335,9 +333,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       decoration: BoxDecoration(
         color: AppColors.textWhite.withOpacity(0.14),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.textWhite.withOpacity(0.22),
-        ),
+        border: Border.all(color: AppColors.textWhite.withOpacity(0.22)),
       ),
       child: Column(
         children: [
@@ -348,11 +344,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
               color: AppColors.textWhite.withOpacity(0.20),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              icon,
-              color: AppColors.textWhite,
-              size: 20,
-            ),
+            child: Icon(icon, color: AppColors.textWhite, size: 20),
           ),
           const SizedBox(height: 7),
           Text(
@@ -443,9 +435,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         confirmDismiss: (_) => _confirmDelete(student),
         onDismissed: (_) => _deleteStudent(student),
         background: _buildSwipeBackground(Alignment.centerLeft),
-        secondaryBackground: _buildSwipeBackground(
-          Alignment.centerRight,
-        ),
+        secondaryBackground: _buildSwipeBackground(Alignment.centerRight),
         child: _buildStudentCard(student: student),
       ),
     );
@@ -462,11 +452,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       child: const Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.delete_outline_rounded,
-            color: Colors.white,
-            size: 28,
-          ),
+          Icon(Icons.delete_outline_rounded, color: Colors.white, size: 28),
           SizedBox(height: 4),
           Text(
             'Delete',
@@ -502,9 +488,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             name.isEmpty
                 ? 'This resident will be removed from the list.'
                 : '$name will be removed from the list.',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-            ),
+            style: const TextStyle(color: AppColors.textSecondary),
           ),
           actions: [
             TextButton(
@@ -532,13 +516,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     }
 
     try {
-      final int? pgId = int.tryParse(
-        '${student['pgId'] ?? ''}',
-      );
+      final int? pgId = int.tryParse('${student['pgId'] ?? ''}');
 
-      final int? residentId = int.tryParse(
-        '${student['residentId'] ?? ''}',
-      );
+      final int? residentId = int.tryParse('${student['residentId'] ?? ''}');
 
       if (pgId == null || pgId <= 0) {
         throw Exception('Valid PG ID is required');
@@ -548,10 +528,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         throw Exception('Valid resident ID is required');
       }
 
-      await ApiService.deleteResident(
-        pgId: pgId,
-        residentId: residentId,
-      );
+      await ApiService.deleteResident(pgId: pgId, residentId: residentId);
 
       return true;
     } catch (e) {
@@ -581,9 +558,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            name.isEmpty ? 'Resident deleted' : '$name deleted',
-          ),
+          content: Text(name.isEmpty ? 'Resident deleted' : '$name deleted'),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
         ),
@@ -714,11 +689,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                       value: room.isEmpty ? 'Not assigned' : room,
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 28,
-                    color: AppColors.divider,
-                  ),
+                  Container(width: 1, height: 28, color: AppColors.divider),
                   Expanded(
                     child: _buildRoomInfo(
                       icon: Icons.bed_outlined,
@@ -726,11 +697,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                       value: bed.isEmpty ? 'Not assigned' : bed,
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 28,
-                    color: AppColors.divider,
-                  ),
+                  Container(width: 1, height: 28, color: AppColors.divider),
                   Expanded(
                     child: _buildRoomInfo(
                       icon: Icons.arrow_forward_ios_rounded,
@@ -757,13 +724,13 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
     final bool isNetworkPhoto =
         photoPath != null &&
-            (photoPath.startsWith('http://') ||
-                photoPath.startsWith('https://'));
+            (photoPath.startsWith('http://') || photoPath.startsWith('https://'));
 
-    final bool hasLocalPhoto = photoPath != null &&
-        photoPath.isNotEmpty &&
-        !isNetworkPhoto &&
-        File(photoPath).existsSync();
+    final bool hasLocalPhoto =
+        photoPath != null &&
+            photoPath.isNotEmpty &&
+            !isNetworkPhoto &&
+            File(photoPath).existsSync();
 
     final Widget initialsText = Text(
       initials,
@@ -834,11 +801,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(
-          icon,
-          size: 16,
-          color: AppColors.primaryBlue,
-        ),
+        Icon(icon, size: 16, color: AppColors.primaryBlue),
         const SizedBox(width: 5),
         Flexible(
           child: Column(
@@ -928,10 +891,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             const Text(
               'Try searching with a different name, phone number or room.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
           ],
         ),
@@ -968,10 +928,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
       );
       return;
     } finally {
@@ -996,19 +953,14 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     final Map<String, dynamic>? result =
     await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(
-        builder: (_) => BasicInfoScreen(
-          pgs: pgs,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => BasicInfoScreen(pgs: pgs)),
     );
 
     if (!mounted || result == null) return;
 
     final int? pgId = int.tryParse('${result['pgId']}');
     final int? roomId = int.tryParse('${result['roomId']}');
-    final int? bedNumber =
-    int.tryParse('${result['bedNumber'] ?? ''}');
+    final int? bedNumber = int.tryParse('${result['bedNumber'] ?? ''}');
 
     debugPrint('========== RESIDENT ROOM DEBUG ==========');
     debugPrint('Complete Result: $result');
@@ -1017,17 +969,13 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     debugPrint('Bed Number: ${result['bedNumber']} -> $bedNumber');
     debugPrint('=========================================');
 
-    final String photoPath =
-    (result['photoPath'] ?? '').toString();
+    final String photoPath = (result['photoPath'] ?? '').toString();
 
-    final String documentPath =
-    (result['documentPath'] ?? '').toString();
+    final String documentPath = (result['documentPath'] ?? '').toString();
 
     if (pgId == null || roomId == null || bedNumber == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid PG, room or bed selection'),
-        ),
+        const SnackBar(content: Text('Invalid PG, room or bed selection')),
       );
       return;
     }
@@ -1049,28 +997,39 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     });
 
     try {
+      // Debug extracted document information before sending it to PHP.
+      debugPrint('DOCUMENT TYPE: ${result['documentType']}');
+      debugPrint('DOCUMENT NAME: ${result['documentName']}');
+      debugPrint('DOCUMENT DETAILS: ${result['documentDetails']}');
+
       // Save resident through PHP API.
       final response = await ApiService.addResident(
         pgId: pgId,
         roomId: roomId,
         bedNumber: bedNumber,
         fullName: (result['name'] ?? '').toString(),
+        email: (result['email'] ?? '').toString(),
         phone: (result['phone'] ?? '').toString(),
         gender: (result['gender'] ?? '').toString(),
         dob: (result['dob'] ?? '').toString(),
-        joiningDate: (result['joiningDate'] ?? '').toString(),
+        joiningDate: (result['joining_date'] ?? '').toString(),
         monthlyRent: (result['rent'] ?? '0').toString(),
         securityDeposit: (result['deposit'] ?? '0').toString(),
+        depositPaid: (result['depositPaid'] ?? 0).toString(),
         documentType: (result['documentType'] ?? '').toString(),
         documentName: (result['documentName'] ?? '').toString(),
         photoPath: photoPath,
         documentPath: documentPath,
+
+        // Pass extracted Aadhaar / PAN / Passport details to the API.
+        documentDetails: Map<String, dynamic>.from(
+          result['documentDetails'] ?? {},
+        ),
       );
 
       if (!mounted) return;
 
-      final Map<String, dynamic> resident =
-      Map<String, dynamic>.from(result);
+      final Map<String, dynamic> resident = Map<String, dynamic>.from(result);
 
       resident['residentId'] = response['resident_id'];
       resident['name'] = result['name'];
@@ -1100,10 +1059,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) {
@@ -1118,9 +1074,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   // RESIDENT DETAILS
   // ------------------------------------------------------------
 
-  Future<void> _openStudentDetails(
-      Map<String, dynamic> student,
-      ) async {
+  Future<void> _openStudentDetails(Map<String, dynamic> student) async {
     final Map<String, dynamic>? updated =
     await Navigator.push<Map<String, dynamic>>(
       context,
@@ -1145,9 +1099,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   String _getInitials(String name) {
     final parts = name.trim().split(' ');
 
-    if (parts.length >= 2 &&
-        parts.first.isNotEmpty &&
-        parts.last.isNotEmpty) {
+    if (parts.length >= 2 && parts.first.isNotEmpty && parts.last.isNotEmpty) {
       return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
     }
 

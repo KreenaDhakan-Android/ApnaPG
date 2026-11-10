@@ -37,10 +37,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   int _currentIndex = 0;
 
+  // ------------------------------------------------------------
+  // NOTIFICATION STATUS
+  // ------------------------------------------------------------
+
+  bool _hasUnreadNotifications = false;
+
   List<Map<String, dynamic>> get _pgList => PgDataService.pgs;
 
   int get _selectedPgIndex => PgDataService.selectedIndex;
   set _selectedPgIndex(int value) => PgDataService.selectedIndex = value;
+
+  int get _selectedPgId {
+    return _selectedPgIndex >= 0 && _selectedPgIndex < _pgList.length
+        ? int.tryParse(
+      _pgList[_selectedPgIndex]['pgId']?.toString() ?? '',
+    ) ??
+        0
+        : 0;
+  }
 
   String _selectedPg = '';
   String _selectedAddress = '';
@@ -55,6 +70,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _loadPGs();
+  }
+
+  // ------------------------------------------------------------
+  // CHECK UNREAD NOTIFICATIONS
+  // ------------------------------------------------------------
+
+  Future<void> _checkUnreadNotifications() async {
+    final pgId = _selectedPgId;
+
+    if (pgId <= 0) {
+      if (mounted) {
+        setState(() {
+          _hasUnreadNotifications = false;
+        });
+      }
+      return;
+    }
+
+    try {
+      final response = await ApiService.getAllNotifications(
+        pgId: pgId,
+      );
+
+      final data = response['data'];
+
+      if (data is! Map<String, dynamic>) return;
+
+      final notifications = data['notifications'];
+
+      if (notifications is! List) return;
+
+      final hasUnread = notifications.any((notification) {
+        if (notification is! Map) return false;
+
+        return notification['is_read'].toString() == '0';
+      });
+
+      if (!mounted) return;
+
+      // Ignore an old response if the user has switched PG.
+      if (_selectedPgId != pgId) return;
+
+      setState(() {
+        _hasUnreadNotifications = hasUnread;
+      });
+    } catch (e) {
+      debugPrint('Unable to check unread notifications: $e');
+    }
   }
 
   Map<String, dynamic> _convertPGData(Map<String, dynamic> pg) {
@@ -208,8 +271,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _selectedStudents = '0';
           _selectedWardens = '0';
           _selectedCoverImage = '';
+
+          _hasUnreadNotifications = false;
         }
       });
+
+      // Fetch unread notification status for the selected PG.
+      if (_selectedPgId > 0) {
+        _checkUnreadNotifications();
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -295,11 +365,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // ------------------------------------------------------------
+  // SELECT PG
+  // ------------------------------------------------------------
+
   void _selectPg(int index) {
     setState(() {
       _selectedPgIndex = index;
+      _hasUnreadNotifications = false;
       _updateSelectedPgDetails(_pgList[index]);
     });
+
+    // Check notifications for the newly selected PG.
+    _checkUnreadNotifications();
   }
 
   void _showPgSelector() {
@@ -400,10 +478,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             _selectedPgIndex = _pgList.length - 1;
                           }
 
+                          _hasUnreadNotifications = false;
+
                           _updateSelectedPgDetails(
                             _pgList[_selectedPgIndex],
                           );
                         });
+
+                        _checkUnreadNotifications();
                       }
                     },
                   ),
@@ -793,7 +875,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
 
-    if (title == 'Students') {
+    if (title == 'Residents') {
       setState(() => _currentIndex = 2);
       return;
     }
@@ -809,30 +891,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     if (title == 'Complaints') {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const ComplaintsScreen(),
-        ),
-      );
-      return;
+      if (title == 'Complaints') {
+        if (_selectedPgId <= 0) {
+          _showNoPgMessage();
+          return;
+        }
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ComplaintsScreen(
+              pgId: _selectedPgId,
+            ),
+          ),
+        );
+
+        return;
+      }
     }
 
     if (title == 'Notices') {
+      if (_selectedPgId <= 0) {
+        _showNoPgMessage();
+        return;
+      }
+
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => const NoticesScreen(),
+          builder: (context) => NoticesScreen(
+            pgId: _selectedPgId,
+          ),
         ),
       );
       return;
     }
 
     if (title == 'Expenses') {
+      if (_selectedPgId <= 0) {
+        _showNoPgMessage();
+        return;
+      }
+
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => const ExpenseScreen(),
+          builder: (context) => ExpenseScreen(
+            pgId: _selectedPgId,
+          ),
         ),
       );
       return;
@@ -868,10 +974,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final index = _selectedPgIndex;
     final selectedPgData = Map<String, dynamic>.from(_pgList[index]);
 
+    final pgId = int.tryParse(
+      (selectedPgData['pgId'] ??
+          selectedPgData['pg_id'] ??
+          selectedPgData['id'])
+          .toString(),
+    );
+
+    if (pgId == null || pgId <= 0) {
+      _showNoPgMessage();
+      return;
+    }
+
+    final existingImages = (selectedPgData['pgImages'] as List?)
+        ?.map((image) => image.toString())
+        .toList() ??
+        [];
+
+    final coverPhoto = selectedPgData['coverPhoto']?.toString() ?? '';
+
+    if (existingImages.isEmpty && coverPhoto.isNotEmpty) {
+      existingImages.add(coverPhoto);
+    }
+
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => PGSetupScreen(
+          pgId: pgId,
           pgName: selectedPgData['pgName']?.toString() ?? '',
           address: selectedPgData['address']?.toString() ?? '',
           state: selectedPgData['state']?.toString() ?? '',
@@ -879,9 +1009,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           pinCode: selectedPgData['pinCode']?.toString() ?? '',
           contactNumber:
           selectedPgData['contactNumber']?.toString() ?? '',
-          pgImages: (selectedPgData['pgImages'] as List?)
-              ?.map((image) => image.toString())
-              .toList(),
+          pgImages: existingImages,
           isEditMode: true,
         ),
       ),
@@ -912,10 +1040,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final index = _selectedPgIndex;
     final pg = Map<String, dynamic>.from(_pgList[index]);
 
+    final pgId = int.tryParse(
+      (pg['pgId'] ?? pg['pg_id'] ?? pg['id']).toString(),
+    );
+
+    if (pgId == null || pgId <= 0) {
+      _showNoPgMessage();
+      return;
+    }
+
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => PGConfigurationScreen(
+          pgId: pgId,
           pgName: pg['pgName']?.toString() ?? '',
           address: pg['address']?.toString() ?? '',
           state: pg['state']?.toString() ?? '',
@@ -945,6 +1083,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           washingMachine: pg['washingMachine'] == true,
           water24x7: pg['water24x7'] == true,
           security: pg['security'] == true,
+          customFacilities: (pg['customFacilities'] as List?)
+              ?.map((item) => item.toString())
+              .toList() ??
+              [],
           students: ResidentDataService.residents.length.toString(),
           wardens: pg['wardens']?.toString() ?? '0',
         ),
@@ -980,13 +1122,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _openNotifications() {
-    Navigator.push(
+  // ------------------------------------------------------------
+  // OPEN NOTIFICATIONS
+  // ------------------------------------------------------------
+
+  Future<void> _openNotifications() async {
+    if (_selectedPgId <= 0) {
+      _showNoPgMessage();
+      return;
+    }
+
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const NotificationsScreen(),
+        builder: (context) => NotificationsScreen(
+          pgId: _selectedPgId,
+        ),
       ),
     );
+
+    // Refresh unread status after returning from NotificationsScreen.
+    if (!mounted) return;
+
+    _checkUnreadNotifications();
   }
 
   Widget _drawerCoverImage(String path) {
@@ -1203,7 +1361,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   _selectedCoverImage.isNotEmpty
                                       ? _drawerCoverImage(_selectedCoverImage)
                                       : Container(
-                                    color: Colors.white.withOpacity(0.12),
+                                    color:
+                                    Colors.white.withOpacity(0.12),
                                     child: const Center(
                                       child: Icon(
                                         Icons.apartment_rounded,
@@ -1808,22 +1967,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       color: AppColors.textPrimary,
                       size: 25,
                     ),
-                    Positioned(
-                      top: 11,
-                      right: 12,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryOrange,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.surface,
-                            width: 1.5,
+
+                    // Show red indicator only when unread notifications exist.
+                    if (_hasUnreadNotifications)
+                      Positioned(
+                        top: 11,
+                        right: 12,
+                        child: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryOrange,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.surface,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -2060,7 +2222,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Row(
                       children: [
                         _summaryCard(
-                          title: 'Students',
+                          title: 'Residents',
                           value:
                           ResidentDataService.residents.length.toString(),
                           icon: Icons.people_alt_rounded,
@@ -2130,7 +2292,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             endIndent: 12,
                           ),
                           _managementCard(
-                            title: 'Students',
+                            title: 'Residents',
                             description: 'Manage PG residents',
                             icon: Icons.people_alt_rounded,
                             iconBackground: Colors.blue.withOpacity(0.10),
@@ -2242,26 +2404,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final int selectedPgId =
-    _selectedPgIndex >= 0 && _selectedPgIndex < _pgList.length
-        ? int.tryParse(
-      _pgList[_selectedPgIndex]['pgId']?.toString() ?? '',
-    ) ??
-        0
-        : 0;
+    final int selectedPgId = _selectedPgId;
 
     Widget body;
 
     if (_currentIndex == 0) {
       body = _buildDashboard();
     } else if (_currentIndex == 1) {
-      body = RoomScreen(pgId: selectedPgId);
+      body = RoomScreen(
+        pgId: selectedPgId,
+        onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+      );
     } else if (_currentIndex == 2) {
-      body = const ResidentsScreen();
+      body = ResidentsScreen(
+        onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+      );
     } else if (_currentIndex == 3) {
-      body = const PaymentScreen();
+      body = PaymentScreen(
+        onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+      );
     } else {
-      body = WardenScreen(pgId: selectedPgId);
+      body = WardenScreen(
+        pgId: selectedPgId,
+        onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+      );
     }
 
     final isDashboard = _currentIndex == 0;
