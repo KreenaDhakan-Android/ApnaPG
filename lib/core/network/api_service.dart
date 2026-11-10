@@ -1,6 +1,6 @@
+
 import 'dart:convert';
 import 'package:flutter/cupertino.dart';
-
 import 'package:http/http.dart' as http;
 
 import '../constants/api_config.dart';
@@ -126,7 +126,6 @@ class ApiService {
     }
   }
 
-
   // Resident Login
   static Future<Map<String, dynamic>> residentLogin({
     required String email,
@@ -147,7 +146,6 @@ class ApiService {
 
     return response;
   }
-
 
   // Verify owner email using OTP
   static Future<Map<String, dynamic>> verifyEmailOtp({
@@ -404,7 +402,6 @@ class ApiService {
     }
   }
 
-
   // Add a new room
   static Future<Map<String, dynamic>> addRoom({
     required int pgId,
@@ -494,8 +491,7 @@ class ApiService {
     }
   }
 
-
-// Delete a room.
+  // Delete a room.
   static Future<Map<String, dynamic>> deleteRoom({
     required int roomId,
     required int pgId,
@@ -573,7 +569,6 @@ class ApiService {
       responseData['message'] ?? 'Failed to update room',
     );
   }
-
 
   static Future<Map<String, dynamic>> addResident({
     required int pgId,
@@ -660,8 +655,6 @@ class ApiService {
       throw Exception('Add Resident Error: ${e.toString()}');
     }
   }
-
-
 
   static Future<Map<String, dynamic>> addWarden({
     required int pgId,
@@ -816,7 +809,6 @@ class ApiService {
     }
   }
 
-
   // Add a new payment (Owner / Warden)
   static Future<Map<String, dynamic>> addPayment({
     required int pgId,
@@ -874,7 +866,6 @@ class ApiService {
     }
   }
 
-  // Get all payments for a selected PG
   // Get all payments for a selected PG
   static Future<Map<String, dynamic>> getAllPayments({
     required int pgId,
@@ -1259,7 +1250,7 @@ class ApiService {
   }
 
   // Add this method INSIDE your existing ApiService class.
-// Do not replace your complete api_service.dart file.
+  // Do not replace your complete api_service.dart file.
 
   static Future<Map<String, dynamic>> reversePayment({
     required int paymentId,
@@ -1291,7 +1282,6 @@ class ApiService {
       rethrow;
     }
   }
-
 
   static Future<Map<String, dynamic>> updatePG({
     required int pgId,
@@ -1387,7 +1377,7 @@ class ApiService {
     }
   }
 
-// Get Notices
+  // Get Notices
   static Future<Map<String, dynamic>> getNotices({
     required int pgId,
   }) async {
@@ -1411,7 +1401,7 @@ class ApiService {
     }
   }
 
-// Delete Notice
+  // Delete Notice
   static Future<Map<String, dynamic>> deleteNotice({
     required int pgId,
     required int noticeId,
@@ -1673,7 +1663,6 @@ class ApiService {
     }
   }
 
-
   // GET ALL COMPLAINTS FOR A SELECTED PG
   static Future<Map<String, dynamic>> getAllComplaints({
     required int pgId,
@@ -1760,7 +1749,6 @@ class ApiService {
       rethrow;
     }
   }
-
 
   // ============================================================
   // GET ALL NOTIFICATIONS
@@ -1941,4 +1929,119 @@ class ApiService {
     }
   }
 
+  // ============================================================
+  // RESIDENT FORGOT PASSWORD
+  // ============================================================
+
+  // Send resident password-reset OTP
+  static Future<Map<String, dynamic>> forgotPassword({
+    required String email,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.forgotPassword),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'email': email}),
+      ).timeout(const Duration(seconds: 30));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Unable to send OTP');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Verify resident password-reset OTP
+  static Future<Map<String, dynamic>> verifyResetOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.verifyResetOtp),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'email': email,
+          'otp': otp,
+        }),
+      ).timeout(const Duration(seconds: 30));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'OTP verification failed');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Reset resident password
+  static Future<Map<String, dynamic>> resetPassword({
+    required String resetToken,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.resetPassword),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'reset_token': resetToken,
+          'new_password': newPassword,
+          'confirm_password': confirmPassword,
+        }),
+      ).timeout(const Duration(seconds: 30));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(decoded['message'] ?? 'Password reset failed');
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

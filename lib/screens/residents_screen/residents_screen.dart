@@ -28,7 +28,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   bool _isLoadingPgs = false;
   bool _isLoadingResidents = false;
 
-  // Resident data comes from the shared service.
   List<Map<String, dynamic>> get students => ResidentDataService.residents;
 
   @override
@@ -41,7 +40,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       });
     });
 
-    // Fetch existing residents from the database.
     _loadResidents();
   }
 
@@ -60,12 +58,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
     if (path.isEmpty) return '';
 
-    // If the path is already a complete URL, use it directly.
     if (path.startsWith('http://') || path.startsWith('https://')) {
       return path;
     }
 
-    // Remove leading slash so the existing API directory is preserved.
     final String relativePath = path.replaceFirst(RegExp(r'^/+'), '');
 
     return Uri.parse(ApiConfig.baseUrl).resolve(relativePath).toString();
@@ -78,12 +74,26 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   Future<void> _loadResidents({bool showError = true}) async {
     if (_isLoadingResidents) return;
 
+    // Preserve credentials already available in memory before refreshing.
+    final Map<String, Map<String, dynamic>> existingCredentials = {};
+
+    for (final resident in ResidentDataService.residents) {
+      final String id =
+          '${resident['residentId'] ?? resident['resident_id'] ?? resident['id'] ?? ''}';
+
+      if (id.isNotEmpty) {
+        existingCredentials[id] = {
+          'username': resident['username'],
+          'temporary_password': resident['temporary_password'],
+        };
+      }
+    }
+
     setState(() {
       _isLoadingResidents = true;
     });
 
     try {
-      // Fetch all PGs belonging to the logged-in owner.
       final pgResponse = await ApiService.getAllPGs();
 
       final data = pgResponse['data'];
@@ -99,7 +109,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
       final List<Map<String, dynamic>> fetchedResidents = [];
 
-      // Fetch residents separately for each PG.
       for (final pg in pgs) {
         final int? pgId = int.tryParse('${pg['id'] ?? pg['pg_id'] ?? ''}');
 
@@ -121,11 +130,15 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
           final resident = Map<String, dynamic>.from(item);
 
-          // Convert PHP response fields to the keys used by the UI.
-          // Convert relative photo path into a complete image URL.
           final String residentPhotoUrl = _buildResidentPhotoUrl(
             resident['photo_path'],
           );
+
+          final String residentId =
+              '${resident['resident_id'] ?? resident['id'] ?? ''}';
+
+          final savedCredentials =
+              existingCredentials[residentId] ?? {};
 
           fetchedResidents.add({
             ...resident,
@@ -139,6 +152,13 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             'bedId': resident['bed_id'],
             'bed': resident['bed_number']?.toString() ?? '',
             'photoPath': residentPhotoUrl,
+
+            // Preserve generated credentials during database refresh.
+            'username':
+            resident['username'] ?? savedCredentials['username'],
+            'temporary_password':
+            resident['temporary_password'] ??
+                savedCredentials['temporary_password'],
           });
 
           debugPrint('Resident photo URL: $residentPhotoUrl');
@@ -229,9 +249,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             icon: const Icon(Icons.refresh_rounded),
           ),
           IconButton(
-            onPressed: () {
-              // TODO: Add filter functionality.
-            },
+            onPressed: () {},
             icon: const Icon(Icons.tune_rounded),
           ),
           const SizedBox(width: 4),
@@ -241,7 +259,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Header and search share one gradient block.
               Container(
                 decoration: BoxDecoration(
                   borderRadius: const BorderRadius.vertical(
@@ -259,7 +276,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                 child: Column(children: [_buildHeader(), _buildSearchBar()]),
               ),
               const SizedBox(height: 12),
-
               if (_isLoadingResidents && students.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(40),
@@ -517,7 +533,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
     try {
       final int? pgId = int.tryParse('${student['pgId'] ?? ''}');
-
       final int? residentId = int.tryParse('${student['residentId'] ?? ''}');
 
       if (pgId == null || pgId <= 0) {
@@ -913,7 +928,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     });
 
     try {
-      // Fetch PGs belonging to the logged-in owner.
       final pgResponse = await ApiService.getAllPGs();
 
       final data = pgResponse['data'];
@@ -970,7 +984,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     debugPrint('=========================================');
 
     final String photoPath = (result['photoPath'] ?? '').toString();
-
     final String documentPath = (result['documentPath'] ?? '').toString();
 
     if (pgId == null || roomId == null || bedNumber == null) {
@@ -997,12 +1010,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     });
 
     try {
-      // Debug extracted document information before sending it to PHP.
       debugPrint('DOCUMENT TYPE: ${result['documentType']}');
       debugPrint('DOCUMENT NAME: ${result['documentName']}');
       debugPrint('DOCUMENT DETAILS: ${result['documentDetails']}');
 
-      // Save resident through PHP API.
       final response = await ApiService.addResident(
         pgId: pgId,
         roomId: roomId,
@@ -1020,8 +1031,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         documentName: (result['documentName'] ?? '').toString(),
         photoPath: photoPath,
         documentPath: documentPath,
-
-        // Pass extracted Aadhaar / PAN / Passport details to the API.
         documentDetails: Map<String, dynamic>.from(
           result['documentDetails'] ?? {},
         ),
@@ -1029,11 +1038,20 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
       if (!mounted) return;
 
+      // Capture credentials immediately from the API response.
+      final String username = (response['username'] ?? '').toString();
+      final String temporaryPassword =
+      (response['temporary_password'] ?? '').toString();
+
       final Map<String, dynamic> resident = Map<String, dynamic>.from(result);
 
       resident['residentId'] = response['resident_id'];
       resident['name'] = result['name'];
       resident['photoPath'] = photoPath;
+
+      // Store credentials in the same resident map.
+      resident['username'] = username;
+      resident['temporary_password'] = temporaryPassword;
 
       setState(() {
         ResidentDataService.residents.add(resident);
@@ -1044,16 +1062,219 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         );
       });
 
-      // Refresh from the database to get the saved resident record.
       await _loadResidents(showError: false);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Resident added successfully'),
-          backgroundColor: Colors.green,
-        ),
+      // ------------------------------------------------------------
+      // ATTRACTIVE RESIDENT CREDENTIALS DIALOG
+      // ------------------------------------------------------------
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(26),
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryBlue.withOpacity(0.18),
+                    blurRadius: 30,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Blue header
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppColors.primaryBlue,
+                          Color(0xFF0875C9),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(26),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 66,
+                          height: 66,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.18),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.35),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 38,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Resident Added!',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Login credentials have been generated successfully.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.88),
+                            fontSize: 12.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Dialog content
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              color: AppColors.primaryBlue,
+                              size: 19,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Resident Login Details',
+                              style: TextStyle(
+                                color: AppColors.darkTextBlue,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Username card
+                        _buildCredentialCard(
+                          icon: Icons.person_outline_rounded,
+                          label: 'USERNAME',
+                          value: username,
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Password card
+                        _buildCredentialCard(
+                          icon: Icons.key_rounded,
+                          label: 'TEMPORARY PASSWORD',
+                          value: temporaryPassword,
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Information note
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF8E7),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: const Color(0xFFFFE3A3),
+                            ),
+                          ),
+                          child: const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: Color(0xFFB7791F),
+                                size: 18,
+                              ),
+                              SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  'Please share these credentials securely with the resident. The password is shown only during registration.',
+                                  style: TextStyle(
+                                    color: Color(0xFF805B19),
+                                    fontSize: 11.5,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Done button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.pop(dialogContext);
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryBlue,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.check_circle_outline_rounded,
+                                    size: 19),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Done',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       );
     } catch (e) {
       if (!mounted) return;
@@ -1068,6 +1289,69 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         });
       }
     }
+  }
+
+  // ------------------------------------------------------------
+  // CREDENTIAL CARD
+  // ------------------------------------------------------------
+
+  Widget _buildCredentialCard({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F8FF),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFDCEBFA)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.primaryBlue,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                SelectableText(
+                  value.isEmpty ? 'Not available' : value,
+                  style: const TextStyle(
+                    color: AppColors.darkTextBlue,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ------------------------------------------------------------

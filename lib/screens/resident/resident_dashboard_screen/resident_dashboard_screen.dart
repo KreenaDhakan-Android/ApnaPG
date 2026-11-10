@@ -1,4 +1,11 @@
+
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import 'package:apna_pg/core/constants/api_config.dart';
+import 'package:apna_pg/core/network/auth_storage.dart';
 import 'package:apna_pg/widgets/resident_bottom_nav.dart';
 import 'package:apna_pg/screens/resident/resident_room_screen/resident_room_screen.dart';
 import 'package:apna_pg/screens/resident/resident_payment_screen/resident_payment_screen.dart';
@@ -24,6 +31,117 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
   static const Color borderColor = Color(0xFFE2E8F0);
 
   int _selectedIndex = 0;
+
+  bool _isLoading = true;
+
+  String _residentName = 'Resident!';
+  String _photoPath = '';
+  String _pgName = 'ApnaPG Residence';
+  String _pgAddress = 'Your registered PG address';
+  String _roomNumber = 'Not assigned';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadResidentDashboard();
+  }
+
+  Future<void> _loadResidentDashboard() async {
+    try {
+      final token = await AuthStorage.getToken();
+
+      if (token == null || token.isEmpty) {
+        throw Exception('Authentication token not found. Please login again.');
+      }
+
+      final response = await http
+          .get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}residents/get_resident_dashboard.php',
+        ),
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      )
+          .timeout(const Duration(seconds: 20));
+
+      final decodedResponse = jsonDecode(response.body);
+
+      if (response.statusCode != 200 ||
+          decodedResponse['success'] != true) {
+        throw Exception(
+          decodedResponse['message'] ?? 'Unable to load resident details.',
+        );
+      }
+
+      final data = decodedResponse['data'];
+
+      if (data == null) {
+        throw Exception('Resident dashboard data not found.');
+      }
+
+      final resident = data['resident'] ?? {};
+      final pg = data['pg'] ?? {};
+      final room = data['room'] ?? {};
+
+      if (!mounted) return;
+
+      setState(() {
+        _residentName =
+            (resident['full_name'] ?? 'Resident').toString();
+
+        _photoPath =
+            (resident['photo_path'] ?? '').toString();
+
+        _pgName =
+            (pg['pg_name'] ?? 'ApnaPG Residence').toString();
+
+        final addressParts = [
+          pg['address'],
+          pg['city'],
+          pg['state'],
+        ]
+            .where((part) =>
+        part != null && part.toString().trim().isNotEmpty)
+            .map((part) => part.toString().trim())
+            .toList();
+
+        _pgAddress = addressParts.isNotEmpty
+            ? addressParts.join(', ')
+            : 'Your registered PG address';
+
+        _roomNumber =
+            (room['room_number'] ?? 'Not assigned').toString();
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      debugPrint('Resident dashboard error: $e');
+    }
+  }
+
+  String? get _profileImageUrl {
+    if (_photoPath.trim().isEmpty) return null;
+
+    final path = _photoPath.trim();
+
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+
+    final normalizedPath = path.startsWith('/')
+        ? path.substring(1)
+        : path;
+
+    return '${ApiConfig.baseUrl}$normalizedPath';
+  }
 
   void _handleNavigation(int index) {
     if (index < 0 || index > 3) return;
@@ -284,9 +402,11 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                 ).createShader(bounds),
-                child: const Text(
-                  'Resident!',
-                  style: TextStyle(
+                child: Text(
+                  _isLoading ? 'Resident!' : _residentName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                     fontSize: 31,
                     fontWeight: FontWeight.w900,
                     color: Colors.white,
@@ -336,10 +456,24 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                 end: Alignment.bottomRight,
               ),
             ),
-            child: const Icon(
-              Icons.person_rounded,
-              size: 38,
-              color: primaryBlue,
+            child: ClipOval(
+              child: _profileImageUrl != null
+                  ? Image.network(
+                _profileImageUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.person_rounded,
+                    size: 38,
+                    color: primaryBlue,
+                  );
+                },
+              )
+                  : const Icon(
+                Icons.person_rounded,
+                size: 38,
+                color: primaryBlue,
+              ),
             ),
           ),
         ),
@@ -369,7 +503,6 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
         borderRadius: BorderRadius.circular(24),
         child: Stack(
           children: [
-            // Decorative translucent circles.
             Positioned(
               right: -34,
               top: -40,
@@ -418,11 +551,11 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'YOUR PG',
                               style: TextStyle(
                                 color: Color(0xFFD5E7FF),
@@ -431,10 +564,12 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                                 letterSpacing: 1.2,
                               ),
                             ),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 4),
                             Text(
-                              'ApnaPG Residence',
-                              style: TextStyle(
+                              _pgName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
@@ -493,9 +628,9 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                             color: Colors.white.withValues(alpha: 0.22),
                           ),
                         ),
-                        child: const Text(
-                          '101',
-                          style: TextStyle(
+                        child: Text(
+                          _roomNumber,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
@@ -506,18 +641,19 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Row(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.location_on_outlined,
                         color: Color(0xFFD5E7FF),
                         size: 21,
                       ),
-                      SizedBox(width: 9),
+                      const SizedBox(width: 9),
                       Expanded(
                         child: Text(
-                          'Your registered PG address',
-                          style: TextStyle(
+                          _pgAddress,
+                          style: const TextStyle(
                             color: Color(0xFFD5E7FF),
                             fontSize: 12,
                           ),
@@ -636,7 +772,6 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
         borderRadius: BorderRadius.circular(20),
         child: Stack(
           children: [
-            // Soft tinted glow in the corner.
             Positioned(
               right: -24,
               top: -24,
@@ -1066,17 +1201,5 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
         ],
       ),
     );
-  }
-
-  void _showComingSoon(String screenName) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$screenName screen will be connected soon.'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: primaryBlue,
-        ),
-      );
   }
 }

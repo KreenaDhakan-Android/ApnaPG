@@ -31,10 +31,8 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
   bool _isSaving = false;
 
-  // FIX: base URL used to build full URLs for uploaded files.
   static const String _filesBaseUrl = 'http://10.143.75.72/APIs/apna_pg_api/';
 
-  // FIX: returns the first non-empty value from the given keys.
   dynamic _pick(List<String> keys) {
     for (final k in keys) {
       final v = _student[k];
@@ -49,7 +47,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     _student = Map<String, dynamic>.from(widget.student);
 
-    // Normalize database fields into the keys used by this screen.
     _student['residentId'] ??=
         _student['resident_id'] ?? _student['id'];
 
@@ -57,7 +54,12 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     _student['name'] ??= _student['full_name'];
 
-    // FIX: _pick skips null/empty values so real data is not blocked.
+    // LOGIN CREDENTIALS
+    _student['username'] ??= _student['user_name'];
+
+    _student['temporary_password'] ??=
+        _student['temporaryPassword'] ?? _student['password'];
+
     _student['dob'] = _pick([
       'dob',
       'date_of_birth',
@@ -70,7 +72,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     _student['joiningDate'] ??= _student['joining_date'];
 
-    // FIX: use _pick for document fields.
     _student['documentType'] = _pick(['documentType', 'document_type']);
 
     _student['document_name'] = _pick(['document_name', 'documentName']);
@@ -144,7 +145,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   String _text(dynamic value, {String fallback = 'Not provided'}) {
-    if (value == null || '$value'.trim().isEmpty) {
+    if (value == null || '$value'.trim().isEmpty || '$value' == 'null') {
       return fallback;
     }
 
@@ -206,9 +207,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return path.startsWith('http://') || path.startsWith('https://');
   }
 
-  // Converts a server-relative upload path into a complete URL.
-  // Local files selected from the device remain local.
-  // FIX: uses _filesBaseUrl and normalizes backslashes.
   String _getFullFileUrl(String path) {
     final String cleaned = path.trim().replaceAll('\\', '/');
 
@@ -224,7 +222,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return '$_filesBaseUrl$rel';
   }
 
-  // FIX: never send a full http URL back to the server as a path.
   String? _pathForSave(dynamic v) {
     final String s = v?.toString() ?? '';
 
@@ -338,7 +335,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       bedId: _getSelectedBedId(),
       email: _student['email']?.toString(),
       address: _student['address']?.toString(),
-      // FIX: send only local/relative paths, never a full http URL.
       photoPath: _pathForSave(
         _student['photoPath'] ?? _student['photo_path'],
       ),
@@ -431,10 +427,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     return list;
   }
 
-  // FIX: reads the uploaded document's data from several possible keys,
-  // decodes JSON strings (even double-encoded), flattens nested maps/lists,
-  // and falls back to common number fields so the data shows below the
-  // document.
   List<MapEntry<String, String>> _documentDetails() {
     final List<MapEntry<String, String>> list = [];
 
@@ -449,7 +441,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       'ocr_data',
     ]);
 
-    // The API may return JSON as a string (sometimes encoded twice).
     for (int i = 0; i < 2; i++) {
       if (details is String && details.trim().isNotEmpty) {
         try {
@@ -496,7 +487,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       list.add(MapEntry('Details', details.trim()));
     }
 
-    // Fallback: common document number fields stored directly on the resident.
     if (list.isEmpty) {
       const List<String> numberKeys = [
         'documentNumber',
@@ -518,7 +508,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       }
     }
 
-    // Show document name saved in the residents table.
     final String documentName =
     '${_student['document_name'] ?? _student['documentName'] ?? ''}'
         .trim();
@@ -1001,6 +990,33 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   // ------------------------------------------------------------
+  // LOGIN CREDENTIALS SECTION
+  // ------------------------------------------------------------
+
+  Widget _buildLoginCredentialsSection() {
+    final String username = _text(_student['username']);
+    final String password = _text(_student['temporary_password']);
+
+    return _buildSection(
+      icon: Icons.lock_outline_rounded,
+      title: 'Login Credentials',
+      rows: [
+        _buildRow(
+          icon: Icons.person_outline_rounded,
+          label: 'Username',
+          value: username,
+        ),
+        _buildRow(
+          icon: Icons.key_rounded,
+          label: 'Temporary Password',
+          value: password,
+          showDivider: false,
+        ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------
   // SECTION CARD
   // ------------------------------------------------------------
 
@@ -1326,6 +1342,10 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
             child: Column(
               children: [
                 _buildProfileHeader(),
+                const SizedBox(height: 16),
+
+                // LOGIN CREDENTIALS
+                _buildLoginCredentialsSection(),
                 const SizedBox(height: 16),
 
                 // PERSONAL INFORMATION

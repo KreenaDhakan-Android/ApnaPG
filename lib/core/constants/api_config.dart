@@ -67,4 +67,15 @@ class ApiConfig {
 
   static const String deleteNotification =
       '${baseUrl}notifications/delete_notification.php';
+
+  // Resident Password Reset APIs
+  static const String forgotPassword =
+      '${baseUrl}auth/forgot_password.php';
+
+  static const String verifyResetOtp =
+      '${baseUrl}auth/verify_reset_otp.php';
+
+  static const String resetPassword =
+      '${baseUrl}auth/reset_password.php';
+
 }

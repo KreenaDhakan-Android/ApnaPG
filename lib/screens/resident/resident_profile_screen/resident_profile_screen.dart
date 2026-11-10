@@ -1,16 +1,187 @@
+
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import 'package:apna_pg/core/constants/api_config.dart';
+import 'package:apna_pg/core/network/auth_storage.dart';
 import 'package:apna_pg/screens/resident/resident_password_reset_screen/resident_password_reset_screen.dart';
 import 'package:apna_pg/screens/resident/resident_help_support_screen/resident_help_support_screen.dart';
 
-class ResidentProfileScreen extends StatelessWidget {
+class ResidentProfileScreen extends StatefulWidget {
   const ResidentProfileScreen({super.key});
 
+  @override
+  State<ResidentProfileScreen> createState() => _ResidentProfileScreenState();
+}
+
+class _ResidentProfileScreenState extends State<ResidentProfileScreen> {
   static const Color primaryBlue = Color(0xFF06498E);
   static const Color darkBlue = Color(0xFF043F84);
   static const Color backgroundColor = Color(0xFFF5F9FF);
   static const Color textColor = Color(0xFF1E3A5F);
   static const Color secondaryTextColor = Color(0xFF64748B);
   static const Color borderColor = Color(0xFFE2E8F0);
+
+  bool _isLoading = true;
+
+  String _residentName = 'Resident Name';
+  String _phone = 'Not available';
+  String _email = 'Not available';
+  String _photoPath = '';
+
+  String _pgName = 'Not available';
+  String _roomNumber = 'Not assigned';
+  String _bedNumber = 'Not assigned';
+  String _joiningDate = 'Not available';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadResidentProfile();
+  }
+
+  Future<void> _loadResidentProfile() async {
+    try {
+      final token = await AuthStorage.getToken();
+
+      if (token == null || token.isEmpty) {
+        throw Exception('Resident authentication token not found.');
+      }
+
+      final response = await http
+          .get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}residents/get_resident_dashboard.php',
+        ),
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to load resident profile.');
+      }
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Invalid server response.');
+      }
+
+      if (decoded['success'] == false) {
+        throw Exception(
+          decoded['message']?.toString() ??
+              'Unable to load resident profile.',
+        );
+      }
+
+      final data = _toMap(decoded['data']);
+      final resident = _toMap(data['resident']);
+      final pg = _toMap(data['pg']);
+      final room = _toMap(data['room']);
+      final bed = _toMap(data['bed']);
+
+      if (!mounted) return;
+
+      setState(() {
+        _residentName = _value(
+          resident['full_name'],
+          fallback: 'Resident Name',
+        );
+
+        _phone = _value(resident['phone']);
+        _email = _value(resident['email']);
+        _photoPath = _value(resident['photo_path']);
+
+        _pgName = _value(
+          pg['pg_name'],
+          fallback: 'Not available',
+        );
+
+        _roomNumber = _value(
+          room['room_number'],
+          fallback: 'Not assigned',
+        );
+
+        _bedNumber = _value(
+          room['bed_number'] ??
+              bed['bed_number'] ??
+              resident['bed_number'] ??
+              resident['bed'] ??
+              data['bed_number'] ??
+              data['bed'],
+          fallback: 'Not assigned',
+        );
+
+        _joiningDate = _formatDate(resident['joining_date']);
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Resident profile error: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Map<String, dynamic> _toMap(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
+    return {};
+  }
+
+  String _value(dynamic value, {String fallback = 'Not available'}) {
+    if (value == null || value.toString().trim().isEmpty) {
+      return fallback;
+    }
+
+    return value.toString();
+  }
+
+  String _formatDate(dynamic value) {
+    if (value == null || value.toString().trim().isEmpty) {
+      return 'Not available';
+    }
+
+    try {
+      final date = DateTime.parse(value.toString());
+
+      return '${date.day.toString().padLeft(2, '0')}-'
+          '${date.month.toString().padLeft(2, '0')}-'
+          '${date.year}';
+    } catch (_) {
+      return value.toString();
+    }
+  }
+
+  String? get _profileImageUrl {
+    if (_photoPath.isEmpty) return null;
+
+    if (_photoPath.startsWith('http://') ||
+        _photoPath.startsWith('https://')) {
+      return _photoPath;
+    }
+
+    final path = _photoPath.startsWith('/')
+        ? _photoPath.substring(1)
+        : _photoPath;
+
+    return '${ApiConfig.baseUrl}$path';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +221,10 @@ class ResidentProfileScreen extends StatelessWidget {
               const SizedBox(height: 14),
               _buildPgDetailsCard(),
               const SizedBox(height: 28),
-              _buildSectionTitle('Account Settings', 'Manage your account'),
+              _buildSectionTitle(
+                'Account Settings',
+                'Manage your account',
+              ),
               const SizedBox(height: 14),
               _buildSettingsCard(context),
               const SizedBox(height: 24),
@@ -122,7 +296,10 @@ class ResidentProfileScreen extends StatelessWidget {
               SizedBox(height: 6),
               Text(
                 'View your personal and account details.',
-                style: TextStyle(color: secondaryTextColor, fontSize: 13),
+                style: TextStyle(
+                  color: secondaryTextColor,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -179,7 +356,10 @@ class ResidentProfileScreen extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 22,
+                vertical: 26,
+              ),
               child: SizedBox(
                 width: double.infinity,
                 child: Column(
@@ -212,17 +392,32 @@ class ResidentProfileScreen extends StatelessWidget {
                             width: 2,
                           ),
                         ),
-                        child: const Icon(
-                          Icons.person_rounded,
-                          color: Colors.white,
-                          size: 48,
+                        child: ClipOval(
+                          child: _profileImageUrl != null
+                              ? Image.network(
+                            _profileImageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(
+                                Icons.person_rounded,
+                                color: Colors.white,
+                                size: 48,
+                              );
+                            },
+                          )
+                              : const Icon(
+                            Icons.person_rounded,
+                            color: Colors.white,
+                            size: 48,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Resident Name',
-                      style: TextStyle(
+                    Text(
+                      _isLoading ? 'Loading...' : _residentName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -328,24 +523,24 @@ class ResidentProfileScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
       decoration: _cardDecoration(),
-      child: const Column(
+      child: Column(
         children: [
           _ProfileInfoRow(
             icon: Icons.person_outline_rounded,
             label: 'Full Name',
-            value: 'Resident Name',
+            value: _isLoading ? 'Loading...' : _residentName,
           ),
-          _ProfileDivider(),
+          const _ProfileDivider(),
           _ProfileInfoRow(
             icon: Icons.phone_outlined,
             label: 'Mobile Number',
-            value: '+91 XXXXX XXXXX',
+            value: _isLoading ? 'Loading...' : _phone,
           ),
-          _ProfileDivider(),
+          const _ProfileDivider(),
           _ProfileInfoRow(
             icon: Icons.email_outlined,
             label: 'Email Address',
-            value: 'resident@example.com',
+            value: _isLoading ? 'Loading...' : _email,
           ),
         ],
       ),
@@ -356,30 +551,30 @@ class ResidentProfileScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
       decoration: _cardDecoration(),
-      child: const Column(
+      child: Column(
         children: [
           _ProfileInfoRow(
             icon: Icons.apartment_rounded,
             label: 'PG Name',
-            value: 'ApnaPG Residence',
+            value: _isLoading ? 'Loading...' : _pgName,
           ),
-          _ProfileDivider(),
+          const _ProfileDivider(),
           _ProfileInfoRow(
             icon: Icons.meeting_room_outlined,
             label: 'Room Number',
-            value: '101',
+            value: _isLoading ? 'Loading...' : _roomNumber,
           ),
-          _ProfileDivider(),
+          const _ProfileDivider(),
           _ProfileInfoRow(
             icon: Icons.bed_outlined,
             label: 'Bed Number',
-            value: 'Bed 1',
+            value: _isLoading ? 'Loading...' : _bedNumber,
           ),
-          _ProfileDivider(),
+          const _ProfileDivider(),
           _ProfileInfoRow(
             icon: Icons.calendar_month_outlined,
             label: 'Joining Date',
-            value: 'Not available',
+            value: _isLoading ? 'Loading...' : _joiningDate,
           ),
         ],
       ),
@@ -400,7 +595,8 @@ class ResidentProfileScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ResidentPasswordResetScreen(),
+                  builder: (context) =>
+                  const ResidentPasswordResetScreen(),
                 ),
               );
             },
@@ -414,7 +610,8 @@ class ResidentProfileScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ResidentHelpSupportScreen(),
+                  builder: (context) =>
+                  const ResidentHelpSupportScreen(),
                 ),
               );
             },
@@ -431,7 +628,10 @@ class ResidentProfileScreen extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 17,
+        vertical: 6,
+      ),
       leading: Container(
         height: 44,
         width: 44,
@@ -460,7 +660,10 @@ class ResidentProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.only(top: 4),
         child: Text(
           subtitle,
-          style: const TextStyle(color: secondaryTextColor, fontSize: 12),
+          style: const TextStyle(
+            color: secondaryTextColor,
+            fontSize: 12,
+          ),
         ),
       ),
       trailing: Container(
@@ -499,7 +702,10 @@ class ResidentProfileScreen extends StatelessWidget {
         icon: const Icon(Icons.logout_rounded),
         label: const Text(
           'Logout',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: const Color(0xFFDC2626),
@@ -524,11 +730,17 @@ class ResidentProfileScreen extends StatelessWidget {
           ),
           title: const Text(
             'Logout',
-            style: TextStyle(color: textColor, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              color: textColor,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           content: const Text(
             'Are you sure you want to logout from your account?',
-            style: TextStyle(color: secondaryTextColor, height: 1.5),
+            style: TextStyle(
+              color: secondaryTextColor,
+              height: 1.5,
+            ),
           ),
           actions: [
             TextButton(
@@ -556,7 +768,10 @@ class ResidentProfileScreen extends StatelessWidget {
     );
 
     if (shouldLogout == true && context.mounted) {
-      _showMessage(context, 'Connect logout to your authentication flow.');
+      _showMessage(
+        context,
+        'Connect logout to your authentication flow.',
+      );
     }
   }
 
@@ -661,6 +876,9 @@ class _ProfileDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Divider(height: 1, color: Color(0xFFE2E8F0));
+    return const Divider(
+      height: 1,
+      color: Color(0xFFE2E8F0),
+    );
   }
 }
