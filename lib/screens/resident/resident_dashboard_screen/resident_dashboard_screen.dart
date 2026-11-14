@@ -13,6 +13,7 @@ import 'package:apna_pg/screens/resident/resident_profile_screen/resident_profil
 import 'package:apna_pg/screens/resident/resident_help_support_screen/resident_help_support_screen.dart';
 import 'package:apna_pg/screens/resident/resident_notice_screen/resident_notice_screen.dart';
 import 'package:apna_pg/screens/resident/resident_complaint_screen/resident_complaint_screen.dart';
+import 'package:apna_pg/screens/resident/resident_notification_screen/resident_notification_screen.dart';
 
 class ResidentDashboardScreen extends StatefulWidget {
   const ResidentDashboardScreen({super.key});
@@ -39,6 +40,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
   String _pgName = 'ApnaPG Residence';
   String _pgAddress = 'Your registered PG address';
   String _roomNumber = 'Not assigned';
+  int? _pgId;
 
   @override
   void initState() {
@@ -83,6 +85,8 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
 
       final resident = data['resident'] ?? {};
       final pg = data['pg'] ?? {};
+      debugPrint('Resident PG Data: $pg');
+      debugPrint('PG ID from API: ${pg['pg_id']}');
       final room = data['room'] ?? {};
 
       if (!mounted) return;
@@ -96,6 +100,8 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
 
         _pgName =
             (pg['pg_name'] ?? 'ApnaPG Residence').toString();
+
+        _pgId = int.tryParse(pg['pg_id'].toString());
 
         final addressParts = [
           pg['address'],
@@ -362,10 +368,10 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           ),
           child: IconButton(
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Notifications will be available soon.'),
-                  behavior: SnackBarBehavior.floating,
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ResidentNotificationScreen(),
                 ),
               );
             },
@@ -894,10 +900,19 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           icon: Icons.campaign_outlined,
           accent: const Color(0xFF7C3AED),
           onTap: () {
+            if (_pgId == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('PG details are not available. Please try again.'),
+                ),
+              );
+              return;
+            }
+
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const ResidentNoticeScreen(),
+                builder: (context) => ResidentNoticeScreen(pgId: _pgId!),
               ),
             );
           },

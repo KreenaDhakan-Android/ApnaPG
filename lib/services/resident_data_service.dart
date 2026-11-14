@@ -1,3 +1,4 @@
+
 class ResidentDataService {
   ResidentDataService._();
 

@@ -1,14 +1,148 @@
-import 'package:flutter/material.dart';
 
-class ResidentRoomScreen extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:apna_pg/core/network/api_service.dart';
+
+class ResidentRoomScreen extends StatefulWidget {
   const ResidentRoomScreen({super.key});
 
+  @override
+  State<ResidentRoomScreen> createState() => _ResidentRoomScreenState();
+}
+
+class _ResidentRoomScreenState extends State<ResidentRoomScreen> {
   static const Color primaryBlue = Color(0xFF06498E);
   static const Color darkBlue = Color(0xFF043F84);
   static const Color backgroundColor = Color(0xFFF5F9FF);
   static const Color textColor = Color(0xFF1E3A5F);
   static const Color secondaryTextColor = Color(0xFF64748B);
   static const Color borderColor = Color(0xFFE2E8F0);
+
+  bool _isLoading = true;
+  bool _isAssigned = false;
+
+  String? _errorMessage;
+
+  String _pgName = '';
+  String _roomNumber = '';
+  String _bedNumber = '';
+  String _floorNumber = '';
+  int _totalBeds = 0;
+
+  List<dynamic> _beds = [];
+
+  // Dynamic facilities from API
+  List<(IconData, String)> _facilities = [];
+  List<String> _customFacilities = [];
+
+  // Predefined facility icons and names
+  static const Map<String, (IconData, String)> _facilityOptions = {
+    'wifi': (Icons.wifi_rounded, 'Wi-Fi'),
+    'food': (Icons.restaurant_rounded, 'Food'),
+    'laundry': (Icons.local_laundry_service_rounded, 'Laundry'),
+    'parking': (Icons.local_parking_rounded, 'Parking'),
+    'ac': (Icons.ac_unit_rounded, 'AC'),
+    'cctv': (Icons.videocam_rounded, 'CCTV'),
+    'housekeeping': (Icons.cleaning_services_rounded, 'Housekeeping'),
+    'power_backup': (Icons.power_rounded, 'Power Backup'),
+    'hot_water': (Icons.hot_tub_rounded, 'Hot Water'),
+    'lift': (Icons.elevator_rounded, 'Lift'),
+    'refrigerator': (Icons.kitchen_rounded, 'Refrigerator'),
+    'washing_machine': (
+    Icons.local_laundry_service_rounded,
+    'Washing Machine',
+    ),
+    'water_24x7': (Icons.water_drop_rounded, '24x7 Water'),
+    'security': (Icons.security_rounded, 'Security'),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRoomDetails();
+  }
+
+  Future<void> _loadRoomDetails() async {
+    try {
+      final response = await ApiService.getMyRoomDetails();
+
+      final data = response['data'] is Map
+          ? Map<String, dynamic>.from(response['data'])
+          : response;
+
+      final pg = data['pg'] is Map
+          ? Map<String, dynamic>.from(data['pg'])
+          : <String, dynamic>{};
+
+      final room = data['room'] is Map
+          ? Map<String, dynamic>.from(data['room'])
+          : <String, dynamic>{};
+
+      final assigned = data['assigned'] == true && room.isNotEmpty;
+
+      // Read predefined facilities from API
+      final rawFacilities = data['facilities'];
+
+      final facilitiesMap = rawFacilities is Map
+          ? Map<String, dynamic>.from(rawFacilities)
+          : <String, dynamic>{};
+
+      final selectedFacilities = <(IconData, String)>[];
+
+      facilitiesMap.forEach((key, value) {
+        final isSelected = value == true ||
+            value == 1 ||
+            value.toString().toLowerCase() == 'true' ||
+            value.toString() == '1';
+
+        if (isSelected && _facilityOptions.containsKey(key)) {
+          selectedFacilities.add(_facilityOptions[key]!);
+        }
+      });
+
+      // Read custom facilities from API
+      final rawCustomFacilities = data['custom_facilities'];
+
+      final selectedCustomFacilities = rawCustomFacilities is List
+          ? rawCustomFacilities
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList()
+          : <String>[];
+
+      if (!mounted) return;
+
+      setState(() {
+        _isAssigned = assigned;
+
+        _facilities = selectedFacilities;
+        _customFacilities = selectedCustomFacilities;
+
+        if (assigned) {
+          _pgName = pg['pg_name']?.toString() ?? 'Not available';
+          _roomNumber = room['room_number']?.toString() ?? 'Not available';
+          _bedNumber =
+              room['assigned_bed_number']?.toString() ?? 'Not available';
+          _floorNumber =
+              room['floor_number']?.toString() ?? 'Not available';
+
+          _totalBeds =
+              int.tryParse(room['total_beds']?.toString() ?? '0') ?? 0;
+
+          _beds = data['beds'] is List ? data['beds'] : [];
+        }
+
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
 
   // SOFT FADE + SLIDE-UP ENTRANCE FOR EACH SECTION (VISUAL ONLY)
   Widget _animated({required int order, required Widget child}) {
@@ -31,6 +165,82 @@ class ResidentRoomScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(
+          color: primaryBlue,
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                color: Colors.red,
+                size: 45,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: textColor),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    _isLoading = true;
+                    _errorMessage = null;
+                  });
+                  _loadRoomDetails();
+                },
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (!_isAssigned) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.bed_outlined,
+                color: primaryBlue,
+                size: 55,
+              ),
+              SizedBox(height: 14),
+              Text(
+                'No Room Assigned Yet',
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Your room details will appear here once a room is assigned.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: secondaryTextColor),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -274,7 +484,6 @@ class ResidentRoomScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(26),
         child: Stack(
           children: [
-            // Decorative translucent circles.
             Positioned(
               right: -36,
               top: -42,
@@ -343,7 +552,7 @@ class ResidentRoomScreen extends StatelessWidget {
                             ),
                             SizedBox(width: 5),
                             Text(
-                              'Active Stay',
+                              'Room Assigned',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 12,
@@ -356,9 +565,9 @@ class ResidentRoomScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  const Text(
-                    'Room 101',
-                    style: TextStyle(
+                  Text(
+                    'Room $_roomNumber',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 30,
                       fontWeight: FontWeight.w900,
@@ -367,7 +576,7 @@ class ResidentRoomScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'ApnaPG Residence',
+                    _pgName,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.8),
                       fontSize: 14,
@@ -381,13 +590,13 @@ class ResidentRoomScreen extends StatelessWidget {
                       _roomSummaryItem(
                         Icons.bedroom_parent_outlined,
                         'Bed Number',
-                        'Bed 1',
+                        'Bed $_bedNumber',
                       ),
                       const SizedBox(width: 24),
                       _roomSummaryItem(
                         Icons.people_outline_rounded,
                         'Room Capacity',
-                        '3 Residents',
+                        '$_totalBeds Beds',
                       ),
                     ],
                   ),
@@ -515,37 +724,37 @@ class ResidentRoomScreen extends StatelessWidget {
           _informationRow(
             Icons.apartment_rounded,
             'PG Name',
-            'ApnaPG Residence',
+            _pgName,
           ),
           _buildDivider(),
           _informationRow(
             Icons.meeting_room_outlined,
             'Room Number',
-            '101',
+            _roomNumber,
           ),
           _buildDivider(),
           _informationRow(
             Icons.bed_outlined,
             'Bed Number',
-            'Bed 1',
+            'Bed $_bedNumber',
           ),
           _buildDivider(),
           _informationRow(
             Icons.people_outline_rounded,
             'Room Capacity',
-            '3 Residents',
+            '$_totalBeds Beds',
           ),
           _buildDivider(),
           _informationRow(
             Icons.stairs_rounded,
             'Floor',
-            'First Floor',
+            _floorNumber,
           ),
           _buildDivider(),
           _informationRow(
             Icons.check_circle_outline_rounded,
-            'Stay Status',
-            'Currently Staying',
+            'Room Status',
+            'Assigned',
             valueColor: const Color(0xFF15803D),
           ),
         ],
@@ -619,14 +828,8 @@ class ResidentRoomScreen extends StatelessWidget {
   }
 
   Widget _buildFacilitiesCard() {
-    final facilities = [
-      (Icons.wifi_rounded, 'Wi-Fi'),
-      (Icons.bed_rounded, 'Bed'),
-      (Icons.door_sliding_outlined, 'Wardrobe'),
-      (Icons.air_rounded, 'Fan'),
-      (Icons.desk_rounded, 'Study Table'),
-      (Icons.shower_outlined, 'Attached Bathroom'),
-    ];
+    final hasFacilities =
+        _facilities.isNotEmpty || _customFacilities.isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -642,68 +845,108 @@ class ResidentRoomScreen extends StatelessWidget {
           ),
         ],
       ),
-      child: Wrap(
+      child: !hasFacilities
+          ? const Center(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'No facilities have been added yet.',
+            style: TextStyle(
+              color: secondaryTextColor,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      )
+          : Wrap(
         spacing: 12,
         runSpacing: 14,
-        children: facilities.map((facility) {
-          return Container(
-            width: 140,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 11,
-              vertical: 14,
-            ),
+        children: [
+          ..._facilities.map((facility) {
+            return _buildFacilityTile(
+              facility.$1,
+              facility.$2,
+            );
+          }),
+          ..._customFacilities.map((facility) {
+            return _buildFacilityTile(
+              Icons.star_outline_rounded,
+              facility,
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFacilityTile(IconData icon, String title) {
+    return Container(
+      width: 140,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 11,
+        vertical: 14,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFFF3FAFF),
+            Color(0xFFE9F3FF),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: primaryBlue.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFF3FAFF), Color(0xFFE9F3FF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: primaryBlue.withValues(alpha: 0.08),
-              ),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: primaryBlue.withValues(alpha: 0.10),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    facility.$1,
-                    color: primaryBlue,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  facility.$2,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: textColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: primaryBlue.withValues(alpha: 0.10),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
-          );
-        }).toList(),
+            child: Icon(
+              icon,
+              color: primaryBlue,
+              size: 24,
+            ),
+          ),
+          const SizedBox(height: 9),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: textColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildRoommatesCard() {
+    final occupiedBeds = _beds.where((bed) {
+      if (bed is! Map) return false;
+
+      final bedNumber = bed['bed_number']?.toString();
+      final status = bed['status']?.toString().toLowerCase();
+
+      return status == 'occupied' && bedNumber != _bedNumber;
+    }).toList();
+
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
@@ -718,14 +961,24 @@ class ResidentRoomScreen extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          _roommateRow('Roommate 1', 'Bed 2'),
-          const SizedBox(height: 16),
-          const Divider(color: borderColor, height: 1),
-          const SizedBox(height: 16),
-          _roommateRow('Roommate 2', 'Bed 3'),
-        ],
+      child: occupiedBeds.isEmpty
+          ? const Text(
+        'No other occupied beds in your room.',
+        style: TextStyle(
+          color: secondaryTextColor,
+          fontSize: 13,
+        ),
+      )
+          : Column(
+        children: occupiedBeds.map((bed) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _roommateRow(
+              'Occupied Bed',
+              'Bed ${bed['bed_number']}',
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -798,7 +1051,7 @@ class ResidentRoomScreen extends StatelessWidget {
             ),
           ),
           child: const Text(
-            'Active',
+            'Occupied',
             style: TextStyle(
               color: Color(0xFF15803D),
               fontSize: 11,

@@ -1009,6 +1009,7 @@ class ApiService {
   }
 
   // Submit payment request (Resident)
+  // Submit payment request (Resident)
   static Future<Map<String, dynamic>> submitPaymentRequest({
     required int pgId,
     required String paymentType,
@@ -1026,24 +1027,40 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http
-          .post(
+      // MultipartRequest sets its own Content-Type with the boundary.
+      headers.remove('Content-Type');
+
+      final request = http.MultipartRequest(
+        'POST',
         Uri.parse(
           '${ApiConfig.baseUrl}payments/submit_payment_request.php',
         ),
-        headers: headers,
-        body: jsonEncode({
-          'pg_id': pgId,
-          'payment_type': paymentType,
-          'amount': amount,
-          'payment_method': paymentMethod,
-          'payment_date': paymentDate,
-          'reference_number': referenceNumber,
-          'billing_month': billingMonth,
-          'proof_path': proofPath,
-        }),
-      )
-          .timeout(const Duration(seconds: 15));
+      );
+
+      request.headers.addAll(headers);
+
+      request.fields.addAll({
+        'pg_id': pgId.toString(),
+        'payment_type': paymentType,
+        'amount': amount,
+        'payment_method': paymentMethod,
+        'payment_date': paymentDate,
+        'reference_number': referenceNumber,
+        'billing_month': billingMonth,
+      });
+
+      // Upload the screenshot file itself (field name must be "proof").
+      if (proofPath.isNotEmpty && await File(proofPath).exists()) {
+        request.files.add(
+          await http.MultipartFile.fromPath('proof', proofPath),
+        );
+      }
+
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 60),
+      );
+
+      final response = await http.Response.fromStream(streamedResponse);
 
       final decoded = jsonDecode(response.body);
 
@@ -2040,6 +2057,173 @@ class ApiService {
       throw Exception(decoded['message'] ?? 'Password reset failed');
     } on FormatException {
       throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+// RESIDENT CHANGE PASSWORD
+  static Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        return {
+          'success': false,
+          'message': 'Please login again.',
+        };
+      }
+
+      final response = await http
+          .post(
+        Uri.parse(ApiConfig.changePassword),
+        headers: headers,
+        body: jsonEncode({
+          'current_password': currentPassword,
+          'new_password': newPassword,
+          'confirm_password': confirmPassword,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final responseData = jsonDecode(response.body);
+
+      if (responseData is Map<String, dynamic>) {
+        return responseData;
+      }
+
+      return {
+        'success': false,
+        'message': 'Invalid server response.',
+      };
+    } on SocketException {
+      return {
+        'success': false,
+        'message': 'No internet connection.',
+      };
+    } on FormatException {
+      return {
+        'success': false,
+        'message': 'Invalid server response.',
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Something went wrong: $e',
+      };
+    }
+  }
+
+  // Get room details of the logged-in resident
+  static Future<Map<String, dynamic>> getMyRoomDetails() async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}residents/get_my_room_details.php',
+        ),
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to fetch room details',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+
+  // Get payment summary of the logged-in resident
+  static Future<Map<String, dynamic>> getMyPaymentSummary({
+    required String billingMonth,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final uri = Uri.parse(
+        '${ApiConfig.baseUrl}residents/get_my_payment_summary.php',
+      ).replace(
+        queryParameters: {
+          'billing_month': billingMonth,
+        },
+      );
+
+      final response = await http.get(
+        uri,
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to fetch payment summary',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Get Published Notices for Resident or Warden
+  static Future<Map<String, dynamic>> getPublishedNotices({
+    required int pgId,
+  }) async {
+    try {
+      final response = await http
+          .get(
+        Uri.parse('${ApiConfig.getPublishedNotices}?pg_id=$pgId'),
+        headers: await getAuthHeaders(),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        return data;
+      }
+
+      throw Exception(
+        data['message'] ?? 'Failed to fetch published notices',
+      );
     } catch (e) {
       rethrow;
     }

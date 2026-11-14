@@ -573,6 +573,94 @@ class _PaymentScreenState extends State<PaymentScreen> {
         .toString();
   }
 
+  // SHOW THE PAYMENT SCREENSHOT UPLOADED BY THE RESIDENT.
+  // SHOW THE PAYMENT SCREENSHOT UPLOADED BY THE RESIDENT.
+  Future<void> _showPaymentProof(String imageUrl) async {
+    if (imageUrl.isEmpty) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final double maxHeight = MediaQuery.of(dialogContext).size.height * 0.85;
+
+        return Dialog(
+          backgroundColor: AppColors.white,
+          insetPadding: const EdgeInsets.all(20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Payment Screenshot',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: InteractiveViewer(
+                        minScale: 1,
+                        maxScale: 4,
+                        child: Image.network(
+                          imageUrl,
+                          width: double.infinity,
+                          fit: BoxFit.contain,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return const SizedBox(
+                              height: 220,
+                              child: Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return const SizedBox(
+                              height: 180,
+                              child: Center(
+                                child: Text(
+                                  'Unable to load payment screenshot.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   int? _toInt(dynamic value) {
     if (value is int) return value;
     if (value is num) return value.toInt();
@@ -902,9 +990,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
             'month': month,
             'status': status,
             'createdBy': payment['created_by'] ?? '',
-            'proofUrl':
-            (payment['proof_path'] ?? payment['proofUrl'] ?? '')
-                .toString(),
+            'proofUrl': _buildPhotoUrl(
+              payment['proof_path'] ?? payment['proofUrl'],
+            ),
             'rejectReason':
             (payment['reject_reason'] ?? payment['rejectReason'] ?? '')
                 .toString(),
@@ -3452,6 +3540,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     (entry['transactionReference'] ?? '').toString();
     final String date = (entry['date'] ?? '').toString();
     final String month = (entry['month'] ?? '').toString();
+    final String proofUrl = (entry['proofUrl'] ?? '').toString();
     final int amount = _readAmount(entry, ['amount']);
 
     final String details = [
@@ -3528,6 +3617,25 @@ class _PaymentScreenState extends State<PaymentScreen> {
               color: AppColors.textSecondary,
             ),
           ),
+          if (proofUrl.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _showPaymentProof(proofUrl),
+                icon: const Icon(Icons.image_outlined, size: 18),
+                label: const Text('View Payment Screenshot'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primaryBlue,
+                  side: const BorderSide(color: AppColors.primaryBlue),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [

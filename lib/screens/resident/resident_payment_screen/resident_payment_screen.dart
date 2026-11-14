@@ -1,22 +1,24 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
 
 class ResidentPaymentScreen extends StatefulWidget {
-  // INDEX OF THE LOGGED-IN RESIDENT IN ResidentDataService.residents.
-  // PASS THE REAL INDEX WHEN OPENING THIS SCREEN.
   const ResidentPaymentScreen({super.key, this.residentIndex = 0});
 
   final int residentIndex;
 
   @override
-  State<ResidentPaymentScreen> createState() => _ResidentPaymentScreenState();
+  State<ResidentPaymentScreen> createState() =>
+      _ResidentPaymentScreenState();
 }
 
 class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
-  // COLORS COME FROM AppColors SO A THEME CHANGE UPDATES BOTH SCREENS.
   static const Color primaryBlue = AppColors.primaryBlue;
   static const Color darkBlue = Color(0xFF043F84);
   static const Color backgroundColor = AppColors.background;
@@ -43,7 +45,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     'December',
   ];
 
-  // SAME METHODS AS THE OWNER SCREEN.
   static const List<String> _paymentMethods = [
     'Cash',
     'UPI',
@@ -52,17 +53,329 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     'Other',
   ];
 
-  // HOW MANY MONTHS AHEAD THE RESIDENT CAN OPEN (FOR ADVANCE PAYMENTS).
   static const int _advanceMonths = 3;
 
-  // MONTH CURRENTLY SHOWN (FORMAT: yyyy-MM).
+  final ImagePicker _imagePicker = ImagePicker();
+
   String _selectedMonth = _monthKey(DateTime.now());
+
+  Map<String, dynamic>? _paymentResident;
+  bool _isLoading = true;
+  String? _loadError;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPaymentSummary();
+  }
+
+  // ---------------------------------------------------------------------------
+  // PAYMENT SCREENSHOT PICKER
+  // ---------------------------------------------------------------------------
+
+  Future<XFile?> _pickPaymentProof() async {
+    try {
+      return await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+    } catch (e) {
+      if (!mounted) return null;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to select image: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // API INTEGRATION
+  // ---------------------------------------------------------------------------
+
+  Future<void> _loadPaymentSummary() async {
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+
+    try {
+      final response = await ApiService.getMyPaymentSummary(
+        billingMonth: _selectedMonth,
+      );
+
+      if (!mounted) return;
+
+      final dynamic rawData = response['data'];
+
+      if (response['success'] != true || rawData is! Map) {
+        throw Exception(
+          response['message'] ?? 'Unable to load payment details.',
+        );
+      }
+
+      final Map<String, dynamic> data =
+      Map<String, dynamic>.from(rawData);
+
+      final dynamic rawResident = data['resident'];
+
+      if (rawResident is! Map) {
+        throw Exception('Resident details were not found.');
+      }
+
+      final Map<String, dynamic> apiResident =
+      Map<String, dynamic>.from(rawResident);
+
+      final dynamic rawRent = data['rent'];
+      final dynamic rawDeposit = data['security_deposit'];
+      final dynamic rawHistory = data['payment_history'];
+
+      final Map<String, dynamic> rent = rawRent is Map
+          ? Map<String, dynamic>.from(rawRent)
+          : {};
+
+      final Map<String, dynamic> deposit = rawDeposit is Map
+          ? Map<String, dynamic>.from(rawDeposit)
+          : {};
+
+      // Preserve locally available owner payment details, if present.
+      final Map<String, dynamic> resident = {};
+
+      final int index = widget.residentIndex;
+
+      if (index >= 0 && index < ResidentDataService.residents.length) {
+        resident.addAll(ResidentDataService.residents[index]);
+      }
+
+      // API values take priority over local values.
+      resident.addAll(apiResident);
+
+      resident['pgId'] = apiResident['pg_id'] ?? apiResident['pgId'];
+
+      resident['name'] =
+          apiResident['full_name'] ?? apiResident['name'] ?? '';
+
+      resident['rent'] = rent['monthly_rent'] ?? 0;
+      resident['monthlyRent'] = rent['monthly_rent'] ?? 0;
+
+      resident['rentPaidByMonth'] = {
+        _selectedMonth: rent['paid'] ?? 0,
+      };
+
+      resident['deposit'] = deposit['total_amount'] ?? 0;
+      resident['depositAmount'] = deposit['total_amount'] ?? 0;
+      resident['depositPaid'] = deposit['paid'] ?? 0;
+
+      // Convert database payment history into the format used by this screen.
+      final List<Map<String, dynamic>> history = [];
+
+      if (rawHistory is List) {
+        for (final dynamic item in rawHistory) {
+          if (item is! Map) continue;
+
+          final Map<String, dynamic> payment =
+          Map<String, dynamic>.from(item);
+
+          final String paymentType =
+          (payment['payment_type'] ?? '').toString();
+
+          final String paymentMethod =
+          (payment['payment_method'] ?? '').toString();
+
+          final String databaseStatus =
+          (payment['status'] ?? 'pending').toString();
+
+          String displayType;
+
+          switch (paymentType) {
+            case 'rent':
+              displayType = 'Rent';
+              break;
+            case 'security_deposit':
+              displayType = 'Deposit';
+              break;
+            default:
+              displayType = 'Other';
+          }
+
+          String displayMethod;
+
+          switch (paymentMethod) {
+            case 'bank_transfer':
+              displayMethod = 'Bank Transfer';
+              break;
+            case 'upi':
+              displayMethod = 'UPI';
+              break;
+            case 'cash':
+              displayMethod = 'Cash';
+              break;
+            case 'card':
+              displayMethod = 'Card';
+              break;
+            default:
+              displayMethod = 'Other';
+          }
+
+          final String displayStatus =
+          databaseStatus == 'paid' ? 'confirmed' : databaseStatus;
+
+          String formattedDate =
+          (payment['payment_date'] ?? '').toString();
+
+          final DateTime? parsedDate =
+          DateTime.tryParse(formattedDate);
+
+          if (parsedDate != null) {
+            formattedDate = _formatDate(parsedDate);
+          }
+
+          history.add({
+            'id': (payment['id'] ?? '').toString(),
+            'type': displayType,
+            'amount': payment['amount'] ?? 0,
+            'method': displayMethod,
+            'transactionReference':
+            payment['reference_number'] ?? '',
+            'date': formattedDate,
+            'month': payment['billing_month'] ?? '',
+            'status': displayStatus,
+            'rejectReason': payment['reject_reason'] ?? '',
+          });
+        }
+      }
+
+      resident['paymentHistory'] = history;
+
+      if (!mounted) return;
+
+      setState(() {
+        _paymentResident = resident;
+        _isLoading = false;
+        _loadError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _loadError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _submitPayment({
+    required Map<String, dynamic> result,
+    required String paymentMonth,
+    required DateTime selectedDate,
+  }) async {
+    if (_isSubmitting) return;
+
+    final dynamic rawPgId =
+        _paymentResident?['pg_id'] ?? _paymentResident?['pgId'];
+
+    final int? pgId = int.tryParse(rawPgId?.toString() ?? '');
+
+    if (pgId == null || pgId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'PG ID is missing. Please contact your PG owner.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final String selectedType = result['type'].toString();
+
+    final String paymentType =
+    selectedType == 'Rent' ? 'rent' : 'security_deposit';
+
+    final String selectedMethod = result['method'].toString();
+
+    final String paymentMethod =
+    selectedMethod.toLowerCase().replaceAll(' ', '_');
+
+    final String paymentDate =
+        '${selectedDate.year}-'
+        '${selectedDate.month.toString().padLeft(2, '0')}-'
+        '${selectedDate.day.toString().padLeft(2, '0')}';
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final response = await ApiService.submitPaymentRequest(
+        pgId: pgId,
+        paymentType: paymentType,
+        amount: result['amount'].toString(),
+        paymentMethod: paymentMethod,
+        paymentDate: paymentDate,
+        referenceNumber: result['reference'].toString(),
+        billingMonth: paymentType == 'rent' ? paymentMonth : '',
+        proofPath: result['proofPath']?.toString() ?? '',
+      );
+
+      if (!mounted) return;
+
+      if (response['success'] == true) {
+        await _loadPaymentSummary();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Payment sent. Waiting for the owner to verify it.',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              response['message']?.toString() ??
+                  'Unable to submit payment.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // STYLE HELPERS
   // ---------------------------------------------------------------------------
 
-  // SOFT SHADOW SHARED BY ALL WHITE CARDS
   List<BoxShadow> get _cardShadow => [
     BoxShadow(
       color: primaryBlue.withValues(alpha: 0.07),
@@ -97,7 +410,9 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
   String _maxMonthKey() {
     final DateTime now = DateTime.now();
 
-    return _monthKey(DateTime(now.year, now.month + _advanceMonths));
+    return _monthKey(
+      DateTime(now.year, now.month + _advanceMonths),
+    );
   }
 
   String _monthLabel(String key) {
@@ -115,7 +430,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
 
     final String newKey = _monthKey(DateTime(year, month + delta));
 
-    // DO NOT ALLOW MONTHS BEFORE JOINING OR BEYOND THE ADVANCE LIMIT.
     if (newKey.compareTo(_maxMonthKey()) > 0) return;
 
     final Map<String, dynamic>? resident = _resident;
@@ -130,6 +444,8 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     setState(() {
       _selectedMonth = newKey;
     });
+
+    _loadPaymentSummary();
   }
 
   String _formatDate(DateTime date) {
@@ -154,23 +470,17 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
   }
 
   String _formatAmount(int amount) {
-    return '₹${amount.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match.group(1)},')}';
+    return '₹${amount.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+          (match) => '${match.group(1)},',
+    )}';
   }
 
   // ---------------------------------------------------------------------------
-  // SHARED RESIDENT DATA (SAME RECORD THE OWNER SCREEN USES)
+  // RESIDENT DATA
   // ---------------------------------------------------------------------------
 
-  // THE LOGGED-IN RESIDENT RECORD
-  Map<String, dynamic>? get _resident {
-    final int index = widget.residentIndex;
-
-    if (index < 0 || index >= ResidentDataService.residents.length) {
-      return null;
-    }
-
-    return ResidentDataService.residents[index];
-  }
+  Map<String, dynamic>? get _resident => _paymentResident;
 
   int _readAmount(Map<String, dynamic> data, List<String> keys) {
     for (final key in keys) {
@@ -181,12 +491,16 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       }
 
       if (value != null) {
-        final parsed = int.tryParse(
-          value.toString().replaceAll(',', '').replaceAll('₹', '').trim(),
+        final parsed = double.tryParse(
+          value
+              .toString()
+              .replaceAll(',', '')
+              .replaceAll('₹', '')
+              .trim(),
         );
 
         if (parsed != null) {
-          return parsed;
+          return parsed.toInt();
         }
       }
     }
@@ -194,7 +508,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     return 0;
   }
 
-  // MONTH (yyyy-MM) IN WHICH THE RESIDENT JOINED THE PG
   String? _joinedMonth(Map<String, dynamic> resident) {
     const List<String> joinKeys = [
       'joiningDate',
@@ -240,7 +553,9 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
         final int? third = int.tryParse(parts[2].trim());
 
         if (first != null && second != null && third != null) {
-          final int year = parts[0].trim().length == 4 ? first : third;
+          final int year =
+          parts[0].trim().length == 4 ? first : third;
+
           final int month = second;
 
           if (month >= 1 && month <= 12) {
@@ -253,8 +568,10 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     return null;
   }
 
-  // RENT FOR A MONTH (FROZEN ONCE THE OWNER SAVED A PAYMENT FOR THAT MONTH)
-  int _rentForMonth(Map<String, dynamic> resident, String monthKey) {
+  int _rentForMonth(
+      Map<String, dynamic> resident,
+      String monthKey,
+      ) {
     final dynamic byMonth = resident['rentByMonth'];
 
     if (byMonth is Map && byMonth[monthKey] != null) {
@@ -266,24 +583,33 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       if (saved > 0) return saved;
     }
 
-    return _readAmount(resident, ['rent', 'monthlyRent', 'rentAmount']);
+    return _readAmount(
+      resident,
+      ['rent', 'monthlyRent', 'rentAmount'],
+    );
   }
 
-  // RENT PAID FOR A MONTH (CONFIRMED PAYMENTS ONLY)
-  int _readRentPaid(Map<String, dynamic> resident, String monthKey) {
+  int _readRentPaid(
+      Map<String, dynamic> resident,
+      String monthKey,
+      ) {
     final dynamic byMonth = resident['rentPaidByMonth'];
 
     if (byMonth is Map && byMonth.isNotEmpty) {
-      return _readAmount(Map<String, dynamic>.from(byMonth), [monthKey]);
+      return _readAmount(
+        Map<String, dynamic>.from(byMonth),
+        [monthKey],
+      );
     }
 
     if (monthKey != _monthKey(DateTime.now())) return 0;
 
-    return _readAmount(resident, ['rentPaid', 'paidRent', 'paidAmount']);
+    return _readAmount(
+      resident,
+      ['rentPaid', 'paidRent', 'paidAmount'],
+    );
   }
 
-  // DEPOSIT IS ONE-TIME: SHOWN IN THE JOINING MONTH AND, WHILE UNPAID, IN THE
-  // CURRENT MONTH.
   bool _depositApplies(
       Map<String, dynamic> resident,
       String monthKey,
@@ -292,11 +618,13 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       ) {
     if (deposit <= 0) return false;
 
-    final String joined = _joinedMonth(resident) ?? _monthKey(DateTime.now());
+    final String joined =
+        _joinedMonth(resident) ?? _monthKey(DateTime.now());
 
     if (monthKey == joined) return true;
 
-    return monthKey == _monthKey(DateTime.now()) && depositPaid < deposit;
+    return monthKey == _monthKey(DateTime.now()) &&
+        depositPaid < deposit;
   }
 
   int _readDueDay(Map<String, dynamic> resident) {
@@ -305,7 +633,10 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     return day >= 1 && day <= 28 ? day : 5;
   }
 
-  bool _isOverdue(Map<String, dynamic> resident, String monthKey) {
+  bool _isOverdue(
+      Map<String, dynamic> resident,
+      String monthKey,
+      ) {
     final DateTime now = DateTime.now();
     final int compare = monthKey.compareTo(_monthKey(now));
 
@@ -315,10 +646,10 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     return now.day > _readDueDay(resident);
   }
 
-  // PAYMENT HISTORY (SAME FORMAT AS THE OWNER SCREEN)
-  List<Map<String, dynamic>> _readHistory(Map<String, dynamic> resident) {
+  List<Map<String, dynamic>> _readHistory(
+      Map<String, dynamic> resident,
+      ) {
     final List<Map<String, dynamic>> history = [];
-
     final dynamic raw = resident['paymentHistory'];
 
     if (raw is List) {
@@ -326,10 +657,12 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
         final dynamic item = raw[i];
 
         if (item is Map) {
-          final Map<String, dynamic> entry = Map<String, dynamic>.from(item);
+          final Map<String, dynamic> entry =
+          Map<String, dynamic>.from(item);
 
           entry['id'] = (entry['id'] ?? 'legacy_$i').toString();
-          entry['status'] = (entry['status'] ?? 'confirmed').toString();
+          entry['status'] =
+              (entry['status'] ?? 'confirmed').toString();
 
           history.add(entry);
         }
@@ -339,19 +672,21 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     return history;
   }
 
-  // AMOUNTS FOR A MONTH (ONLY CONFIRMED PAYMENTS COUNT AS PAID)
-  Map<String, int> _getAmounts(Map<String, dynamic> resident, String month) {
+  Map<String, int> _getAmounts(
+      Map<String, dynamic> resident,
+      String month,
+      ) {
     final int rent = _rentForMonth(resident, month);
 
-    final int fullDeposit = _readAmount(resident, [
-      'deposit',
-      'depositAmount',
-    ]);
+    final int fullDeposit = _readAmount(
+      resident,
+      ['deposit', 'depositAmount'],
+    );
 
-    final int fullDepositPaid = _readAmount(resident, [
-      'depositPaid',
-      'paidDeposit',
-    ]);
+    final int fullDepositPaid = _readAmount(
+      resident,
+      ['depositPaid', 'paidDeposit'],
+    );
 
     final bool depositApplies = _depositApplies(
       resident,
@@ -378,14 +713,15 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       'fullDeposit': fullDeposit,
       'fullDepositPaid': fullDepositPaid,
       'fullDepositDue':
-      fullDeposit > fullDepositPaid ? fullDeposit - fullDepositPaid : 0,
+      fullDeposit > fullDepositPaid
+          ? fullDeposit - fullDepositPaid
+          : 0,
       'total': total,
       'totalPaid': totalPaid,
       'due': total > totalPaid ? total - totalPaid : 0,
     };
   }
 
-  // TOTAL OF THE PAYMENTS THE RESIDENT SENT THAT THE OWNER HAS NOT CHECKED YET
   int _pendingSum(
       Map<String, dynamic> resident,
       String type, {
@@ -396,7 +732,11 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     for (final Map<String, dynamic> entry in _readHistory(resident)) {
       if (entry['status'] != 'pending') continue;
       if ((entry['type'] ?? 'Rent').toString() != type) continue;
-      if (month != null && (entry['month'] ?? '').toString() != month) continue;
+
+      if (month != null &&
+          (entry['month'] ?? '').toString() != month) {
+        continue;
+      }
 
       sum += _readAmount(entry, ['amount']);
     }
@@ -404,24 +744,26 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     return sum;
   }
 
-  // HOW MUCH THE RESIDENT CAN STILL SUBMIT (DUE MINUS ALREADY-SENT REQUESTS)
-  int _payable(Map<String, dynamic> resident, String type, String month) {
+  int _payable(
+      Map<String, dynamic> resident,
+      String type,
+      String month,
+      ) {
     final Map<String, int> amounts = _getAmounts(resident, month);
 
     if (type == 'Rent') {
       final int left =
-          amounts['rentDue']! - _pendingSum(resident, 'Rent', month: month);
+          amounts['rentDue']! -
+              _pendingSum(resident, 'Rent', month: month);
 
       return left > 0 ? left : 0;
     }
 
-    final int left = amounts['fullDepositDue']! - _pendingSum(resident, 'Deposit');
+    final int left =
+        amounts['fullDepositDue']! -
+            _pendingSum(resident, 'Deposit');
 
     return left > 0 ? left : 0;
-  }
-
-  String _newPaymentId() {
-    return 'p${DateTime.now().microsecondsSinceEpoch}';
   }
 
   // ---------------------------------------------------------------------------
@@ -454,45 +796,99 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
               const SizedBox(height: 28),
               _buildWelcomeSection(),
               const SizedBox(height: 22),
-              if (resident == null)
-                _buildNoRecordCard()
-              else ...[
-                _buildMonthSelector(),
-                const SizedBox(height: 16),
-                _buildOutstandingCard(resident),
-                const SizedBox(height: 14),
-                _buildPayButton(resident),
-                const SizedBox(height: 26),
-                _buildSectionTitle(
-                  'Payment Overview',
-                  'Your rent summary for ${_monthLabel(_selectedMonth)}',
-                ),
-                const SizedBox(height: 14),
-                _buildPaymentOverview(resident),
-                if (_getAmounts(resident, _selectedMonth)['fullDeposit']! >
-                    0 ||
-                    _depositEntries(resident).isNotEmpty) ...[
-                  const SizedBox(height: 28),
-                  _buildSectionTitle(
-                    'Security Deposit',
-                    'One-time payment, separate from monthly rent',
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(40),
+                    child: CircularProgressIndicator(
+                      color: primaryBlue,
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  _buildDepositSection(resident),
-                ],
-                const SizedBox(height: 28),
-                _buildSectionTitle(
-                  'Payment History',
-                  'Rent payments for ${_monthLabel(_selectedMonth)}',
-                ),
-                const SizedBox(height: 14),
-                _buildPaymentHistory(resident),
-              ],
+                )
+              else if (_loadError != null)
+                _buildErrorCard()
+              else if (resident == null)
+                  _buildNoRecordCard()
+                else ...[
+                    _buildMonthSelector(),
+                    const SizedBox(height: 16),
+                    _buildOutstandingCard(resident),
+                    const SizedBox(height: 14),
+                    _buildPayButton(resident),
+                    const SizedBox(height: 26),
+                    _buildSectionTitle(
+                      'Payment Overview',
+                      'Your rent summary for ${_monthLabel(_selectedMonth)}',
+                    ),
+                    const SizedBox(height: 14),
+                    _buildPaymentOverview(resident),
+                    if (_getAmounts(
+                      resident,
+                      _selectedMonth,
+                    )['fullDeposit']! >
+                        0 ||
+                        _depositEntries(resident).isNotEmpty) ...[
+                      const SizedBox(height: 28),
+                      _buildSectionTitle(
+                        'Security Deposit',
+                        'One-time payment, separate from monthly rent',
+                      ),
+                      const SizedBox(height: 14),
+                      _buildDepositSection(resident),
+                    ],
+                    const SizedBox(height: 28),
+                    _buildSectionTitle(
+                      'Payment History',
+                      'Rent payments for ${_monthLabel(_selectedMonth)}',
+                    ),
+                    const SizedBox(height: 14),
+                    _buildPaymentHistory(resident),
+                  ],
               const SizedBox(height: 24),
               _buildHelpCard(),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildErrorCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+        boxShadow: _cardShadow,
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: _redColor,
+            size: 36,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _loadError ?? 'Unable to load payment details.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              color: secondaryTextColor,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton(
+            onPressed: _loadPaymentSummary,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
@@ -577,7 +973,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  // SHOWN WHEN THE LOGGED-IN RESIDENT RECORD CANNOT BE FOUND
   Widget _buildNoRecordCard() {
     return Container(
       width: double.infinity,
@@ -623,7 +1018,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  // MONTH SELECTOR
   Widget _buildMonthSelector() {
     final bool isLastMonth = _selectedMonth == _maxMonthKey();
 
@@ -679,7 +1073,8 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
   }
 
   Widget _buildOutstandingCard(Map<String, dynamic> resident) {
-    final Map<String, int> amounts = _getAmounts(resident, _selectedMonth);
+    final Map<String, int> amounts =
+    _getAmounts(resident, _selectedMonth);
 
     final int due = amounts['due']!;
     final int total = amounts['total']!;
@@ -701,7 +1096,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
         ? 'Partial'
         : 'Unpaid';
 
-    // STATUS DOT COLOR
     final Color statusDot = status == 'Paid'
         ? const Color(0xFF4ADE80)
         : status == 'Pending verification'
@@ -739,7 +1133,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
         borderRadius: BorderRadius.circular(26),
         child: Stack(
           children: [
-            // DECORATIVE CIRCLES
             Positioned(
               top: -40,
               right: -30,
@@ -821,10 +1214,10 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 7,
-                        backgroundColor: Colors.white.withValues(alpha: 0.18),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Colors.white,
-                        ),
+                        backgroundColor:
+                        Colors.white.withValues(alpha: 0.18),
+                        valueColor:
+                        const AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -903,12 +1296,15 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  // "I'VE PAID" BUTTON
   Widget _buildPayButton(Map<String, dynamic> resident) {
-    final int rentPayable = _payable(resident, 'Rent', _selectedMonth);
-    final int depositPayable = _payable(resident, 'Deposit', _selectedMonth);
+    final int rentPayable =
+    _payable(resident, 'Rent', _selectedMonth);
 
-    final bool canPay = rentPayable > 0 || depositPayable > 0;
+    final int depositPayable =
+    _payable(resident, 'Deposit', _selectedMonth);
+
+    final bool canPay =
+        rentPayable > 0 || depositPayable > 0;
 
     final bool hasPending = _readHistory(resident).any(
           (entry) => entry['status'] == 'pending',
@@ -929,17 +1325,35 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
             : null,
       ),
       child: ElevatedButton.icon(
-        onPressed: canPay ? () => _showPayDialog(resident) : null,
-        icon: Icon(
-          canPay ? Icons.payments_outlined : Icons.check_circle_rounded,
+        onPressed: canPay && !_isSubmitting
+            ? () => _showPayDialog(resident)
+            : null,
+        icon: _isSubmitting
+            ? const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.white,
+          ),
+        )
+            : Icon(
+          canPay
+              ? Icons.payments_outlined
+              : Icons.check_circle_rounded,
         ),
         label: Text(
-          canPay
+          _isSubmitting
+              ? 'Submitting...'
+              : canPay
               ? "Pay / I've Paid"
               : hasPending
               ? 'Waiting for owner to verify'
               : 'No payment due',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         style: ElevatedButton.styleFrom(
           elevation: 0,
@@ -1002,7 +1416,8 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
   }
 
   Widget _buildPaymentOverview(Map<String, dynamic> resident) {
-    final Map<String, int> amounts = _getAmounts(resident, _selectedMonth);
+    final Map<String, int> amounts =
+    _getAmounts(resident, _selectedMonth);
 
     return Row(
       children: [
@@ -1090,20 +1505,25 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  // DEPOSIT PAYMENTS (ALL MONTHS), NEWEST FIRST
-  List<Map<String, dynamic>> _depositEntries(Map<String, dynamic> resident) {
+  List<Map<String, dynamic>> _depositEntries(
+      Map<String, dynamic> resident,
+      ) {
     return _readHistory(resident)
-        .where((entry) => (entry['type'] ?? 'Rent').toString() == 'Deposit')
+        .where(
+          (entry) =>
+      (entry['type'] ?? 'Rent').toString() == 'Deposit',
+    )
         .toList()
         .reversed
         .toList();
   }
 
-  // ONE-TIME SECURITY DEPOSIT (SEPARATE FROM MONTHLY RENT)
   Widget _buildDepositSection(Map<String, dynamic> resident) {
-    final Map<String, int> amounts = _getAmounts(resident, _selectedMonth);
+    final Map<String, int> amounts =
+    _getAmounts(resident, _selectedMonth);
 
-    final List<Map<String, dynamic>> entries = _depositEntries(resident);
+    final List<Map<String, dynamic>> entries =
+    _depositEntries(resident);
 
     return Column(
       children: [
@@ -1136,9 +1556,9 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  // RENT PAYMENTS OF THE SELECTED MONTH, NEWEST FIRST
   Widget _buildPaymentHistory(Map<String, dynamic> resident) {
-    final List<Map<String, dynamic>> entries = _readHistory(resident)
+    final List<Map<String, dynamic>> entries =
+    _readHistory(resident)
         .where(
           (entry) =>
       (entry['type'] ?? 'Rent').toString() == 'Rent' &&
@@ -1151,7 +1571,10 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     if (entries.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 26,
+        ),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
@@ -1177,7 +1600,10 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
             Text(
               'No rent payments for ${_monthLabel(_selectedMonth)} yet.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: secondaryTextColor),
+              style: const TextStyle(
+                fontSize: 13,
+                color: secondaryTextColor,
+              ),
             ),
           ],
         ),
@@ -1215,13 +1641,22 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  Widget _buildPaymentItemFromEntry(Map<String, dynamic> entry) {
+  Widget _buildPaymentItemFromEntry(
+      Map<String, dynamic> entry,
+      ) {
     final String type = (entry['type'] ?? 'Rent').toString();
-    final String status = (entry['status'] ?? 'confirmed').toString();
-    final String reason = (entry['rejectReason'] ?? '').toString();
+    final String status =
+    (entry['status'] ?? 'confirmed').toString();
+
+    final String reason =
+    (entry['rejectReason'] ?? '').toString();
 
     return _buildPaymentItem(
-      title: type == 'Rent' ? 'Monthly Rent' : 'Security Deposit',
+      title: type == 'Rent'
+          ? 'Monthly Rent'
+          : type == 'Deposit'
+          ? 'Security Deposit'
+          : 'Other Payment',
       date: (entry['date'] ?? '').toString(),
       amount: _formatAmount(_readAmount(entry, ['amount'])),
       method: (entry['method'] ?? '').toString(),
@@ -1240,7 +1675,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     required String status,
     String note = '',
   }) {
-    // STATUS BADGE: Paid / Pending verification / Rejected / Reversed
     final String label = status == 'confirmed'
         ? 'Paid'
         : status == 'pending'
@@ -1347,11 +1781,14 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
             Text(
               amount,
               style: TextStyle(
-                color: status == 'reversed' ? secondaryTextColor : textColor,
+                color: status == 'reversed'
+                    ? secondaryTextColor
+                    : textColor,
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                decoration:
-                status == 'reversed' ? TextDecoration.lineThrough : null,
+                decoration: status == 'reversed'
+                    ? TextDecoration.lineThrough
+                    : null,
               ),
             ),
             const SizedBox(height: 7),
@@ -1454,11 +1891,21 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       hintText: hint,
       helperText: helper,
       helperMaxLines: 2,
-      hintStyle: const TextStyle(fontSize: 13, color: AppColors.textLight),
-      prefixIcon: Icon(icon, color: primaryBlue, size: 20),
+      hintStyle: const TextStyle(
+        fontSize: 13,
+        color: AppColors.textLight,
+      ),
+      prefixIcon: Icon(
+        icon,
+        color: primaryBlue,
+        size: 20,
+      ),
       filled: true,
       fillColor: backgroundColor,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 14,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: borderColor),
@@ -1469,7 +1916,10 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: primaryBlue, width: 1.6),
+        borderSide: const BorderSide(
+          color: primaryBlue,
+          width: 1.6,
+        ),
       ),
     );
   }
@@ -1488,12 +1938,13 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  // OWNER PAYMENT DETAILS (UPI / BANK) SHOWN BEFORE THE RESIDENT PAYS
   Widget _buildOwnerPayDetails(
       BuildContext dialogContext,
       Map<String, dynamic> resident,
       ) {
-    final String upi = (resident['ownerUpiId'] ?? '').toString().trim();
+    final String upi =
+    (resident['ownerUpiId'] ?? '').toString().trim();
+
     final String bank =
     (resident['ownerBankDetails'] ?? '').toString().trim();
 
@@ -1503,7 +1954,9 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       decoration: BoxDecoration(
         color: primaryBlue.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: primaryBlue.withValues(alpha: 0.14)),
+        border: Border.all(
+          color: primaryBlue.withValues(alpha: 0.14),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1531,7 +1984,11 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
           if (upi.isNotEmpty)
             Row(
               children: [
-                const Icon(Icons.qr_code_2_rounded, size: 18, color: primaryBlue),
+                const Icon(
+                  Icons.qr_code_2_rounded,
+                  size: 18,
+                  color: primaryBlue,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1548,7 +2005,9 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                     Clipboard.setData(ClipboardData(text: upi));
 
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('UPI ID copied.')),
+                      const SnackBar(
+                        content: Text('UPI ID copied.'),
+                      ),
                     );
                   },
                   child: const Icon(
@@ -1588,17 +2047,155 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     );
   }
 
-  Future<void> _showPayDialog(Map<String, dynamic> resident) async {
-    if (!mounted) return;
+  // ---------------------------------------------------------------------------
+  // PAYMENT PROOF SECTION
+  // ---------------------------------------------------------------------------
+
+  Widget _buildPaymentProofSection({
+    required XFile? selectedProof,
+    required Function(XFile?) onProofChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel('Payment screenshot (optional)'),
+        if (selectedProof != null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.file(
+              File(selectedProof.path),
+              width: double.infinity,
+              height: 170,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  width: double.infinity,
+                  height: 100,
+                  alignment: Alignment.center,
+                  color: backgroundColor,
+                  child: const Text(
+                    'Unable to preview selected image.',
+                    style: TextStyle(
+                      color: secondaryTextColor,
+                      fontSize: 12,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final XFile? image = await _pickPaymentProof();
+
+                    if (image != null) {
+                      onProofChanged(image);
+                    }
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: const Text('Change image'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: primaryBlue,
+                    side: const BorderSide(color: primaryBlue),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              IconButton(
+                onPressed: () {
+                  onProofChanged(null);
+                },
+                tooltip: 'Remove image',
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFEEEE),
+                  foregroundColor: _redColor,
+                ),
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
+            ],
+          ),
+        ] else
+          InkWell(
+            onTap: () async {
+              final XFile? image = await _pickPaymentProof();
+
+              if (image != null) {
+                onProofChanged(image);
+              }
+            },
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 18,
+              ),
+              decoration: BoxDecoration(
+                color: backgroundColor,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: borderColor,
+                  style: BorderStyle.solid,
+                ),
+              ),
+              child: const Column(
+                children: [
+                  Icon(
+                    Icons.cloud_upload_outlined,
+                    color: primaryBlue,
+                    size: 30,
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Upload payment screenshot',
+                    style: TextStyle(
+                      color: primaryBlue,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Choose an image from your gallery',
+                    style: TextStyle(
+                      color: secondaryTextColor,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _showPayDialog(
+      Map<String, dynamic> resident,
+      ) async {
+    if (!mounted || _isSubmitting) return;
 
     final String paymentMonth = _selectedMonth;
 
-    final int rentPayable = _payable(resident, 'Rent', paymentMonth);
-    final int depositPayable = _payable(resident, 'Deposit', paymentMonth);
+    final int rentPayable =
+    _payable(resident, 'Rent', paymentMonth);
+
+    final int depositPayable =
+    _payable(resident, 'Deposit', paymentMonth);
 
     if (rentPayable <= 0 && depositPayable <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No payment is due right now.')),
+        const SnackBar(
+          content: Text('No payment is due right now.'),
+        ),
       );
       return;
     }
@@ -1612,8 +2209,13 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
     String selectedMethod = 'UPI';
     DateTime selectedDate = DateTime.now();
 
-    final TextEditingController amountController = TextEditingController();
-    final TextEditingController referenceController = TextEditingController();
+    XFile? selectedProof;
+
+    final TextEditingController amountController =
+    TextEditingController();
+
+    final TextEditingController referenceController =
+    TextEditingController();
 
     Map<String, dynamic>? result;
 
@@ -1627,13 +2229,17 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
           return StatefulBuilder(
             builder: (context, setDialogState) {
               final int selectedPayable =
-              selectedType == 'Rent' ? rentPayable : depositPayable;
+              selectedType == 'Rent'
+                  ? rentPayable
+                  : depositPayable;
 
               return Dialog(
                 backgroundColor: Colors.white,
                 clipBehavior: Clip.antiAlias,
-                insetPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),
@@ -1644,7 +2250,12 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                     children: [
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
+                        padding: const EdgeInsets.fromLTRB(
+                          18,
+                          16,
+                          8,
+                          16,
+                        ),
                         decoration: const BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
@@ -1656,7 +2267,8 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                           children: [
                             Expanded(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment:
+                                CrossAxisAlignment.start,
                                 children: [
                                   const Text(
                                     "I've Paid",
@@ -1671,15 +2283,17 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                     _monthLabel(paymentMonth),
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color:
-                                      Colors.white.withValues(alpha: 0.85),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
-                              onPressed: () => Navigator.pop(dialogContext),
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext),
                               icon: const Icon(
                                 Icons.close_rounded,
                                 color: Colors.white,
@@ -1691,15 +2305,22 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                       ),
                       Flexible(
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                          padding: const EdgeInsets.fromLTRB(
+                            18,
+                            18,
+                            18,
+                            8,
+                          ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment:
+                            CrossAxisAlignment.start,
                             children: [
-                              _buildOwnerPayDetails(dialogContext, resident),
+                              _buildOwnerPayDetails(
+                                dialogContext,
+                                resident,
+                              ),
                               const SizedBox(height: 18),
-
-                              // PAYMENT FOR
                               if (paymentTypes.length > 1) ...[
                                 _fieldLabel('Payment for'),
                                 Wrap(
@@ -1726,8 +2347,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                 ),
                                 const SizedBox(height: 18),
                               ],
-
-                              // AMOUNT
                               Row(
                                 children: [
                                   Expanded(
@@ -1738,24 +2357,31 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                       setDialogState(() {
                                         amountController.text =
                                             selectedPayable.toString();
+
                                         amountController.selection =
                                             TextSelection.collapsed(
                                               offset:
                                               amountController.text.length,
                                             );
+
                                         errorMessage = null;
                                       });
                                     },
                                     child: Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
-                                      padding: const EdgeInsets.symmetric(
+                                      margin: const EdgeInsets.only(
+                                        bottom: 8,
+                                      ),
+                                      padding:
+                                      const EdgeInsets.symmetric(
                                         horizontal: 10,
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color:
-                                        primaryBlue.withValues(alpha: 0.10),
-                                        borderRadius: BorderRadius.circular(10),
+                                        color: primaryBlue.withValues(
+                                          alpha: 0.10,
+                                        ),
+                                        borderRadius:
+                                        BorderRadius.circular(10),
                                       ),
                                       child: const Text(
                                         'Pay full',
@@ -1792,8 +2418,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                 },
                               ),
                               const SizedBox(height: 18),
-
-                              // PAYMENT METHOD
                               _fieldLabel('Payment method'),
                               Wrap(
                                 spacing: 8,
@@ -1815,8 +2439,6 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                 }).toList(),
                               ),
                               const SizedBox(height: 18),
-
-                              // TRANSACTION REFERENCE
                               _fieldLabel(
                                 selectedMethod == 'UPI' ||
                                     selectedMethod == 'Bank Transfer'
@@ -1839,13 +2461,24 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                   }
                                 },
                               ),
-                              const SizedBox(height: 18),
 
-                              // PAYMENT DATE
+                              // PAYMENT SCREENSHOT PICKER
+                              const SizedBox(height: 18),
+                              _buildPaymentProofSection(
+                                selectedProof: selectedProof,
+                                onProofChanged: (image) {
+                                  setDialogState(() {
+                                    selectedProof = image;
+                                  });
+                                },
+                              ),
+
+                              const SizedBox(height: 18),
                               _fieldLabel('Payment date'),
                               GestureDetector(
                                 onTap: () async {
-                                  final DateTime? picked = await showDatePicker(
+                                  final DateTime? picked =
+                                  await showDatePicker(
                                     context: context,
                                     initialDate: selectedDate,
                                     firstDate: DateTime(2020),
@@ -1866,8 +2499,11 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: backgroundColor,
-                                    border: Border.all(color: borderColor),
-                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: borderColor,
+                                    ),
+                                    borderRadius:
+                                    BorderRadius.circular(14),
                                   ),
                                   child: Row(
                                     children: [
@@ -1896,9 +2532,12 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                   padding: const EdgeInsets.all(11),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFEEEE),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius:
+                                    BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: Colors.red.withValues(alpha: 0.25),
+                                      color: Colors.red.withValues(
+                                        alpha: 0.25,
+                                      ),
                                     ),
                                   ),
                                   child: Text(
@@ -1917,24 +2556,36 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                        padding: const EdgeInsets.fromLTRB(
+                          18,
+                          8,
+                          18,
+                          18,
+                        ),
                         child: Row(
                           children: [
                             Expanded(
                               child: OutlinedButton(
-                                onPressed: () => Navigator.pop(dialogContext),
+                                onPressed: () =>
+                                    Navigator.pop(dialogContext),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: secondaryTextColor,
-                                  side: const BorderSide(color: borderColor),
-                                  padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
+                                  side: const BorderSide(
+                                    color: borderColor,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius:
+                                    BorderRadius.circular(14),
                                   ),
                                 ),
                                 child: const Text(
                                   'Cancel',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1946,14 +2597,17 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                   elevation: 0,
                                   backgroundColor: primaryBlue,
                                   foregroundColor: Colors.white,
-                                  padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius:
+                                    BorderRadius.circular(14),
                                   ),
                                 ),
                                 onPressed: () {
-                                  final int? enteredAmount = int.tryParse(
+                                  final int? enteredAmount =
+                                  int.tryParse(
                                     amountController.text
                                         .replaceAll(',', '')
                                         .trim(),
@@ -1980,7 +2634,8 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                   referenceController.text.trim();
 
                                   if ((selectedMethod == 'UPI' ||
-                                      selectedMethod == 'Bank Transfer') &&
+                                      selectedMethod ==
+                                          'Bank Transfer') &&
                                       reference.isEmpty) {
                                     setDialogState(() {
                                       errorMessage =
@@ -1996,13 +2651,16 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                       'amount': enteredAmount,
                                       'method': selectedMethod,
                                       'reference': reference,
-                                      'date': _formatDate(selectedDate),
+                                      'proofPath':
+                                      selectedProof?.path ?? '',
                                     },
                                   );
                                 },
                                 child: const Text(
                                   'Send for Verification',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -2020,36 +2678,12 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
 
       if (!mounted || result == null) return;
 
-      // SAVE A PENDING ENTRY IN THE SHARED RESIDENT RECORD.
-      // THE OWNER CONFIRMS OR REJECTS IT ON THE OWNER PAYMENT SCREEN.
-      final List<Map<String, dynamic>> history = _readHistory(resident);
-
-      history.add({
-        'id': _newPaymentId(),
-        'type': result['type'] as String,
-        'amount': result['amount'] as int,
-        'method': result['method'] as String,
-        'transactionReference': result['reference'] as String,
-        'date': result['date'] as String,
-        'month': paymentMonth,
-        'status': 'pending',
-        'createdBy': 'resident',
-        'proofUrl': '',
-        'rejectReason': '',
-      });
-
-      resident['paymentHistory'] = history;
-
-      setState(() {});
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Payment sent. Waiting for the owner to verify it.'),
-          backgroundColor: Colors.green,
-        ),
+      await _submitPayment(
+        result: result,
+        paymentMonth: paymentMonth,
+        selectedDate: selectedDate,
       );
     } finally {
-      // Wait until the dialog route has closed before disposing.
       await WidgetsBinding.instance.endOfFrame;
 
       amountController.dispose();

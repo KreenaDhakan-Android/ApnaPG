@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -56,9 +57,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     // LOGIN CREDENTIALS
     _student['username'] ??= _student['user_name'];
-
-    _student['temporary_password'] ??=
-        _student['temporaryPassword'] ?? _student['password'];
 
     _student['dob'] = _pick([
       'dob',
@@ -994,8 +992,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   // ------------------------------------------------------------
 
   Widget _buildLoginCredentialsSection() {
-    final String username = _text(_student['username']);
-    final String password = _text(_student['temporary_password']);
+    final String username = _text(
+      _student['email'] ?? _student['email_address'],
+    );
 
     return _buildSection(
       icon: Icons.lock_outline_rounded,
@@ -1005,11 +1004,6 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
           icon: Icons.person_outline_rounded,
           label: 'Username',
           value: username,
-        ),
-        _buildRow(
-          icon: Icons.key_rounded,
-          label: 'Temporary Password',
-          value: password,
           showDivider: false,
         ),
       ],

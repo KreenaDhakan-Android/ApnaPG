@@ -78,4 +78,10 @@ class ApiConfig {
   static const String resetPassword =
       '${baseUrl}auth/reset_password.php';
 
+  // Resident Change Password API
+  static const String changePassword =
+      '${baseUrl}auth/change_password.php';
+
+  static const String getPublishedNotices =
+      '${baseUrl}notices/get_published_notices.php';
 }

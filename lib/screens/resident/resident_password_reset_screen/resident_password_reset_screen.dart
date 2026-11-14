@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class ResidentPasswordResetScreen extends StatefulWidget {
   const ResidentPasswordResetScreen({super.key});
@@ -37,24 +38,75 @@ class _ResidentPasswordResetScreenState
         password.contains(RegExp(r'[0-9]'));
   }
 
-  void _resetPassword() {
-    FocusScope.of(context).unfocus();
+  Future<void> _resetPassword() async {
+    final currentPassword = _currentPasswordController.text.trim();
+    final newPassword = _newPasswordController.text.trim();
+    final confirmPassword = _confirmPasswordController.text.trim();
 
-    if (!_formKey.currentState!.validate()) {
+    if (currentPassword.isEmpty ||
+        newPassword.isEmpty ||
+        confirmPassword.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please fill in all password fields.'),
+        ),
+      );
       return;
     }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    if (!_isPasswordValid(newPassword)) {
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Connect this screen to your authentication backend to reset your password.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: primaryBlue,
+          content: Text('Please enter a valid new password.'),
         ),
       );
+      return;
+    }
+
+    if (newPassword != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('New password and confirm password do not match.'),
+        ),
+      );
+      return;
+    }
+
+    if (newPassword == currentPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'New password must differ from current password.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final result = await ApiService.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result['message'] ?? 'Something went wrong.',
+        ),
+      ),
+    );
+
+    if (result['success'] == true) {
+      _currentPasswordController.clear();
+      _newPasswordController.clear();
+      _confirmPasswordController.clear();
+
+      // Clear the validation errors from all password fields.
+      _formKey.currentState?.reset();
+    }
   }
 
   void _forgotPassword() {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/resident/resident_dashboard_screen/resident_dashboard_screen.dart';
+import 'package:apna_pg/screens/resident/resident_forgot_password_screen/resident_forgot_password_screen.dart';
 
 class ResidentLoginScreen extends StatefulWidget {
   const ResidentLoginScreen({super.key});
@@ -489,15 +490,11 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
                                       onPressed: () {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Please contact your PG owner '
-                                                  'to reset your password.',
-                                            ),
-                                            behavior:
-                                            SnackBarBehavior.floating,
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                            const ResidentForgotPasswordScreen(),
                                           ),
                                         );
                                       },
