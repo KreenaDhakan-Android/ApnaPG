@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
+import 'package:apna_pg/core/constants/api_config.dart';
 
 class ComplaintsScreen extends StatefulWidget {
   final int pgId;
@@ -231,7 +232,6 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-
                     DropdownButtonFormField<ComplaintStatus>(
                       value: selectedStatus,
                       decoration: InputDecoration(
@@ -255,7 +255,6 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                         });
                       },
                     ),
-
                     if (requiresNote) ...[
                       const SizedBox(height: 20),
                       Text(
@@ -310,13 +309,15 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                       return;
                     }
 
+                    final resolutionNote =
+                    noteController.text.trim();
+
                     Navigator.pop(dialogContext);
 
                     _updateComplaintStatus(
                       complaint: complaint,
                       status: selectedStatus,
-                      resolutionNote:
-                      noteController.text.trim(),
+                      resolutionNote: resolutionNote,
                     );
                   },
                   style: ElevatedButton.styleFrom(
@@ -331,6 +332,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         );
       },
     );
+
+    // Dispose only after the dialog has completely closed.
+    await Future.delayed(const Duration(milliseconds: 300));
 
     noteController.dispose();
   }
@@ -376,7 +380,6 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-
                   Row(
                     children: [
                       Expanded(
@@ -395,9 +398,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 18),
-
                   Row(
                     children: [
                       Container(
@@ -433,9 +434,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 24),
-
                   _sectionTitle('Description'),
                   const SizedBox(height: 8),
                   Text(
@@ -447,42 +446,132 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 22),
+                  // ATTACHED COMPLAINT IMAGES
+                  if (complaint.imageUrls.isNotEmpty) ...[
+                    const SizedBox(height: 22),
+                    _sectionTitle('Attached Photos'),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 110,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: complaint.imageUrls.length,
+                        separatorBuilder: (context, index) =>
+                        const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          return GestureDetector(
+                            onTap: () {
+                              showDialog<void>(
+                                context: context,
+                                builder: (imageContext) {
+                                  return Dialog(
+                                    backgroundColor: Colors.transparent,
+                                    insetPadding:
+                                    const EdgeInsets.all(16),
+                                    child: Stack(
+                                      alignment: Alignment.topRight,
+                                      children: [
+                                        InteractiveViewer(
+                                          child: Image.network(
+                                            complaint.imageUrls[index],
+                                            fit: BoxFit.contain,
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
+                                              return const Center(
+                                                child: Icon(
+                                                  Icons.broken_image_outlined,
+                                                  color: Colors.white,
+                                                  size: 50,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: () =>
+                                              Navigator.pop(imageContext),
+                                          icon: const Icon(
+                                            Icons.close,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                complaint.imageUrls[index],
+                                width: 130,
+                                height: 110,
+                                fit: BoxFit.cover,
+                                loadingBuilder:
+                                    (context, child, progress) {
+                                  if (progress == null) return child;
 
+                                  return Container(
+                                    width: 130,
+                                    height: 110,
+                                    color: AppColors.background,
+                                    alignment: Alignment.center,
+                                    child: const CircularProgressIndicator(),
+                                  );
+                                },
+                                errorBuilder:
+                                    (context, error, stackTrace) {
+                                  return Container(
+                                    width: 130,
+                                    height: 110,
+                                    color: AppColors.background,
+                                    alignment: Alignment.center,
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      color: AppColors.textSecondary,
+                                      size: 30,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 22),
                   _DetailRow(
                     icon: Icons.person_outline_rounded,
                     label: 'Reported by',
                     value: complaint.studentName,
                   ),
                   const SizedBox(height: 14),
-
                   _DetailRow(
                     icon: Icons.phone_outlined,
                     label: 'Phone',
                     value: complaint.residentPhone,
                   ),
                   const SizedBox(height: 14),
-
                   _DetailRow(
                     icon: Icons.category_outlined,
                     label: 'Category',
                     value: complaint.category,
                   ),
                   const SizedBox(height: 14),
-
                   _DetailRow(
                     icon: Icons.flag_outlined,
                     label: 'Priority',
                     value: complaint.priority,
                   ),
                   const SizedBox(height: 14),
-
                   _DetailRow(
                     icon: Icons.calendar_today_outlined,
                     label: 'Submitted on',
                     value: _formatDate(complaint.date),
                   ),
-
                   if (complaint.resolutionNote != null &&
                       complaint.resolutionNote!.isNotEmpty) ...[
                     const SizedBox(height: 22),
@@ -529,9 +618,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                       ),
                     ),
                   ],
-
                   const SizedBox(height: 26),
-
                   if (complaint.status != ComplaintStatus.resolved)
                     SizedBox(
                       width: double.infinity,
@@ -750,9 +837,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                 ),
                               ],
                             ),
-
                             const SizedBox(height: 24),
-
                             Row(
                               children: [
                                 Expanded(
@@ -783,9 +868,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                 ),
                               ],
                             ),
-
                             const SizedBox(height: 22),
-
                             Container(
                               padding: const EdgeInsets.all(5),
                               decoration: BoxDecoration(
@@ -804,9 +887,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                 ],
                               ),
                             ),
-
                             const SizedBox(height: 18),
-
                             TextField(
                               controller: _searchController,
                               onChanged: (_) => setState(() {}),
@@ -865,9 +946,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                 ),
                               ),
                             ),
-
                             const SizedBox(height: 22),
-
                             Row(
                               children: [
                                 Expanded(
@@ -891,13 +970,11 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                 ),
                               ],
                             ),
-
                             const SizedBox(height: 14),
                           ],
                         ),
                       ),
                     ),
-
                     if (_isLoading)
                       const SliverFillRemaining(
                         hasScrollBody: false,
@@ -1057,6 +1134,9 @@ class PGComplaint {
   final String priority;
   final DateTime date;
 
+  // ADDED: Complaint image URLs
+  final List<String> imageUrls;
+
   ComplaintStatus status;
 
   final IconData icon;
@@ -1078,6 +1158,7 @@ class PGComplaint {
     required this.icon,
     required this.iconColor,
     required this.iconBackground,
+    required this.imageUrls,
     this.resolutionNote,
   });
 
@@ -1090,12 +1171,37 @@ class PGComplaint {
 
     final iconData = _getCategoryIcon(category);
 
+    // Read image paths from API response
+    final images = (json['images'] as List? ?? [])
+        .map((image) {
+      final path = image is Map
+          ? (image['image_path'] ?? '').toString()
+          : image.toString();
+
+      if (path.isEmpty) return '';
+
+      if (path.startsWith('http://') ||
+          path.startsWith('https://')) {
+        return path;
+      }
+
+      final normalizedPath = path.startsWith('/')
+          ? path.substring(1)
+          : path;
+
+      return '${ApiConfig.baseUrl}$normalizedPath';
+    })
+        .where((url) => url.isNotEmpty)
+        .toList();
+
     return PGComplaint(
       id: json['complaint_id'].toString(),
       title: (json['title'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
-      studentName: (json['resident_name'] ?? 'Unknown Resident').toString(),
-      residentPhone: (json['resident_phone'] ?? 'Not available').toString(),
+      studentName:
+      (json['resident_name'] ?? 'Unknown Resident').toString(),
+      residentPhone:
+      (json['resident_phone'] ?? 'Not available').toString(),
       category: _formatCategory(category),
       priority: _formatPriority(
         (json['priority'] ?? 'medium').toString(),
@@ -1107,6 +1213,7 @@ class PGComplaint {
       icon: iconData,
       iconColor: AppColors.primaryBlue,
       iconBackground: const Color(0xFFEFF6FF),
+      imageUrls: images,
       resolutionNote: json['resolution_note']?.toString(),
     );
   }

@@ -1,8 +1,14 @@
 
 import 'package:flutter/material.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class ResidentNotificationScreen extends StatefulWidget {
-  const ResidentNotificationScreen({super.key});
+  final int pgId;
+
+  const ResidentNotificationScreen({
+    super.key,
+    required this.pgId,
+  });
 
   @override
   State<ResidentNotificationScreen> createState() =>
@@ -20,53 +26,150 @@ class _ResidentNotificationScreenState
 
   String selectedFilter = 'All';
 
-  final List<Map<String, dynamic>> notifications = [
-    {
-      'title': 'Rent Payment Reminder',
-      'message':
-      'Your monthly rent payment is due soon. Please complete your payment on time.',
-      'time': '10 minutes ago',
-      'icon': Icons.payment_rounded,
-      'color': Color(0xFF2563EB),
-      'isRead': false,
-    },
-    {
-      'title': 'Payment Successful',
-      'message':
-      'Your rent payment has been successfully received. Thank you!',
-      'time': '2 hours ago',
-      'icon': Icons.check_circle_outline_rounded,
-      'color': Color(0xFF16835D),
-      'isRead': false,
-    },
-    {
-      'title': 'New Notice',
-      'message':
-      'Please note that water supply will be unavailable tomorrow from 10 AM to 12 PM.',
-      'time': 'Yesterday',
-      'icon': Icons.campaign_outlined,
-      'color': Color(0xFFD97706),
-      'isRead': true,
-    },
-    {
-      'title': 'Complaint Update',
-      'message':
-      'Your maintenance complaint has been received and is being reviewed.',
-      'time': '2 days ago',
-      'icon': Icons.build_outlined,
-      'color': Color(0xFF7C3AED),
-      'isRead': true,
-    },
-    {
-      'title': 'Welcome to ApnaPG',
-      'message':
-      'Welcome! We are happy to have you as a resident. Enjoy your stay.',
-      'time': '5 days ago',
-      'icon': Icons.home_work_outlined,
-      'color': primaryBlue,
-      'isRead': true,
-    },
-  ];
+  List<Map<String, dynamic>> notifications = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  // Fetch notifications from PHP API
+  Future<void> _loadNotifications() async {
+    try {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+
+      final response = await ApiService.getAllNotifications(
+        pgId: widget.pgId,
+      );
+
+      final data = response['data'];
+
+      if (data == null) {
+        throw Exception('Notification data not found.');
+      }
+
+      final List<dynamic> notificationList =
+          data['notifications'] ?? [];
+
+      final List<Map<String, dynamic>> loadedNotifications =
+      notificationList.map((item) {
+        final notification = Map<String, dynamic>.from(item);
+
+        final type =
+        (notification['type'] ?? 'system').toString();
+
+        final readValue = notification['is_read'];
+
+        final bool isRead =
+            readValue == 1 ||
+                readValue == true ||
+                readValue.toString() == '1';
+
+        return {
+          'id': int.tryParse(
+            notification['id']?.toString() ?? '',
+          ) ??
+              0,
+          'title': (notification['title'] ?? '').toString(),
+          'message': (notification['message'] ?? '').toString(),
+          'time': _formatNotificationTime(
+            notification['created_at']?.toString() ?? '',
+          ),
+          'icon': _getNotificationIcon(type),
+          'color': _getNotificationColor(type),
+          'isRead': isRead,
+        };
+      }).toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        notifications = loadedNotifications;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  // Get notification icon according to type
+  IconData _getNotificationIcon(String type) {
+    switch (type.toLowerCase()) {
+      case 'payment':
+        return Icons.payment_rounded;
+
+      case 'notice':
+        return Icons.campaign_outlined;
+
+      case 'complaint':
+        return Icons.build_outlined;
+
+      default:
+        return Icons.home_work_outlined;
+    }
+  }
+
+  // Get notification color according to type
+  Color _getNotificationColor(String type) {
+    switch (type.toLowerCase()) {
+      case 'payment':
+        return const Color(0xFF2563EB);
+
+      case 'notice':
+        return const Color(0xFFD97706);
+
+      case 'complaint':
+        return const Color(0xFF7C3AED);
+
+      default:
+        return primaryBlue;
+    }
+  }
+
+  // Convert database date into readable time
+  String _formatNotificationTime(String dateString) {
+    if (dateString.isEmpty) return '';
+
+    final date = DateTime.tryParse(dateString)?.toLocal();
+
+    if (date == null) return '';
+
+    final difference = DateTime.now().difference(date);
+
+    if (difference.isNegative || difference.inSeconds < 60) {
+      return 'Just now';
+    }
+
+    if (difference.inMinutes < 60) {
+      return '${difference.inMinutes} minutes ago';
+    }
+
+    if (difference.inHours < 24) {
+      return '${difference.inHours} hours ago';
+    }
+
+    if (difference.inDays == 1) {
+      return 'Yesterday';
+    }
+
+    if (difference.inDays < 7) {
+      return '${difference.inDays} days ago';
+    }
+
+    return '${date.day}/${date.month}/${date.year}';
+  }
 
   int get unreadCount =>
       notifications.where((item) => item['isRead'] == false).length;
@@ -81,18 +184,61 @@ class _ResidentNotificationScreenState
     return notifications;
   }
 
-  void markAsRead(int index) {
-    setState(() {
-      notifications[index]['isRead'] = true;
-    });
+  // Mark individual notification as read
+  Future<void> markAsRead(int index) async {
+    if (index < 0 || index >= notifications.length) return;
+
+    if (notifications[index]['isRead'] == true) return;
+
+    final notificationId = notifications[index]['id'] as int;
+
+    try {
+      await ApiService.markNotificationAsRead(
+        pgId: widget.pgId,
+        notificationId: notificationId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        notifications[index]['isRead'] = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to mark notification as read: $e'),
+        ),
+      );
+    }
   }
 
-  void markAllAsRead() {
-    setState(() {
-      for (final notification in notifications) {
-        notification['isRead'] = true;
-      }
-    });
+  // Mark all notifications as read
+  Future<void> markAllAsRead() async {
+    if (unreadCount == 0) return;
+
+    try {
+      await ApiService.markAllNotificationsAsRead(
+        pgId: widget.pgId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        for (final notification in notifications) {
+          notification['isRead'] = true;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to mark all notifications as read: $e'),
+        ),
+      );
+    }
   }
 
   @override
@@ -121,7 +267,15 @@ class _ResidentNotificationScreenState
       ),
       body: SafeArea(
         top: false,
-        child: Column(
+        child: _isLoading
+            ? const Center(
+          child: CircularProgressIndicator(
+            color: primaryBlue,
+          ),
+        )
+            : _errorMessage != null
+            ? _buildErrorState()
+            : Column(
           children: [
             _buildHeader(),
             _buildFilters(),
@@ -129,7 +283,12 @@ class _ResidentNotificationScreenState
               child: filteredNotifications.isEmpty
                   ? _buildEmptyState()
                   : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 25),
+                padding: const EdgeInsets.fromLTRB(
+                  20,
+                  12,
+                  20,
+                  25,
+                ),
                 itemCount: filteredNotifications.length,
                 itemBuilder: (context, index) {
                   final notification =
@@ -144,6 +303,52 @@ class _ResidentNotificationScreenState
                   );
                 },
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Error state with retry button
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              color: primaryBlue,
+              size: 48,
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              'Unable to load notifications',
+              style: TextStyle(
+                color: textColor,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage ?? 'Something went wrong.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: secondaryTextColor,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton(
+              onPressed: _loadNotifications,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryBlue,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Retry'),
             ),
           ],
         ),

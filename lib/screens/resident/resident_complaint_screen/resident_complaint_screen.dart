@@ -3,10 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class ResidentComplaintScreen extends StatefulWidget {
-  const ResidentComplaintScreen({super.key});
+  final int pgId;
 
+  const ResidentComplaintScreen({
+    super.key,
+    required this.pgId,
+  });
   @override
   State<ResidentComplaintScreen> createState() =>
       _ResidentComplaintScreenState();
@@ -240,7 +245,7 @@ class _ResidentComplaintScreenState
     });
   }
 
-  void _submitComplaint() {
+  Future<void> _submitComplaint() async {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) {
@@ -251,11 +256,51 @@ class _ResidentComplaintScreenState
       _isSubmitting = true;
     });
 
-    // UI demonstration only.
-    // Connect this method to your backend to save complaints
-    // and upload the selected images.
+    // Convert Flutter category labels into PHP category values.
+    String category = '';
 
-    Future.delayed(const Duration(milliseconds: 500), () {
+    switch (_selectedCategory) {
+      case 'Room Maintenance':
+        category = 'maintenance';
+        break;
+      case 'Water Supply':
+        category = 'water';
+        break;
+      case 'Electricity':
+        category = 'electricity';
+        break;
+      case 'Cleanliness':
+        category = 'cleanliness';
+        break;
+      case 'Food':
+        category = 'food';
+        break;
+      case 'Wi-Fi':
+        category = 'wifi';
+        break;
+      case 'Noise Issue':
+        category = 'noise';
+        break;
+      case 'Security':
+        category = 'security';
+        break;
+      case 'Other':
+        category = 'other';
+        break;
+    }
+
+    try {
+      final response = await ApiService.addComplaint(
+        pgId: widget.pgId,
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim(),
+        category: category,
+        priority: _selectedPriority.toLowerCase(),
+        imagePaths: _selectedImages
+            .map((image) => image.path)
+            .toList(),
+      );
+
       if (!mounted) return;
 
       setState(() {
@@ -264,9 +309,9 @@ class _ResidentComplaintScreenState
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text(
-            'Complaint submitted successfully!',
-            style: TextStyle(fontWeight: FontWeight.w500),
+          content: Text(
+            response['message'] ?? 'Complaint submitted successfully!',
+            style: const TextStyle(fontWeight: FontWeight.w500),
           ),
           backgroundColor: primaryBlue,
           behavior: SnackBarBehavior.floating,
@@ -285,7 +330,25 @@ class _ResidentComplaintScreenState
         _selectedPriority = 'Medium';
         _selectedImages.clear();
       });
-    });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
   @override

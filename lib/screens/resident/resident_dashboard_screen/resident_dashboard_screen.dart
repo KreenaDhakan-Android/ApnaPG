@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:apna_pg/core/constants/api_config.dart';
 import 'package:apna_pg/core/network/auth_storage.dart';
 import 'package:apna_pg/widgets/resident_bottom_nav.dart';
+import 'package:apna_pg/screens/resident/resident_complaint_screen/my_complaints_screen.dart';
 import 'package:apna_pg/screens/resident/resident_room_screen/resident_room_screen.dart';
 import 'package:apna_pg/screens/resident/resident_payment_screen/resident_payment_screen.dart';
 import 'package:apna_pg/screens/resident/resident_profile_screen/resident_profile_screen.dart';
@@ -41,6 +42,16 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
   String _pgAddress = 'Your registered PG address';
   String _roomNumber = 'Not assigned';
   int? _pgId;
+
+  // Rent details from backend
+  String _rentStatus = 'pending';
+  double _monthlyRent = 0;
+  double _totalPaid = 0;
+  double _remainingAmount = 0;
+
+  // Complaint details from backend
+  int _pendingComplaints = 0;
+  int _inProgressComplaints = 0;
 
   @override
   void initState() {
@@ -85,9 +96,15 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
 
       final resident = data['resident'] ?? {};
       final pg = data['pg'] ?? {};
+      final room = data['room'] ?? {};
+
+      final rent = data['rent'] ?? {};
+      final complaints = data['complaints'] ?? {};
+
       debugPrint('Resident PG Data: $pg');
       debugPrint('PG ID from API: ${pg['pg_id']}');
-      final room = data['room'] ?? {};
+      debugPrint('Rent Data: $rent');
+      debugPrint('Complaints Data: $complaints');
 
       if (!mounted) return;
 
@@ -119,6 +136,26 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
 
         _roomNumber =
             (room['room_number'] ?? 'Not assigned').toString();
+
+        // Rent Details
+        _rentStatus =
+            (rent['payment_status'] ?? 'pending').toString();
+
+        _monthlyRent =
+            double.tryParse(rent['monthly_rent']?.toString() ?? '0') ?? 0;
+
+        _totalPaid =
+            double.tryParse(rent['total_paid']?.toString() ?? '0') ?? 0;
+
+        _remainingAmount =
+            double.tryParse(rent['remaining_amount']?.toString() ?? '0') ?? 0;
+
+        // Complaint Details
+        _pendingComplaints =
+            int.tryParse(complaints['pending']?.toString() ?? '0') ?? 0;
+
+        _inProgressComplaints =
+            int.tryParse(complaints['in_progress']?.toString() ?? '0') ?? 0;
 
         _isLoading = false;
       });
@@ -368,10 +405,23 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           ),
           child: IconButton(
             onPressed: () {
+              if (_pgId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'PG details are not available. Please try again.',
+                    ),
+                  ),
+                );
+                return;
+              }
+
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ResidentNotificationScreen(),
+                  builder: (context) => ResidentNotificationScreen(
+                    pgId: _pgId!,
+                  ),
                 ),
               );
             },
@@ -722,26 +772,88 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
   }
 
   Widget _buildOverviewCards() {
+    String rentValue;
+    String rentSubtitle;
+    Color rentIconColor;
+    Color rentIconBackground;
+    Color rentStatusColor;
+
+    if (_isLoading) {
+      rentValue = 'Loading...';
+      rentSubtitle = 'Fetching rent details';
+      rentIconColor = const Color(0xFFE58A00);
+      rentIconBackground = const Color(0xFFFFF0D5);
+      rentStatusColor = const Color(0xFFB76A00);
+    } else {
+      switch (_rentStatus.toLowerCase()) {
+        case 'paid':
+          rentValue = 'Paid';
+          rentSubtitle = 'Paid in full this month';
+          rentIconColor = const Color(0xFF16835D);
+          rentIconBackground = const Color(0xFFDDF7EA);
+          rentStatusColor = const Color(0xFF16835D);
+          break;
+
+        case 'partially_paid':
+          rentValue = 'Partially Paid';
+          rentSubtitle =
+          '₹${_remainingAmount.toStringAsFixed(0)} remaining';
+          rentIconColor = const Color(0xFFE58A00);
+          rentIconBackground = const Color(0xFFFFF0D5);
+          rentStatusColor = const Color(0xFFB76A00);
+          break;
+
+        case 'not_applicable':
+          rentValue = 'N/A';
+          rentSubtitle = 'Rent not applicable';
+          rentIconColor = secondaryTextColor;
+          rentIconBackground = const Color(0xFFF1F5F9);
+          rentStatusColor = secondaryTextColor;
+          break;
+
+        case 'pending':
+        default:
+          rentValue = 'Pending';
+          rentSubtitle =
+          '₹${_remainingAmount.toStringAsFixed(0)} due this month';
+          rentIconColor = const Color(0xFFE58A00);
+          rentIconBackground = const Color(0xFFFFF0D5);
+          rentStatusColor = const Color(0xFFB76A00);
+          break;
+      }
+    }
+
+    final int activeComplaints =
+        _pendingComplaints + _inProgressComplaints;
+
+    final String complaintSubtitle = activeComplaints == 0
+        ? 'No open complaints'
+        : '$_pendingComplaints pending • $_inProgressComplaints in progress';
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: _overviewCard(
             title: 'Rent Status',
-            value: 'Pending',
-            subtitle: 'Check your dues',
+            value: rentValue,
+            subtitle: rentSubtitle,
             icon: Icons.currency_rupee_rounded,
-            iconColor: const Color(0xFFE58A00),
-            iconBackground: const Color(0xFFFFF0D5),
-            statusColor: const Color(0xFFB76A00),
+            iconColor: rentIconColor,
+            iconBackground: rentIconBackground,
+            statusColor: rentStatusColor,
           ),
         ),
         const SizedBox(width: 13),
         Expanded(
           child: _overviewCard(
             title: 'Complaints',
-            value: '0 Active',
-            subtitle: 'No open complaints',
+            value: _isLoading
+                ? 'Loading...'
+                : '$activeComplaints Active',
+            subtitle: _isLoading
+                ? 'Fetching complaints'
+                : complaintSubtitle,
             icon: Icons.support_agent_rounded,
             iconColor: const Color(0xFF16835D),
             iconBackground: const Color(0xFFDDF7EA),
@@ -886,10 +998,23 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           icon: Icons.build_outlined,
           accent: const Color(0xFFE58A00),
           onTap: () {
+            if (_pgId == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'PG details are not available. Please try again.',
+                  ),
+                ),
+              );
+              return;
+            }
+
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const ResidentComplaintScreen(),
+                builder: (context) => ResidentComplaintScreen(
+                  pgId: _pgId!,
+                ),
               ),
             );
           },
@@ -903,7 +1028,9 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
             if (_pgId == null) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('PG details are not available. Please try again.'),
+                  content: Text(
+                    'PG details are not available. Please try again.',
+                  ),
                 ),
               );
               return;
@@ -913,6 +1040,33 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
               context,
               MaterialPageRoute(
                 builder: (context) => ResidentNoticeScreen(pgId: _pgId!),
+              ),
+            );
+          },
+        ),
+        _quickAction(
+          title: 'My Complaints',
+          subtitle: 'Track complaint status',
+          icon: Icons.assignment_outlined,
+          accent: primaryBlue,
+          onTap: () {
+            if (_pgId == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'PG details are not available. Please try again.',
+                  ),
+                ),
+              );
+              return;
+            }
+
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => MyComplaintsScreen(
+                  pgId: _pgId!,
+                ),
               ),
             );
           },

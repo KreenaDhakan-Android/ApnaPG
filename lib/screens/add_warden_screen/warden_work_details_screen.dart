@@ -89,6 +89,9 @@ class _WardenWorkDetailsScreenState extends State<WardenWorkDetailsScreen> {
         pgId: widget.pgId,
       );
 
+      debugPrint('Warden PG ID: ${widget.pgId}');
+      debugPrint('Rooms API Response: $response');
+
       dynamic roomsData = response['data'];
 
       // Handle data returned as a map containing a rooms list.

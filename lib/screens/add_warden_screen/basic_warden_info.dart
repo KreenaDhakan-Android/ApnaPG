@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:apna_pg/screens/add_warden_screen/warden_document_screen.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -21,6 +22,7 @@ class _BasicWardenInfoState extends State<BasicWardenInfo> {
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _dobController = TextEditingController();
 
   // ------------------------------------------------------------
@@ -39,6 +41,7 @@ class _BasicWardenInfoState extends State<BasicWardenInfo> {
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     _dobController.dispose();
 
     super.dispose();
@@ -87,6 +90,7 @@ class _BasicWardenInfoState extends State<BasicWardenInfo> {
     final Map<String, dynamic> wardenData = {
       'name': _nameController.text.trim(),
       'phone': _phoneController.text.trim(),
+      'email': _emailController.text.trim(),
       'dob': _dobController.text.trim(),
       'gender': _selectedGender,
     };
@@ -488,6 +492,16 @@ class _BasicWardenInfoState extends State<BasicWardenInfo> {
                       controller: _phoneController,
                       hintText: 'Enter mobile number',
                       keyboardType: TextInputType.phone,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // EMAIL ADDRESS
+                    _fieldLabel(title: 'Email Address'),
+                    _textField(
+                      controller: _emailController,
+                      hintText: 'Enter email address',
+                      keyboardType: TextInputType.emailAddress,
                     ),
 
                     const SizedBox(height: 16),

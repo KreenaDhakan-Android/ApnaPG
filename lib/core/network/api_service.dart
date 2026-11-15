@@ -257,6 +257,10 @@ class ApiService {
   }
 
   // Get all PGs belonging to the logged-in owner
+
+  // Get all PGs belonging to the logged-in owner
+  // Get all PGs belonging to the logged-in owner
+
   static Future<Map<String, dynamic>> getAllPGs() async {
     try {
       final headers = await getAuthHeaders();
@@ -265,12 +269,21 @@ class ApiService {
         throw Exception('Please login first');
       }
 
+      final url = Uri.parse(
+        '${ApiConfig.baseUrl}pg/get_all_pgs.php',
+      );
+
+      print('========== GET ALL PGs DEBUG ==========');
+      print('REQUEST METHOD: GET');
+      print('REQUEST URL: $url');
+
       final response = await http
-          .get(
-        Uri.parse('${ApiConfig.baseUrl}pg/get_all_pgs.php'),
-        headers: headers,
-      )
+          .get(url, headers: headers)
           .timeout(const Duration(seconds: 15));
+
+      print('STATUS CODE: ${response.statusCode}');
+      print('RAW RESPONSE: ${response.body}');
+      print('=======================================');
 
       final decoded = jsonDecode(response.body);
 
@@ -291,6 +304,7 @@ class ApiService {
       rethrow;
     }
   }
+
 
   // Add a new PG
   static Future<Map<String, dynamic>> addPG({
@@ -656,6 +670,7 @@ class ApiService {
     }
   }
 
+
   static Future<Map<String, dynamic>> addWarden({
     required int pgId,
     required Map<String, dynamic> wardenData,
@@ -676,6 +691,7 @@ class ApiService {
         'pg_id': pgId.toString(),
         'full_name': wardenData['name']?.toString() ?? '',
         'phone': wardenData['phone']?.toString() ?? '',
+        'email': wardenData['email']?.toString() ?? '',
         'dob': wardenData['dob']?.toString() ?? '',
         'gender': wardenData['gender']?.toString() ?? '',
         'document_type': wardenData['documentType']?.toString() ?? '',
@@ -713,7 +729,8 @@ class ApiService {
 
       final responseData = jsonDecode(response.body);
 
-      if (response.statusCode == 201 && responseData['success'] == true) {
+      if (response.statusCode == 201 &&
+          responseData['success'] == true) {
         return Map<String, dynamic>.from(responseData['data']);
       }
 
@@ -724,6 +741,7 @@ class ApiService {
       throw Exception('Add warden failed: $e');
     }
   }
+
 
   // Get all wardens for a selected PG
   static Future<Map<String, dynamic>> getAllWardens({
@@ -1878,6 +1896,10 @@ class ApiService {
         }),
       ).timeout(const Duration(seconds: 15));
 
+      debugPrint('MARK ALL READ URL: ${ApiConfig.markAllNotificationsAsRead}');
+      debugPrint('MARK ALL READ STATUS: ${response.statusCode}');
+      debugPrint('MARK ALL READ RESPONSE: ${response.body}');
+
       final decoded = jsonDecode(response.body);
 
       if (decoded is! Map<String, dynamic>) {
@@ -2224,6 +2246,131 @@ class ApiService {
       throw Exception(
         data['message'] ?? 'Failed to fetch published notices',
       );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // ADD RESIDENT COMPLAINT
+
+  // ADD RESIDENT COMPLAINT WITH IMAGES
+  static Future<Map<String, dynamic>> addComplaint({
+    required int pgId,
+    required String title,
+    required String description,
+    required String category,
+    required String priority,
+    List<String> imagePaths = const [],
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      if (imagePaths.length > 3) {
+        throw Exception('Maximum 3 images are allowed');
+      }
+
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse(
+          '${ApiConfig.baseUrl}complaints/add_complaint.php',
+        ),
+      );
+
+      // MultipartRequest automatically sets Content-Type boundary.
+      headers.remove('Content-Type');
+      request.headers.addAll(headers);
+
+      // Complaint fields
+      request.fields.addAll({
+        'pg_id': pgId.toString(),
+        'title': title,
+        'description': description,
+        'category': category,
+        'priority': priority,
+      });
+
+      // Attach selected images
+      for (final imagePath in imagePaths) {
+        if (await File(imagePath).exists()) {
+          request.files.add(
+            await http.MultipartFile.fromPath(
+              'images[]',
+              imagePath,
+            ),
+          );
+        } else {
+          throw Exception('Selected image not found');
+        }
+      }
+
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 60),
+      );
+
+      final response = await http.Response.fromStream(
+        streamedResponse,
+      );
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode == 201 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to submit complaint',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+
+  // GET MY COMPLAINTS
+  static Future<Map<String, dynamic>> getMyComplaints({
+    required int pgId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http.get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}complaints/get_my_complaints.php?pg_id=$pgId',
+        ),
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode == 200 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to fetch complaints',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
     } catch (e) {
       rethrow;
     }

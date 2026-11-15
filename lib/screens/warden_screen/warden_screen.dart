@@ -1,7 +1,9 @@
+
 import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
@@ -209,12 +211,16 @@ class _WardenScreenState extends State<WardenScreen> {
 
       if (!mounted) return;
 
+      // Keep temporary password out of the warden list.
+      final wardenForList = Map<String, dynamic>.from(savedWarden);
+      wardenForList.remove('temporary_password');
+
       setState(() {
         _wardens.insert(0, {
           'floor': 'Not assigned',
           'students': 0,
           ...result,
-          ...savedWarden,
+          ...wardenForList,
           'pgId': widget.pgId,
         });
 
@@ -222,7 +228,13 @@ class _WardenScreenState extends State<WardenScreen> {
         _searchController.clear();
       });
 
-      _showSuccessDialog(result['name']?.toString() ?? 'Warden');
+      // Show generated login credentials.
+      _showSuccessDialog(
+        result['name']?.toString() ?? 'Warden',
+        username: savedWarden['username']?.toString() ?? '',
+        temporaryPassword:
+        savedWarden['temporary_password']?.toString() ?? '',
+      );
     } catch (e) {
       if (!mounted) return;
 
@@ -385,77 +397,320 @@ class _WardenScreenState extends State<WardenScreen> {
   // SUCCESS DIALOG
   // ------------------------------------------------------------
 
-  void _showSuccessDialog(String name) {
+  void _showSuccessDialog(
+      String name, {
+        required String username,
+        required String temporaryPassword,
+      }) {
     showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) {
         return Dialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(26),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryBlue.withOpacity(0.15),
+                  blurRadius: 25,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // BLUE GRADIENT HEADER
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 24,
+                    ),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppColors.primaryBlue,
+                          Color(0xFF0875C9),
+                        ],
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 66,
+                          height: 66,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.16),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.30),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.check_circle_rounded,
+                            color: Colors.white,
+                            size: 38,
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        const Text(
+                          'Warden Added!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        const Text(
+                          'Login credentials have been generated successfully.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // DIALOG CONTENT
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              color: AppColors.primaryBlue,
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Warden Login Details',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.darkTextBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        if (username.isNotEmpty)
+                          _credentialItem(
+                            title: 'USERNAME / EMAIL',
+                            value: username,
+                            icon: Icons.person_outline_rounded,
+                          ),
+
+                        if (temporaryPassword.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          _credentialItem(
+                            title: 'TEMPORARY PASSWORD',
+                            value: temporaryPassword,
+                            icon: Icons.key_rounded,
+                          ),
+                        ],
+
+                        if (username.isEmpty ||
+                            temporaryPassword.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Text(
+                              'Login credentials were not received. '
+                                  'Please check the API response.',
+                              style: TextStyle(
+                                color: Colors.red,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+
+                        const SizedBox(height: 16),
+
+                        // SECURITY NOTE
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF8E7),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: const Color(0xFFFFE3A3),
+                            ),
+                          ),
+                          child: const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: Color(0xFFB7791F),
+                                size: 18,
+                              ),
+                              SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  'Please share these credentials securely '
+                                      'with the warden. The password is shown '
+                                      'only during registration.',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.45,
+                                    color: Color(0xFF805B19),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // DONE BUTTON
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(dialogContext);
+                            },
+                            icon: const Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 19,
+                            ),
+                            label: const Text(
+                              'Done',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryBlue,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ------------------------------------------------------------
+  // CREDENTIAL ITEM
+  // ------------------------------------------------------------
+
+  Widget _credentialItem({
+    required String title,
+    required String value,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F8FF),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: const Color(0xFFDCEBFA),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.primaryBlue,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFEAF2FA),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    size: 48,
-                    color: AppColors.primaryBlue,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Warden Added Successfully!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 10),
                 Text(
-                  '$name has been added to your warden list.',
-                  textAlign: TextAlign.center,
+                  title,
                   style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
+                    fontSize: 10,
+                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryBlue,
-                      foregroundColor: AppColors.textWhite,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text('Go to Warden List'),
+                const SizedBox(height: 5),
+                SelectableText(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkTextBlue,
                   ),
                 ),
               ],
             ),
           ),
-        );
-      },
+          IconButton(
+            tooltip: 'Copy $title',
+            onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(text: value),
+              );
+
+              if (!mounted) return;
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('$title copied'),
+                  duration: const Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            icon: const Icon(
+              Icons.copy_rounded,
+              color: AppColors.primaryBlue,
+              size: 19,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

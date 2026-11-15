@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,11 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
-import 'package:apna_pg/core/network/api_service.dart';
 
 class WardenDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> warden;
-
   final List<String> floorOptions;
 
   const WardenDetailsScreen({
@@ -26,23 +25,79 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
   late Map<String, dynamic> _warden;
   final ImagePicker _picker = ImagePicker();
 
-  bool _isSaving = false;
-
   @override
   void initState() {
     super.initState();
+
     _warden = Map<String, dynamic>.from(widget.warden);
+
+    // Map backend fields to the keys used by this screen.
+    _warden['name'] ??= _warden['full_name'];
+    _warden['dob'] ??= _warden['date_of_birth'];
+    _warden['joiningDate'] ??= _warden['joining_date'];
+    _warden['salary'] ??= _warden['monthly_salary'];
+    _warden['documentPath'] ??= _warden['document_path'];
+    _warden['documentType'] ??= _warden['document_type'];
+    _warden['documentName'] ??= _warden['document_name'];
+    _warden['documentDetails'] ??= _warden['document_details'];
+    _warden['photoPath'] ??= _warden['photo_path'];
+    _warden['shiftStart'] ??= _warden['shift_start'];
+    _warden['shiftEnd'] ??= _warden['shift_end'];
+    _warden['salaryDay'] ??= _warden['salary_day'];
+
+    // The API returns username as the warden's email.
+    _warden['username'] ??=
+        _warden['login_username'] ?? _warden['email'];
+
+    // Normalize floors returned by the API.
+    _warden['floors'] = _parseFloors(_warden['floors']);
+
+    // Keep a display value for the existing floor UI.
+    _warden['floor'] = _floorDisplayValue();
+
+    // Working days are returned as a JSON array.
+    _warden['working_days'] = _parseList(_warden['working_days']);
   }
 
   // ------------------------------------------------------------
   // HELPERS
   // ------------------------------------------------------------
 
+  List<String> _parseList(dynamic value) {
+    if (value is List) {
+      return value
+          .map((e) => '$e'.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    return [];
+  }
+
+  List<String> _parseFloors(dynamic value) {
+    if (value is List) {
+      return value
+          .map((e) => '$e'.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    if (value is String && value.trim().isNotEmpty) {
+      return value
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    return [];
+  }
+
   void _syncToOriginal() {
     try {
       widget.warden.addAll(_warden);
     } catch (_) {
-      // UPDATED DETAILS ARE STILL RETURNED WHEN THIS SCREEN CLOSES.
+      // Updated details remain available in this screen.
     }
   }
 
@@ -59,16 +114,62 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
       return 'Not set';
     }
 
-    final text = '$value'.trim();
+    final String text = '$value'.trim();
 
     return text.startsWith('₹') ? text : '₹$text';
   }
 
-  String _shiftTime() {
-    final String start = '${_warden['shiftStart'] ?? ''}'.trim();
-    final String end = '${_warden['shiftEnd'] ?? ''}'.trim();
+  String _formatDisplayDate(dynamic value) {
+    if (value == null || '$value'.trim().isEmpty) {
+      return 'Not provided';
+    }
 
-    if (start.isEmpty || end.isEmpty) {
+    final String text = '$value'.trim();
+
+    // MySQL date format: yyyy-MM-dd
+    final DateTime? date = DateTime.tryParse(text);
+
+    if (date == null) return text;
+
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.year}';
+  }
+
+  String _formatDisplayTime(dynamic value) {
+    if (value == null || '$value'.trim().isEmpty) {
+      return 'Not set';
+    }
+
+    final String text = '$value'.trim();
+
+    // Already formatted in 12-hour format.
+    if (RegExp(r'(AM|PM)', caseSensitive: false).hasMatch(text)) {
+      return text;
+    }
+
+    // MySQL time format: HH:mm:ss
+    final RegExpMatch? match =
+    RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(text);
+
+    if (match == null) return text;
+
+    int hour = int.parse(match.group(1)!);
+    final String minute = match.group(2)!;
+
+    final String period = hour >= 12 ? 'PM' : 'AM';
+
+    hour = hour % 12;
+    if (hour == 0) hour = 12;
+
+    return '${hour.toString().padLeft(2, '0')}:$minute $period';
+  }
+
+  String _shiftTime() {
+    final String start = _formatDisplayTime(_warden['shiftStart']);
+    final String end = _formatDisplayTime(_warden['shiftEnd']);
+
+    if (start == 'Not set' || end == 'Not set') {
       return 'Not set';
     }
 
@@ -97,65 +198,18 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
         uri.host.isNotEmpty;
   }
 
-  // ------------------------------------------------------------
-  // BACKEND UPDATE
-  // ------------------------------------------------------------
+  String _floorDisplayValue() {
+    final List<String> floors = _parseFloors(_warden['floors']);
 
-  Future<void> _saveAndGoBack() async {
-    if (_isSaving) return;
+    if (floors.isEmpty) return 'Not assigned';
 
-    final int? pgId = int.tryParse(
-      '${_warden['pg_id'] ?? _warden['pgId'] ?? ''}',
-    );
-
-    final int? wardenId = int.tryParse(
-      '${_warden['id'] ?? _warden['warden_id'] ?? ''}',
-    );
-
-    if (pgId == null || wardenId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('PG ID or Warden ID is missing'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
+    if (floors.length == widget.floorOptions.length &&
+        widget.floorOptions.isNotEmpty &&
+        widget.floorOptions.every(floors.contains)) {
+      return 'All Floors';
     }
 
-    setState(() {
-      _isSaving = true;
-    });
-
-    try {
-      await ApiService().updateWarden(
-        pgId: pgId,
-        wardenId: wardenId,
-        wardenData: _warden,
-      );
-
-      if (!mounted) return;
-
-      _syncToOriginal();
-
-      Navigator.pop(context, _warden);
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Unable to update warden: ${e.toString().replaceFirst('Exception: ', '')}',
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
-      }
-    }
+    return floors.join(', ');
   }
 
   // ------------------------------------------------------------
@@ -187,12 +241,21 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
   List<MapEntry<String, String>> _documents() {
     final List<MapEntry<String, String>> list = [];
 
-    final String path = '${_warden['documentPath'] ?? ''}'.trim();
+    final String path =
+    '${_warden['documentPath'] ?? ''}'.trim();
 
     if (path.isNotEmpty) {
+      final String documentName =
+      '${_warden['documentName'] ?? ''}'.trim();
+
+      final String documentType =
+      '${_warden['documentType'] ?? ''}'.trim();
+
       list.add(
         MapEntry(
-          _documentLabel('${_warden['documentType'] ?? ''}'),
+          documentName.isNotEmpty
+              ? documentName
+              : _documentLabel(documentType),
           path,
         ),
       );
@@ -379,7 +442,9 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
           initialFloors: _currentFloors(),
           initialValues: {
             for (final f in fields)
-              f.key: (_warden[f.key] ?? '').toString(),
+              f.key: f.key == 'floor'
+                  ? _floorDisplayValue()
+                  : (_warden[f.key] ?? '').toString(),
           },
         );
       },
@@ -387,39 +452,48 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
 
     if (!mounted || result == null) return;
 
-    final Map<String, dynamic> updates = Map<String, dynamic>.from(result);
+    final Map<String, dynamic> updates =
+    Map<String, dynamic>.from(result);
 
     if (updates.containsKey('salary')) {
-      final int? salary = int.tryParse('${updates['salary']}'.trim());
+      final double? salary =
+      double.tryParse('${updates['salary']}'.trim());
 
       if (salary != null) {
         updates['salary'] = salary;
+        updates['monthly_salary'] = salary;
       }
+    }
+
+    if (updates.containsKey('dob')) {
+      updates['date_of_birth'] = updates['dob'];
+    }
+
+    if (updates.containsKey('joiningDate')) {
+      updates['joining_date'] = updates['joiningDate'];
+    }
+
+    if (updates.containsKey('shiftStart')) {
+      updates['shift_start'] = updates['shiftStart'];
+    }
+
+    if (updates.containsKey('shiftEnd')) {
+      updates['shift_end'] = updates['shiftEnd'];
     }
 
     setState(() {
       _warden.addAll(updates);
+
+      if (updates.containsKey('floors')) {
+        _warden['floor'] = _floorDisplayValue();
+      }
     });
 
     _syncToOriginal();
   }
 
   List<String> _currentFloors() {
-    final dynamic floors = _warden['floors'];
-
-    if (floors is List) {
-      return floors.map((e) => '$e').toList();
-    }
-
-    final String label = '${_warden['floor'] ?? ''}'.trim();
-
-    if (label.isEmpty || label == 'Not assigned') return [];
-
-    if (label == 'All Floors') {
-      return List<String>.from(widget.floorOptions);
-    }
-
-    return label.split(',').map((e) => e.trim()).toList();
+    return _parseFloors(_warden['floors']);
   }
 
   // ------------------------------------------------------------
@@ -437,7 +511,8 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
       fallback: 'No phone number',
     );
 
-    final String photoPath = (_warden['photoPath'] ?? '').toString().trim();
+    final String photoPath =
+    (_warden['photoPath'] ?? '').toString().trim();
 
     final bool isNetworkPhoto = _isNetworkPath(photoPath);
 
@@ -514,14 +589,18 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
                           photoPath,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) {
-                            return Center(child: initialsText);
+                            return Center(
+                              child: initialsText,
+                            );
                           },
                         )
                             : Image.file(
                           File(photoPath),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) {
-                            return Center(child: initialsText);
+                            return Center(
+                              child: initialsText,
+                            );
                           },
                         ),
                       ),
@@ -705,7 +784,8 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
             ],
           ),
         ),
-        if (showDivider) const Divider(height: 1, color: AppColors.border),
+        if (showDivider)
+          const Divider(height: 1, color: AppColors.border),
       ],
     );
   }
@@ -725,7 +805,9 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
     final bool canOpen = isImage && fileExists;
 
     final Widget fallbackIcon = Icon(
-      isImage ? Icons.broken_image_outlined : Icons.description_outlined,
+      isImage
+          ? Icons.broken_image_outlined
+          : Icons.description_outlined,
       color: AppColors.primaryBlue,
       size: 24,
     );
@@ -806,7 +888,8 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
             ),
           ),
         ),
-        if (showDivider) const Divider(height: 1, color: AppColors.border),
+        if (showDivider)
+          const Divider(height: 1, color: AppColors.border),
       ],
     );
   }
@@ -885,6 +968,27 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
   }
 
   // ------------------------------------------------------------
+  // LOGIN CREDENTIALS
+  // ------------------------------------------------------------
+
+  Widget _buildLoginCredentials() {
+    final String username = _text(_warden['username']);
+
+    return _buildSection(
+      icon: Icons.lock_outline_rounded,
+      title: 'Login Credentials',
+      rows: [
+        _buildRow(
+          icon: Icons.person_outline_rounded,
+          label: 'Username',
+          value: username,
+          showDivider: false,
+        ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------
   // BUILD
   // ------------------------------------------------------------
 
@@ -894,190 +998,169 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
     final List<MapEntry<String, String>> documentDetails =
     _documentDetails();
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop || _isSaving) return;
-
-        _saveAndGoBack();
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: const Text(
-            'Warden Details',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          backgroundColor: AppColors.primaryBlue,
-          foregroundColor: AppColors.textWhite,
-          elevation: 0,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(20),
-            ),
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text(
+          'Warden Details',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: AppColors.primaryBlue,
+        foregroundColor: AppColors.textWhite,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(20),
           ),
         ),
-        body: SafeArea(
-          child: Stack(
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+          child: Column(
             children: [
-              SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-                child: Column(
-                  children: [
-                    _buildProfileHeader(),
-                    const SizedBox(height: 16),
+              _buildProfileHeader(),
+              const SizedBox(height: 16),
 
-                    // PERSONAL DETAILS
-                    _buildSection(
-                      icon: Icons.person_outline_rounded,
-                      title: 'Personal Details',
-                      onEdit: () => _editSection(
-                        title: 'Personal Details',
-                        fields: const [
-                          _EditField(
-                            'name',
-                            'Full Name',
-                            Icons.badge_outlined,
-                          ),
-                          _EditField(
-                            'phone',
-                            'Mobile Number',
-                            Icons.phone_outlined,
-                            keyboardType: TextInputType.phone,
-                            maxLength: 10,
-                          ),
-                          _EditField(
-                            'dob',
-                            'Date of Birth',
-                            Icons.cake_outlined,
-                            type: _FieldType.dateOfBirth,
-                          ),
-                          _EditField(
-                            'gender',
-                            'Gender',
-                            Icons.wc_outlined,
-                            type: _FieldType.gender,
-                          ),
-                        ],
-                      ),
-                      rows: [
-                        _buildRow(
-                          icon: Icons.badge_outlined,
-                          label: 'Full Name',
-                          value: _text(_warden['name']),
-                        ),
-                        _buildRow(
-                          icon: Icons.phone_outlined,
-                          label: 'Mobile Number',
-                          value: _text(_warden['phone']),
-                        ),
-                        _buildRow(
-                          icon: Icons.cake_outlined,
-                          label: 'Date of Birth',
-                          value: _text(_warden['dob']),
-                        ),
-                        _buildRow(
-                          icon: Icons.wc_outlined,
-                          label: 'Gender',
-                          value: _text(_warden['gender']),
-                          showDivider: false,
-                        ),
-                      ],
+              // LOGIN CREDENTIALS
+              _buildLoginCredentials(),
+              const SizedBox(height: 16),
+
+              // PERSONAL DETAILS
+              _buildSection(
+                icon: Icons.person_outline_rounded,
+                title: 'Personal Details',
+                onEdit: () => _editSection(
+                  title: 'Personal Details',
+                  fields: const [
+                    _EditField(
+                      'name',
+                      'Full Name',
+                      Icons.badge_outlined,
                     ),
-                    const SizedBox(height: 16),
-
-                    // WORK DETAILS
-                    _buildSection(
-                      icon: Icons.work_outline_rounded,
-                      title: 'Work Details',
-                      onEdit: () => _editSection(
-                        title: 'Work Details',
-                        fields: const [
-                          _EditField(
-                            'floor',
-                            'Assigned Floor',
-                            Icons.layers_outlined,
-                            type: _FieldType.floors,
-                          ),
-                          _EditField(
-                            'joiningDate',
-                            'Joining Date',
-                            Icons.event_available_outlined,
-                            type: _FieldType.joiningDate,
-                          ),
-                          _EditField(
-                            'shiftStart',
-                            'Shift Start Time',
-                            Icons.access_time_rounded,
-                            type: _FieldType.time,
-                          ),
-                          _EditField(
-                            'shiftEnd',
-                            'Shift End Time',
-                            Icons.access_time_filled_rounded,
-                            type: _FieldType.time,
-                          ),
-                          _EditField(
-                            'salary',
-                            'Monthly Salary',
-                            Icons.currency_rupee_rounded,
-                            keyboardType: TextInputType.number,
-                            maxLength: 7,
-                          ),
-                        ],
-                      ),
-                      rows: [
-                        _buildRow(
-                          icon: Icons.layers_outlined,
-                          label: 'Assigned Floor',
-                          value: _text(
-                            _warden['floor'],
-                            fallback: 'Not assigned',
-                          ),
-                        ),
-                        _buildRow(
-                          icon: Icons.event_available_outlined,
-                          label: 'Joining Date',
-                          value: _text(_warden['joiningDate']),
-                        ),
-                        _buildRow(
-                          icon: Icons.access_time_rounded,
-                          label: 'Shift Time',
-                          value: _shiftTime(),
-                        ),
-                        _buildRow(
-                          icon: Icons.currency_rupee_rounded,
-                          label: 'Salary',
-                          value: _money(_warden['salary']),
-                          showDivider: false,
-                        ),
-                      ],
+                    _EditField(
+                      'phone',
+                      'Mobile Number',
+                      Icons.phone_outlined,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 10,
                     ),
-                    const SizedBox(height: 16),
-
-                    // DOCUMENTS
-                    _buildSection(
-                      icon: Icons.folder_open_outlined,
-                      title: 'Documents',
-                      rows: _buildDocumentSectionRows(
-                        documents: documents,
-                        details: documentDetails,
-                      ),
+                    _EditField(
+                      'dob',
+                      'Date of Birth',
+                      Icons.cake_outlined,
+                      type: _FieldType.dateOfBirth,
+                    ),
+                    _EditField(
+                      'gender',
+                      'Gender',
+                      Icons.wc_outlined,
+                      type: _FieldType.gender,
                     ),
                   ],
                 ),
-              ),
-
-              if (_isSaving)
-                Container(
-                  color: Colors.black.withOpacity(0.15),
-                  child: const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.primaryBlue,
-                    ),
+                rows: [
+                  _buildRow(
+                    icon: Icons.badge_outlined,
+                    label: 'Full Name',
+                    value: _text(_warden['name']),
                   ),
+                  _buildRow(
+                    icon: Icons.phone_outlined,
+                    label: 'Mobile Number',
+                    value: _text(_warden['phone']),
+                  ),
+                  _buildRow(
+                    icon: Icons.cake_outlined,
+                    label: 'Date of Birth',
+                    value: _formatDisplayDate(_warden['dob']),
+                  ),
+                  _buildRow(
+                    icon: Icons.wc_outlined,
+                    label: 'Gender',
+                    value: _text(_warden['gender']),
+                    showDivider: false,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // WORK DETAILS
+              _buildSection(
+                icon: Icons.work_outline_rounded,
+                title: 'Work Details',
+                onEdit: () => _editSection(
+                  title: 'Work Details',
+                  fields: const [
+                    _EditField(
+                      'floor',
+                      'Assigned Floor',
+                      Icons.layers_outlined,
+                      type: _FieldType.floors,
+                    ),
+                    _EditField(
+                      'joiningDate',
+                      'Joining Date',
+                      Icons.event_available_outlined,
+                      type: _FieldType.joiningDate,
+                    ),
+                    _EditField(
+                      'shiftStart',
+                      'Shift Start Time',
+                      Icons.access_time_rounded,
+                      type: _FieldType.time,
+                    ),
+                    _EditField(
+                      'shiftEnd',
+                      'Shift End Time',
+                      Icons.access_time_filled_rounded,
+                      type: _FieldType.time,
+                    ),
+                    _EditField(
+                      'salary',
+                      'Monthly Salary',
+                      Icons.currency_rupee_rounded,
+                      keyboardType: TextInputType.number,
+                      maxLength: 7,
+                    ),
+                  ],
                 ),
+                rows: [
+                  _buildRow(
+                    icon: Icons.layers_outlined,
+                    label: 'Assigned Floor',
+                    value: _floorDisplayValue(),
+                  ),
+                  _buildRow(
+                    icon: Icons.event_available_outlined,
+                    label: 'Joining Date',
+                    value: _formatDisplayDate(_warden['joiningDate']),
+                  ),
+                  _buildRow(
+                    icon: Icons.access_time_rounded,
+                    label: 'Shift Time',
+                    value: _shiftTime(),
+                  ),
+                  _buildRow(
+                    icon: Icons.currency_rupee_rounded,
+                    label: 'Salary',
+                    value: _money(_warden['salary']),
+                    showDivider: false,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // DOCUMENTS
+              _buildSection(
+                icon: Icons.folder_open_outlined,
+                title: 'Documents',
+                rows: _buildDocumentSectionRows(
+                  documents: documents,
+                  details: documentDetails,
+                ),
+              ),
             ],
           ),
         ),
@@ -1230,9 +1313,7 @@ class _EditSheet extends StatefulWidget {
 
 class _EditSheetState extends State<_EditSheet> {
   late final Map<String, TextEditingController> _controllers;
-
   late final Set<String> _selectedFloors;
-
   late final List<String> _allFloors;
 
   bool _floorsOpen = false;
@@ -1280,7 +1361,15 @@ class _EditSheetState extends State<_EditSheet> {
   }
 
   DateTime? _parseDate(String text) {
-    final List<String> parts = text.replaceAll(' ', '').split('/');
+    final String cleaned = text.replaceAll(' ', '');
+
+    // Supports both dd/MM/yyyy and yyyy-MM-dd.
+    if (cleaned.contains('-')) {
+      final DateTime? parsed = DateTime.tryParse(cleaned);
+      return parsed;
+    }
+
+    final List<String> parts = cleaned.split('/');
 
     if (parts.length != 3) return null;
 
@@ -1307,15 +1396,17 @@ class _EditSheetState extends State<_EditSheet> {
     final DateTime now = DateTime.now();
     final bool isDob = field.type == _FieldType.dateOfBirth;
 
-    final DateTime firstDate = isDob ? DateTime(1940) : DateTime(2000);
+    final DateTime firstDate =
+    isDob ? DateTime(1940) : DateTime(2000);
 
     final DateTime lastDate =
     isDob ? now : DateTime(now.year + 1, 12, 31);
 
-    DateTime initial = _parseDate(_controllers[field.key]!.text) ??
-        (isDob
-            ? DateTime(now.year - 30, now.month, now.day)
-            : now);
+    DateTime initial =
+        _parseDate(_controllers[field.key]!.text) ??
+            (isDob
+                ? DateTime(now.year - 30, now.month, now.day)
+                : now);
 
     if (initial.isBefore(firstDate)) initial = firstDate;
     if (initial.isAfter(lastDate)) initial = lastDate;
@@ -1348,21 +1439,39 @@ class _EditSheetState extends State<_EditSheet> {
   }
 
   TimeOfDay? _parseTime(String text) {
-    final RegExpMatch? match = RegExp(
+    final String cleaned = text.trim();
+
+    final RegExpMatch? twelveHourMatch = RegExp(
       r'^(\d{1,2}):(\d{2})\s*(AM|PM)$',
       caseSensitive: false,
-    ).firstMatch(text.trim());
+    ).firstMatch(cleaned);
 
-    if (match == null) return null;
+    if (twelveHourMatch != null) {
+      int hour = int.parse(twelveHourMatch.group(1)!);
+      final int minute = int.parse(twelveHourMatch.group(2)!);
+      final bool isPm =
+          twelveHourMatch.group(3)!.toUpperCase() == 'PM';
 
-    int hour = int.parse(match.group(1)!);
-    final int minute = int.parse(match.group(2)!);
-    final bool isPm = match.group(3)!.toUpperCase() == 'PM';
+      if (hour == 12) hour = 0;
+      if (isPm) hour += 12;
 
-    if (hour == 12) hour = 0;
-    if (isPm) hour += 12;
+      return TimeOfDay(hour: hour % 24, minute: minute);
+    }
 
-    return TimeOfDay(hour: hour % 24, minute: minute);
+    // Supports MySQL HH:mm:ss format.
+    final RegExpMatch? twentyFourHourMatch =
+    RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(cleaned);
+
+    if (twentyFourHourMatch != null) {
+      final int hour = int.parse(twentyFourHourMatch.group(1)!);
+      final int minute = int.parse(twentyFourHourMatch.group(2)!);
+
+      if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+        return TimeOfDay(hour: hour, minute: minute);
+      }
+    }
+
+    return null;
   }
 
   Future<void> _pickTime(_EditField field) async {
@@ -1387,7 +1496,8 @@ class _EditSheetState extends State<_EditSheet> {
       _allFloors.where((floor) => _selectedFloors.contains(floor)).toList();
 
   bool get _allFloorsSelected =>
-      _allFloors.isNotEmpty && _selectedFloors.length == _allFloors.length;
+      _allFloors.isNotEmpty &&
+          _selectedFloors.length == _allFloors.length;
 
   String get _floorLabel {
     if (_selectedFloors.isEmpty) return 'Not assigned';
@@ -1519,7 +1629,8 @@ class _EditSheetState extends State<_EditSheet> {
   }
 
   Widget _buildGenderField(_EditField f) {
-    final String current = _controllers[f.key]!.text.trim().toLowerCase();
+    final String current =
+    _controllers[f.key]!.text.trim().toLowerCase();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1613,7 +1724,8 @@ class _EditSheetState extends State<_EditSheet> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: hasSelection ? FontWeight.w700 : FontWeight.w500,
+                fontWeight:
+                hasSelection ? FontWeight.w700 : FontWeight.w500,
                 color: hasSelection
                     ? AppColors.darkTextBlue
                     : AppColors.textSecondary,
@@ -1657,7 +1769,8 @@ class _EditSheetState extends State<_EditSheet> {
                       children: [
                         CheckboxListTile(
                           dense: true,
-                          controlAffinity: ListTileControlAffinity.leading,
+                          controlAffinity:
+                          ListTileControlAffinity.leading,
                           activeColor: AppColors.primaryBlue,
                           value: _allFloorsSelected,
                           title: const Text(
@@ -1682,7 +1795,8 @@ class _EditSheetState extends State<_EditSheet> {
                         ..._allFloors.map((floor) {
                           return CheckboxListTile(
                             dense: true,
-                            controlAffinity: ListTileControlAffinity.leading,
+                            controlAffinity:
+                            ListTileControlAffinity.leading,
                             activeColor: AppColors.primaryBlue,
                             value: _selectedFloors.contains(floor),
                             title: Text(
@@ -1805,7 +1919,33 @@ class _EditSheetState extends State<_EditSheet> {
                       result[f.key] = _floorLabel;
                       result['floors'] = _orderedSelectedFloors;
                     } else {
-                      result[f.key] = _controllers[f.key]!.text.trim();
+                      String value = _controllers[f.key]!.text.trim();
+
+                      // Store dates in MySQL yyyy-MM-dd format.
+                      if (f.type == _FieldType.dateOfBirth ||
+                          f.type == _FieldType.joiningDate) {
+                        final DateTime? date = _parseDate(value);
+
+                        if (date != null) {
+                          value =
+                          '${date.year}-'
+                              '${date.month.toString().padLeft(2, '0')}-'
+                              '${date.day.toString().padLeft(2, '0')}';
+                        }
+                      }
+
+                      // Store times in MySQL HH:mm:ss format.
+                      if (f.type == _FieldType.time) {
+                        final TimeOfDay? time = _parseTime(value);
+
+                        if (time != null) {
+                          value =
+                          '${time.hour.toString().padLeft(2, '0')}:'
+                              '${time.minute.toString().padLeft(2, '0')}:00';
+                        }
+                      }
+
+                      result[f.key] = value;
                     }
                   }
 
