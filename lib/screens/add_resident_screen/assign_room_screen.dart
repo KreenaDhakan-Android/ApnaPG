@@ -9,6 +9,7 @@ class AssignRoomScreen extends StatefulWidget {
   final List<Map<String, dynamic>> pgs;
   final List<Map<String, dynamic>> rooms;
   final String? initialPgId;
+  final String userRole;
 
   const AssignRoomScreen({
     super.key,
@@ -16,6 +17,7 @@ class AssignRoomScreen extends StatefulWidget {
     this.pgs = const [],
     this.rooms = const [],
     this.initialPgId,
+    this.userRole = 'owner',
   });
 
   @override
@@ -102,9 +104,22 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
 
   // BEDS
 
-  List<Map<String, dynamic>> _bedsForRoom(
-      Map<String, dynamic> room,
-      ) {
+  List<Map<String, dynamic>> _bedsForRoom(Map<String, dynamic> room) {
+    // Prefer real bed data from the backend (has bedId)
+    final details = room['bedDetails'];
+
+    if (details is List && details.isNotEmpty) {
+      return details.map<Map<String, dynamic>>((b) {
+        final bed = Map<String, dynamic>.from(b as Map);
+        return <String, dynamic>{
+          'bedId': bed['bedId'],
+          'bedNumber': 'Bed ${bed['bedNumber']}',
+          'occupied': '${bed['status']}'.toLowerCase() != 'available',
+        };
+      }).toList();
+    }
+
+    // Fallback (old behaviour)
     final rawBeds = room['beds'];
 
     if (rawBeds is List) {
@@ -442,6 +457,11 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
       _showMessage(
         'This room has no valid ID. Check how rooms are loaded/saved.',
       );
+      return;
+    }
+
+    if (bedId == null) {
+      _showMessage('This bed has no valid ID.');
       return;
     }
 
@@ -1248,6 +1268,9 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    debugPrint('BUILD -> pgId=$selectedPgId rooms=${_rooms.length} '
+        'available=${availableRooms.length} selectedBed=$selectedBedIndex');
+
     final rooms = availableRooms;
     final beds = roomBeds;
 
@@ -1330,35 +1353,37 @@ class _AssignRoomScreenState extends State<AssignRoomScreen> {
                               ),
                             ),
 
-                          // ADD ROOM BUTTON
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 46,
-                            child: OutlinedButton.icon(
-                              onPressed: _addRoom,
-                              icon: const Icon(
-                                Icons.add_rounded,
-                                size: 20,
-                              ),
-                              label: const Text(
-                                'Add Room',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
+                          // ADD ROOM BUTTON - OWNER ONLY
+                          if (widget.userRole.toLowerCase() == 'owner') ...[
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: OutlinedButton.icon(
+                                onPressed: _addRoom,
+                                icon: const Icon(
+                                  Icons.add_rounded,
+                                  size: 20,
                                 ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.primaryBlue,
-                                side: const BorderSide(
-                                  color: AppColors.primaryBlue,
+                                label: const Text(
+                                  'Add Room',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primaryBlue,
+                                  side: const BorderSide(
+                                    color: AppColors.primaryBlue,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

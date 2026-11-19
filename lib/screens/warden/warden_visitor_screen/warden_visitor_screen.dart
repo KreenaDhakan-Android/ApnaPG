@@ -1,9 +1,9 @@
+
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/models/pg_visitor.dart';
-import 'package:apna_pg/services/visitor_data_service.dart';
-import 'package:apna_pg/services/resident_data_service.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 
 class WardenVisitorScreen extends StatefulWidget {
   const WardenVisitorScreen({super.key});
@@ -19,10 +19,33 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
   final TextEditingController _searchController =
   TextEditingController();
 
+  List<PGVisitor> _visitors = [];
+  List<Map<String, dynamic>> _residents = [];
+
+  int? _pgId;
+
+  bool _isLoading = true;
+  bool _isSaving = false;
+  bool _isCheckingOut = false;
+
+  String? _errorMessage;
+
+  List<PGVisitor> get _activeVisitors {
+    return _visitors
+        .where((visitor) => visitor.isInside)
+        .toList();
+  }
+
+  List<PGVisitor> get _visitorHistory {
+    return _visitors
+        .where((visitor) => !visitor.isInside)
+        .toList();
+  }
+
   List<PGVisitor> get _displayedVisitors {
     List<PGVisitor> result = _selectedTab == 'Active'
-        ? VisitorDataService.activeVisitors
-        : VisitorDataService.visitorHistory;
+        ? _activeVisitors
+        : _visitorHistory;
 
     final query = _searchController.text.toLowerCase().trim();
 
@@ -39,80 +62,214 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _loadVisitorData();
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
+  // LOAD DATA FROM BACKEND
+
+  Future<void> _loadVisitorData() async {
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final dashboardResponse =
+      await ApiService.getWardenDashboard();
+
+      if (dashboardResponse['success'] != true) {
+        throw Exception(
+          dashboardResponse['message'] ??
+              'Failed to load warden dashboard',
+        );
+      }
+
+      final dashboardData =
+      Map<String, dynamic>.from(
+        dashboardResponse['data'] ?? {},
+      );
+
+      final pgData = Map<String, dynamic>.from(
+        dashboardData['pg'] ?? {},
+      );
+
+      final pgId = int.tryParse(
+        pgData['pg_id'].toString(),
+      );
+
+      if (pgId == null || pgId <= 0) {
+        throw Exception('PG information not found.');
+      }
+
+      _pgId = pgId;
+
+      final responses = await Future.wait([
+        ApiService.getAllResidents(pgId: pgId),
+        ApiService.getAllVisitors(),
+      ]);
+
+      final residentResponse = responses[0];
+      final visitorResponse = responses[1];
+
+      if (residentResponse['success'] != true) {
+        throw Exception(
+          residentResponse['message'] ??
+              'Failed to load residents',
+        );
+      }
+
+      if (visitorResponse['success'] != true) {
+        throw Exception(
+          visitorResponse['message'] ??
+              'Failed to load visitors',
+        );
+      }
+
+      // Parse residents
+      final residentData = residentResponse['data'];
+
+      List<dynamic> residentList = [];
+
+      if (residentData is List) {
+        residentList = residentData;
+      } else if (residentData is Map) {
+        if (residentData['residents'] is List) {
+          residentList = residentData['residents'];
+        }
+      }
+
+      final loadedResidents = residentList.map((item) {
+        return Map<String, dynamic>.from(item);
+      }).toList();
+
+      // Parse visitors
+      final visitorData = visitorResponse['data'];
+
+      List<dynamic> visitorList = [];
+
+      if (visitorData is List) {
+        visitorList = visitorData;
+      }
+
+      final loadedVisitors = visitorList.map((item) {
+        return PGVisitor.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+      }).toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _residents = loadedResidents;
+        _visitors = loadedVisitors;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString().replaceFirst(
+          'Exception: ',
+          '',
+        );
+      });
+    }
+  }
+
+  // HEADER
+
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: null,
       backgroundColor: AppColors.background,
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             _buildHeader(),
 
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSummary(),
-
-                    const SizedBox(height: 22),
-
-                    _buildSearch(),
-
-                    const SizedBox(height: 18),
-
-                    _buildTabs(),
-
-                    const SizedBox(height: 18),
-
-                    Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _selectedTab == 'Active'
-                              ? 'Visitors Currently Inside'
-                              : 'Visitor History',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkTextBlue,
+              child: _isLoading
+                  ? const Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.primaryBlue,
+                ),
+              )
+                  : _errorMessage != null
+                  ? _buildError()
+                  : RefreshIndicator(
+                onRefresh: _loadVisitorData,
+                color: AppColors.primaryBlue,
+                child: SingleChildScrollView(
+                  physics:
+                  const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                    children: [
+                      _buildSummary(),
+                      const SizedBox(height: 22),
+                      _buildSearch(),
+                      const SizedBox(height: 18),
+                      _buildTabs(),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment:
+                        MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _selectedTab == 'Active'
+                                ? 'Visitors Currently Inside'
+                                : 'Visitor History',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.darkTextBlue,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${_displayedVisitors.length} visitors',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                          Text(
+                            '${_displayedVisitors.length} visitors',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    _buildVisitorList(),
-
-                    const SizedBox(height: 90),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _buildVisitorList(),
+                      const SizedBox(height: 90),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
         ),
       ),
-
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddVisitorForm,
+        onPressed: _isLoading || _errorMessage != null
+            ? null
+            : _openAddVisitorForm,
         backgroundColor: AppColors.primaryBlue,
-        icon: const Icon(Icons.person_add_alt_1,
-            color: Colors.white),
+        icon: const Icon(
+          Icons.person_add_alt_1,
+          color: Colors.white,
+        ),
         label: const Text(
           'Add Visitor',
           style: TextStyle(
@@ -124,12 +281,11 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
     );
   }
 
-  // HEADER
 
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+      padding: const EdgeInsets.fromLTRB(18, 55, 18, 22),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -152,7 +308,6 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
               size: 20,
             ),
           ),
-
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,13 +331,60 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
               ],
             ),
           ),
-
           const Icon(
             Icons.directions_walk_rounded,
             color: Colors.white,
             size: 30,
           ),
         ],
+      ),
+    );
+  }
+
+  // ERROR
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline,
+              size: 55,
+              color: Colors.redAccent,
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              'Unable to Load Visitor Data',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: AppColors.darkTextBlue,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage ?? 'Something went wrong.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: _loadVisitorData,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try Again'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -195,7 +397,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         Expanded(
           child: _summaryCard(
             'Total Visitors',
-            VisitorDataService.visitors.length.toString(),
+            _visitors.length.toString(),
             Icons.groups_outlined,
           ),
         ),
@@ -203,7 +405,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         Expanded(
           child: _summaryCard(
             'Currently Inside',
-            VisitorDataService.activeVisitors.length.toString(),
+            _activeVisitors.length.toString(),
             Icons.login_rounded,
           ),
         ),
@@ -211,7 +413,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         Expanded(
           child: _summaryCard(
             'Checked Out',
-            VisitorDataService.visitorHistory.length.toString(),
+            _visitorHistory.length.toString(),
             Icons.logout_rounded,
           ),
         ),
@@ -285,14 +487,19 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 15),
+        contentPadding:
+        const EdgeInsets.symmetric(vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(
+            color: AppColors.border,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(
+            color: AppColors.border,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
@@ -341,7 +548,9 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
           ),
           child: Center(
             child: Text(
-              tab == 'Active' ? 'Currently Inside' : 'Visitor History',
+              tab == 'Active'
+                  ? 'Currently Inside'
+                  : 'Visitor History',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
@@ -445,9 +654,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                   size: 24,
                 ),
               ),
-
               const SizedBox(width: 12),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -471,35 +678,27 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                   ],
                 ),
               ),
-
               _visitorStatus(visitor),
             ],
           ),
-
           const SizedBox(height: 16),
-
           _visitorInfoRow(
             Icons.person_pin_outlined,
             'Visiting',
             visitor.residentName,
           ),
-
           const SizedBox(height: 9),
-
           _visitorInfoRow(
             Icons.meeting_room_outlined,
             'Room',
             visitor.roomNumber,
           ),
-
           const SizedBox(height: 9),
-
           _visitorInfoRow(
             Icons.login_rounded,
             'Check-in',
             _formatDateTime(visitor.checkInTime),
           ),
-
           if (visitor.checkOutTime != null) ...[
             const SizedBox(height: 9),
             _visitorInfoRow(
@@ -508,20 +707,26 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
               _formatDateTime(visitor.checkOutTime!),
             ),
           ],
-
           if (visitor.isInside) ...[
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => _confirmCheckOut(visitor),
-                icon: const Icon(Icons.logout_rounded, size: 18),
+                onPressed: _isCheckingOut
+                    ? null
+                    : () => _confirmCheckOut(visitor),
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  size: 18,
+                ),
                 label: const Text('Check Out Visitor'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryBlue,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 13,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -599,12 +804,14 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
     final nameController = TextEditingController();
     final phoneController = TextEditingController();
 
-    String? selectedResident;
+    int? selectedResidentId;
 
-    final residents = ResidentDataService.residents;
-
-    if (residents.isNotEmpty) {
-      selectedResident = residents.first['name']?.toString();
+    if (_residents.isNotEmpty) {
+      selectedResidentId = int.tryParse(
+        (_residents.first['id'] ??
+            _residents.first['resident_id'])
+            .toString(),
+      );
     }
 
     showModalBottomSheet(
@@ -615,12 +822,14 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             return Container(
-              height: MediaQuery.of(context).size.height * 0.78,
+              height:
+              MediaQuery.of(context).size.height * 0.78,
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
                 top: 22,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+                bottom:
+                MediaQuery.of(context).viewInsets.bottom + 20,
               ),
               decoration: const BoxDecoration(
                 color: Colors.white,
@@ -642,9 +851,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 22),
-
                     const Text(
                       'Add New Visitor',
                       style: TextStyle(
@@ -653,24 +860,19 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                         color: AppColors.darkTextBlue,
                       ),
                     ),
-
                     const SizedBox(height: 22),
-
                     _fieldLabel('Visitor Name'),
-
                     TextField(
                       controller: nameController,
-                      textCapitalization: TextCapitalization.words,
+                      textCapitalization:
+                      TextCapitalization.words,
                       decoration: _inputDecoration(
                         'Enter visitor name',
                         Icons.person_outline,
                       ),
                     ),
-
                     const SizedBox(height: 18),
-
                     _fieldLabel('Phone Number'),
-
                     TextField(
                       controller: phoneController,
                       keyboardType: TextInputType.phone,
@@ -680,12 +882,9 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                         Icons.phone_outlined,
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
                     _fieldLabel('Resident to Visit'),
-
-                    if (residents.isEmpty)
+                    if (_residents.isEmpty)
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
@@ -702,44 +901,57 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                         ),
                       )
                     else
-                      DropdownButtonFormField<String>(
-                        value: selectedResident,
+                      DropdownButtonFormField<int>(
+                        value: selectedResidentId,
+                        isExpanded: true,
                         decoration: _inputDecoration(
                           'Select resident',
                           Icons.person_pin_outlined,
                         ),
-                        items: residents.map((resident) {
+                        items: _residents.map((resident) {
+                          final residentId = int.tryParse(
+                            (resident['id'] ??
+                                resident['resident_id'])
+                                .toString(),
+                          );
+
                           final name =
-                              resident['name']?.toString() ?? '';
+                              resident['full_name']?.toString() ??
+                                  resident['name']?.toString() ??
+                                  '';
 
                           final room =
-                              resident['room']?.toString() ?? '';
+                              resident['room_number']?.toString() ??
+                                  resident['room']?.toString() ??
+                                  '';
 
-                          return DropdownMenuItem<String>(
-                            value: name,
+                          return DropdownMenuItem<int>(
+                            value: residentId,
                             child: Text(
                               room.isEmpty
                                   ? name
                                   : '$name (Room $room)',
+                              overflow: TextOverflow.ellipsis,
                             ),
                           );
+                        }).where((item) {
+                          return item.value != null;
                         }).toList(),
                         onChanged: (value) {
                           setSheetState(() {
-                            selectedResident = value;
+                            selectedResidentId = value;
                           });
                         },
                       ),
-
                     const SizedBox(height: 25),
-
                     SizedBox(
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton.icon(
-                        onPressed: residents.isEmpty
+                        onPressed:
+                        _residents.isEmpty || _isSaving
                             ? null
-                            : () {
+                            : () async {
                           final name =
                           nameController.text.trim();
 
@@ -750,8 +962,9 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                               phone.length != 10 ||
                               !RegExp(r'^[0-9]{10}$')
                                   .hasMatch(phone) ||
-                              selectedResident == null) {
-                            ScaffoldMessenger.of(context)
+                              selectedResidentId == null) {
+                            ScaffoldMessenger.of(
+                                sheetContext)
                                 .showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -762,49 +975,76 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                             return;
                           }
 
-                          final resident =
-                          residents.firstWhere(
-                                (r) =>
-                            r['name']?.toString() ==
-                                selectedResident,
-                          );
-
-                          final visitor = PGVisitor(
-                            id: DateTime.now()
-                                .microsecondsSinceEpoch
-                                .toString(),
-                            visitorName: name,
-                            phone: phone,
-                            residentName: selectedResident!,
-                            roomNumber:
-                            resident['room']?.toString() ??
-                                'Not assigned',
-                            checkInTime: DateTime.now(),
-                          );
-
-                          VisitorDataService.addVisitor(visitor);
-
-                          Navigator.pop(sheetContext);
-
-                          setState(() {
-                            _selectedTab = 'Active';
+                          setSheetState(() {
+                            _isSaving = true;
                           });
 
-                          ScaffoldMessenger.of(this.context)
-                              .showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Visitor checked in successfully!',
-                              ),
-                            ),
+                          final response =
+                          await ApiService.addVisitor(
+                            residentId:
+                            selectedResidentId!,
+                            visitorName: name,
+                            phone: phone,
                           );
+
+                          if (!mounted) return;
+
+                          if (response['success'] == true) {
+                            Navigator.pop(sheetContext);
+
+                            setState(() {
+                              _selectedTab = 'Active';
+                            });
+
+                            await _loadVisitorData();
+
+                            if (!mounted) return;
+
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Visitor checked in successfully!',
+                                ),
+                              ),
+                            );
+                          } else {
+                            setSheetState(() {
+                              _isSaving = false;
+                            });
+
+                            ScaffoldMessenger.of(
+                                sheetContext)
+                                .showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  response['message'] ??
+                                      'Failed to add visitor.',
+                                ),
+                              ),
+                            );
+                          }
                         },
-                        icon: const Icon(Icons.login_rounded),
-                        label: const Text('Register & Check In'),
+                        icon: _isSaving
+                            ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                            : const Icon(Icons.login_rounded),
+                        label: Text(
+                          _isSaving
+                              ? 'Registering...'
+                              : 'Register & Check In',
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor: Colors.grey.shade300,
+                          disabledBackgroundColor:
+                          Colors.grey.shade300,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -841,24 +1081,67 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: _isCheckingOut
+                  ? null
+                  : () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                VisitorDataService.checkOutVisitor(visitor.id);
+              onPressed: _isCheckingOut
+                  ? null
+                  : () async {
+                final visitorId =
+                int.tryParse(visitor.id);
 
-                Navigator.pop(dialogContext);
-
-                setState(() {});
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Visitor checked out successfully!',
+                if (visitorId == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Invalid visitor ID.'),
                     ),
-                  ),
+                  );
+                  return;
+                }
+
+                setState(() {
+                  _isCheckingOut = true;
+                });
+
+                final response =
+                await ApiService.checkOutVisitor(
+                  visitorId: visitorId,
                 );
+
+                if (!mounted) return;
+
+                setState(() {
+                  _isCheckingOut = false;
+                });
+
+                if (response['success'] == true) {
+                  Navigator.pop(dialogContext);
+
+                  await _loadVisitorData();
+
+                  if (!mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Visitor checked out successfully!',
+                      ),
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(dialogContext)
+                      .showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        response['message'] ??
+                            'Failed to check out visitor.',
+                      ),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryBlue,
@@ -907,11 +1190,15 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),

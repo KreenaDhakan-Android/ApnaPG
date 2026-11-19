@@ -3682,6 +3682,126 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  // ------------------------------------------------------------
+  // PAYMENT REMINDER
+  // ------------------------------------------------------------
+  final Set<String> _remindedKeys = {};
+  final Set<String> _sendingKeys = {};
+
+  String _reminderKey(Map<String, dynamic> resident) {
+    final dynamic id =
+        resident['residentId'] ?? resident['resident_id'] ?? resident['id'];
+    return '$id-$_selectedMonth';
+  }
+
+  Future<void> _sendReminder(Map<String, dynamic> resident) async {
+    final String key = _reminderKey(resident);
+    if (_sendingKeys.contains(key) || _remindedKeys.contains(key)) return;
+
+    final int? residentId = _toInt(
+      resident['residentId'] ?? resident['resident_id'] ?? resident['id'],
+    );
+    final int? pgId = _toInt(resident['pgId'] ?? resident['pg_id']);
+    final int dueAmount = _readAmount(resident, ['dueAmount']);
+
+    if (residentId == null || pgId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Resident or PG ID is missing. Please refresh.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _sendingKeys.add(key));
+
+    try {
+      final response = await ApiService.sendPaymentReminder(
+        pgId: pgId,
+        residentId: residentId,
+        billingMonth: _selectedMonth,
+        amount: dueAmount,
+      );
+
+      if (!mounted) return;
+
+      if (response['success'] == true) {
+        _remindedKeys.add(key);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text((response['message'] ?? 'Reminder sent').toString()),
+          backgroundColor:
+          response['success'] == true ? Colors.green : Colors.orange,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to send reminder: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sendingKeys.remove(key));
+    }
+  }
+
+  Widget _buildReminderButton(Map<String, dynamic> resident) {
+    final String key = _reminderKey(resident);
+    final bool sending = _sendingKeys.contains(key);
+    final bool sent = _remindedKeys.contains(key);
+
+    return GestureDetector(
+      onTap: (sending || sent) ? null : () => _sendReminder(resident),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: sent
+              ? const Color(0xFFE7F7EF)
+              : AppColors.primaryBlue.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: sent
+                ? Colors.green.withOpacity(0.3)
+                : AppColors.primaryBlue.withOpacity(0.25),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (sending)
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(
+                sent
+                    ? Icons.check_rounded
+                    : Icons.notifications_active_outlined,
+                size: 13,
+                color: sent ? Colors.green : AppColors.primaryBlue,
+              ),
+            const SizedBox(width: 4),
+            Text(
+              sent ? 'Sent' : 'Remind',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: sent ? Colors.green : AppColors.primaryBlue,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // RESIDENT PAYMENT CARD
   Widget _buildResidentCard(Map<String, dynamic> resident) {
     final String name = (resident['name'] ?? '').toString();
@@ -3894,6 +4014,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 color: AppColors.primaryBlue,
                               ),
                             ),
+                            const SizedBox(height: 6),
+                            if (!isPaid) _buildReminderButton(resident),
                           ],
                         ),
                       ],

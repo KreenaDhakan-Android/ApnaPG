@@ -2375,4 +2375,257 @@ class ApiService {
       rethrow;
     }
   }
+
+  static Future<Map<String, dynamic>> wardenLogin({
+    required String email,
+    required String password,
+  }) async {
+    final response = await login(
+      email: email,
+      password: password,
+    );
+
+    final data = response['data'];
+
+    if (data is! Map || data['role'] != 'warden') {
+      await AuthStorage.removeToken();
+
+      throw Exception(
+        'This account is not registered as a warden',
+      );
+    }
+
+    return response;
+  }
+
+  static Future<Map<String, dynamic>> getWardenDashboard() async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http
+          .get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}wardens/get_warden_dashboard.php',
+        ),
+        headers: headers,
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final decodedResponse = jsonDecode(response.body);
+
+      if (decodedResponse is! Map<String, dynamic>) {
+        throw Exception('Invalid response received from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decodedResponse['success'] == true) {
+        return decodedResponse;
+      }
+
+      throw Exception(
+        decodedResponse['message'] ?? 'Unable to fetch warden dashboard',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+
+// ================= VISITOR APIs =================
+
+// Get all visitors
+
+// Get all visitors
+  static Future<Map<String, dynamic>> getAllVisitors({
+    int? pgId,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      Uri uri = Uri.parse(ApiConfig.getAllVisitors);
+
+      // Owner passes the selected PG ID.
+      if (pgId != null && pgId > 0) {
+        uri = uri.replace(
+          queryParameters: {
+            'pg_id': pgId.toString(),
+          },
+        );
+      }
+
+      final response = await http.get(
+        uri,
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(
+        decoded['message'] ?? 'Unable to fetch visitors',
+      );
+
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+
+  }
+
+
+// Add visitor
+  static Future<Map<String, dynamic>> addVisitor({
+    required int residentId,
+    required String visitorName,
+    required String phone,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.addVisitor),
+        headers: await getAuthHeaders(),
+        body: jsonEncode({
+          'resident_id': residentId,
+          'visitor_name': visitorName,
+          'phone': phone,
+        }),
+      );
+
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Failed to add visitor: $e',
+        'data': null,
+      };
+    }
+  }
+
+// Check out visitor
+  static Future<Map<String, dynamic>> checkOutVisitor({
+    required int visitorId,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.checkOutVisitor),
+        headers: await getAuthHeaders(),
+        body: jsonEncode({
+          'visitor_id': visitorId,
+        }),
+      );
+
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Failed to check out visitor: $e',
+        'data': null,
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> getWardenRecentActivities() async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final url = Uri.parse(
+        '${ApiConfig.baseUrl}wardens/get_recent_activities.php',
+      );
+
+      final response = await http
+          .get(url, headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      debugPrint('RECENT ACTIVITIES URL: $url');
+      debugPrint('RECENT ACTIVITIES STATUS: ${response.statusCode}');
+      debugPrint('RECENT ACTIVITIES RAW RESPONSE: ${response.body}');
+
+      final decodedResponse = jsonDecode(response.body);
+
+      if (decodedResponse is! Map<String, dynamic>) {
+        throw Exception('Invalid response received from server');
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decodedResponse['success'] == true) {
+        return decodedResponse;
+      }
+
+      throw Exception(
+        decodedResponse['message'] ?? 'Unable to fetch recent activities',
+      );
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Send an in-app payment reminder to a resident (Owner / Warden)
+  static Future<Map<String, dynamic>> sendPaymentReminder({
+    required int pgId,
+    required int residentId,
+    required String billingMonth,
+    required int amount,
+  }) async {
+    try {
+      final headers = await getAuthHeaders();
+
+      if (!headers.containsKey('Authorization')) {
+        throw Exception('Please login first');
+      }
+
+      final response = await http
+          .post(
+        Uri.parse('${ApiConfig.baseUrl}payments/send_payment_reminder.php'),
+        headers: headers,
+        body: jsonEncode({
+          'pg_id': pgId,
+          'resident_id': residentId,
+          'billing_month': billingMonth,
+          'amount': amount,
+        }),
+      )
+          .timeout(const Duration(seconds: 15));
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Unexpected response format from server');
+      }
+
+      // Return the response even when success is false (for example the
+      // 24-hour cooldown) so the screen can show the server's message.
+      return decoded;
+    } on FormatException {
+      throw Exception('Invalid response received from server');
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

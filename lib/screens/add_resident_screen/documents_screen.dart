@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -19,10 +20,14 @@ class DocumentsScreen extends StatefulWidget {
   // PG list received from BasicInfoScreen
   final List<Map<String, dynamic>> pgs;
 
+  // User role received from BasicInfoScreen
+  final String userRole;
+
   const DocumentsScreen({
     super.key,
     required this.residentData,
     required this.pgs,
+    this.userRole = 'owner',
   });
 
   @override
@@ -121,6 +126,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           residentData: residentDataWithPhoto,
           pgs: widget.pgs,
           rooms: RoomDataService.rooms,
+          userRole: widget.userRole,
         ),
       ),
     );

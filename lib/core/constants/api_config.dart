@@ -84,4 +84,18 @@ class ApiConfig {
 
   static const String getPublishedNotices =
       '${baseUrl}notices/get_published_notices.php';
+
+  // Warden Dashboard API
+  static const String getWardenDashboard =
+      '${baseUrl}wardens/get_warden_dashboard.php';
+
+  // Visitor APIs
+  static const String getAllVisitors =
+      '${baseUrl}visitors/get_all_visitors.php';
+
+  static const String addVisitor =
+      '${baseUrl}visitors/add_visitor.php';
+
+  static const String checkOutVisitor =
+      '${baseUrl}visitors/check_out_visitor.php';
 }

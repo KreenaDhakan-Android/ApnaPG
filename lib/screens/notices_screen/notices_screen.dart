@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
@@ -30,6 +29,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
   String? _errorMessage;
 
   int _totalNotices = 0;
+
+  // Role of the person using this screen
+  static const String _viewerRole = 'owner';
 
   @override
   void initState() {
@@ -78,6 +80,8 @@ class _NoticesScreenState extends State<NoticesScreen> {
         pgId: widget.pgId,
       );
 
+      debugPrint('GET NOTICES RESPONSE: $response');
+
       if (!mounted) return;
 
       if (response['success'] != true) {
@@ -93,15 +97,12 @@ class _NoticesScreenState extends State<NoticesScreen> {
       }
 
       final List<dynamic> noticeList =
-      responseData['notices'] is List
-          ? responseData['notices']
-          : [];
+      responseData['notices'] is List ? responseData['notices'] : [];
 
       final loadedNotices = noticeList.map((item) {
         final notice = Map<String, dynamic>.from(item);
 
-        final dateValue =
-            notice['publish_date'] ?? notice['created_at'];
+        final dateValue = notice['publish_date'] ?? notice['created_at'];
 
         return _Notice(
           id: int.tryParse(
@@ -118,6 +119,8 @@ class _NoticesScreenState extends State<NoticesScreen> {
           category: _formatCategory(
             notice['category']?.toString() ?? 'general',
           ),
+          senderRole: notice['created_by_role']?.toString() ?? '',
+          senderName: notice['created_by_name']?.toString() ?? '',
         );
       }).toList();
 
@@ -144,19 +147,29 @@ class _NoticesScreenState extends State<NoticesScreen> {
         );
       });
     }
+  }
 
-    final response = await ApiService.getNotices(
-      pgId: widget.pgId,
-    );
+  // "You" / "Owner" / "Warden" label for who posted the notice
+  String _postedByLabel(_Notice notice) {
+    final role = notice.senderRole.toLowerCase();
 
-    debugPrint('GET NOTICES RESPONSE: $response');
+    if (role == _viewerRole) return 'You';
+
+    final roleLabel = role == 'owner'
+        ? 'Owner'
+        : role == 'warden'
+        ? 'Warden'
+        : 'PG Management';
+
+    return notice.senderName.isNotEmpty
+        ? '$roleLabel (${notice.senderName})'
+        : roleLabel;
   }
 
   String _formatCategory(String category) {
     if (category.isEmpty) return 'General';
 
-    return category[0].toUpperCase() +
-        category.substring(1).toLowerCase();
+    return category[0].toUpperCase() + category.substring(1).toLowerCase();
   }
 
   // ADD NOTICE
@@ -509,7 +522,6 @@ class _NoticesScreenState extends State<NoticesScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-
                     if (_isLoading && _notices.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(
@@ -521,14 +533,12 @@ class _NoticesScreenState extends State<NoticesScreen> {
                           ),
                         ),
                       )
-                    else if (_errorMessage != null &&
-                        _notices.isEmpty)
+                    else if (_errorMessage != null && _notices.isEmpty)
                       _buildErrorState()
                     else if (notices.isEmpty)
                         _buildEmptyState()
                       else
                         ...notices.map(_buildNoticeCard),
-
                     if (_isDeleting || _isUpdating)
                       const Padding(
                         padding: EdgeInsets.only(top: 12),
@@ -832,6 +842,26 @@ class _NoticesScreenState extends State<NoticesScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              const Icon(
+                Icons.person_outline_rounded,
+                size: 14,
+                color: AppColors.primaryBlue,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Posted by ${_postedByLabel(notice)}',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -977,19 +1007,16 @@ class _AddNoticeDialog extends StatefulWidget {
   });
 
   @override
-  State<_AddNoticeDialog> createState() =>
-      _AddNoticeDialogState();
+  State<_AddNoticeDialog> createState() => _AddNoticeDialogState();
 }
 
 class _AddNoticeDialogState extends State<_AddNoticeDialog> {
-  final TextEditingController _titleController =
-  TextEditingController();
+  final TextEditingController _titleController = TextEditingController();
 
   final TextEditingController _descriptionController =
   TextEditingController();
 
-  final GlobalKey<FormState> _formKey =
-  GlobalKey<FormState>();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -1127,9 +1154,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.isEditMode
-                              ? 'Edit Notice'
-                              : 'Create Notice',
+                          widget.isEditMode ? 'Edit Notice' : 'Create Notice',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
@@ -1181,8 +1206,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                       _fieldLabel('Notice Title'),
                       TextFormField(
                         controller: _titleController,
-                        textCapitalization:
-                        TextCapitalization.sentences,
+                        textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
                         style: const TextStyle(
                           fontSize: 14,
@@ -1193,8 +1217,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                           icon: Icons.title_rounded,
                         ),
                         validator: (value) {
-                          if (value == null ||
-                              value.trim().isEmpty) {
+                          if (value == null || value.trim().isEmpty) {
                             return 'Please enter a notice title';
                           }
                           return null;
@@ -1206,8 +1229,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         controller: _descriptionController,
                         minLines: 4,
                         maxLines: 6,
-                        textCapitalization:
-                        TextCapitalization.sentences,
+                        textCapitalization: TextCapitalization.sentences,
                         style: const TextStyle(
                           fontSize: 14,
                           height: 1.45,
@@ -1219,8 +1241,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                           alignTop: true,
                         ),
                         validator: (value) {
-                          if (value == null ||
-                              value.trim().isEmpty) {
+                          if (value == null || value.trim().isEmpty) {
                             return 'Please enter notice details';
                           }
                           return null;
@@ -1247,8 +1268,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                               width: 38,
                               decoration: BoxDecoration(
                                 color: AppColors.surface,
-                                borderRadius:
-                                BorderRadius.circular(11),
+                                borderRadius: BorderRadius.circular(11),
                               ),
                               child: const Icon(
                                 Icons.calendar_today_outlined,
@@ -1259,8 +1279,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
                                     'Notice Upload Date',
@@ -1378,9 +1397,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         size: 18,
                       ),
                       label: Text(
-                        widget.isEditMode
-                            ? 'Save Changes'
-                            : 'Publish Notice',
+                        widget.isEditMode ? 'Save Changes' : 'Publish Notice',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -1405,6 +1422,8 @@ class _Notice {
   final DateTime date;
   final IconData icon;
   final String category;
+  final String senderRole;
+  final String senderName;
 
   const _Notice({
     required this.id,
@@ -1413,5 +1432,7 @@ class _Notice {
     required this.date,
     required this.icon,
     required this.category,
+    this.senderRole = '',
+    this.senderName = '',
   });
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 
@@ -31,6 +30,11 @@ class WardenBottomNav extends StatelessWidget {
         'label': 'Complaints',
       },
       {
+        'icon': Icons.payments_outlined,
+        'activeIcon': Icons.payments_rounded,
+        'label': 'Payments',
+      },
+      {
         'icon': Icons.person_outline_rounded,
         'activeIcon': Icons.person_rounded,
         'label': 'Profile',
@@ -57,7 +61,7 @@ class WardenBottomNav extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: 10,
+            horizontal: 4,
             vertical: 9,
           ),
           child: Row(
@@ -74,6 +78,7 @@ class WardenBottomNav extends StatelessWidget {
                       duration: const Duration(milliseconds: 250),
                       curve: Curves.easeInOut,
                       padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
@@ -94,19 +99,22 @@ class WardenBottomNav extends StatelessWidget {
                                 : AppColors.textSecondary,
                             size: 23,
                           ),
-
                           const SizedBox(height: 4),
-
-                          Text(
-                            items[index]['label'],
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? AppColors.primaryBlue
-                                  : AppColors.textSecondary,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              items[index]['label'],
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? AppColors.primaryBlue
+                                    : AppColors.textSecondary,
+                              ),
                             ),
                           ),
                         ],

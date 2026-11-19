@@ -10,6 +10,8 @@ import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/widgets/app_bottom_navigation.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
 import 'package:apna_pg/services/pg_data_service.dart';
+import 'package:apna_pg/screens/visitor_details/visitor_details.dart';
+
 
 import 'package:apna_pg/screens/room_screen/room_screen.dart';
 import 'package:apna_pg/screens/residents_screen/residents_screen.dart';
@@ -891,23 +893,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     if (title == 'Complaints') {
-      if (title == 'Complaints') {
-        if (_selectedPgId <= 0) {
-          _showNoPgMessage();
-          return;
-        }
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ComplaintsScreen(
-              pgId: _selectedPgId,
-            ),
-          ),
-        );
-
+      if (_selectedPgId <= 0) {
+        _showNoPgMessage();
         return;
       }
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ComplaintsScreen(
+            pgId: _selectedPgId,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (title == 'Visitors') {
+      if (_selectedPgId <= 0) {
+        _showNoPgMessage();
+        return;
+      }
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => VisitorDetailsScreen(
+            pgId: _selectedPgId,
+          ),
+        ),
+      );
+      return;
     }
 
     if (title == 'Notices') {
@@ -1611,6 +1627,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _openModule('Complaints');
                     },
                   ),
+
+                  _modernDrawerTile(
+                    icon: Icons.groups_outlined,
+                    title: 'Visitors',
+                    subtitle: 'View visitor details and history',
+                    iconColor: AppColors.primaryBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openModule('Visitors');
+                    },
+                  ),
+
                   _modernDrawerTile(
                     icon: Icons.campaign_outlined,
                     title: 'Notices',

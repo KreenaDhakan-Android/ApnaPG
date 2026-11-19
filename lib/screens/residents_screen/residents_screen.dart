@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/constants/api_config.dart';
@@ -65,6 +66,43 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     final String relativePath = path.replaceFirst(RegExp(r'^/+'), '');
 
     return Uri.parse(ApiConfig.baseUrl).resolve(relativePath).toString();
+  }
+
+  // ------------------------------------------------------------
+  // CALL RESIDENT
+  // ------------------------------------------------------------
+
+  Future<void> _callResident(String phone) async {
+    if (phone.trim().isEmpty || phone == 'Not provided') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Phone number not available'),
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri(scheme: 'tel', path: phone);
+
+    try {
+      final launched = await launchUrl(uri);
+
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to open phone app'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to make a call'),
+        ),
+      );
+    }
   }
 
   // ------------------------------------------------------------
@@ -681,9 +719,15 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.textLight,
+                IconButton(
+                  tooltip: 'Call resident',
+                  onPressed: phone.isEmpty
+                      ? null
+                      : () => _callResident(phone),
+                  icon: const Icon(
+                    Icons.call_outlined,
+                    color: AppColors.primaryBlue,
+                  ),
                 ),
               ],
             ),
@@ -739,7 +783,8 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
     final bool isNetworkPhoto =
         photoPath != null &&
-            (photoPath.startsWith('http://') || photoPath.startsWith('https://'));
+            (photoPath.startsWith('http://') ||
+                photoPath.startsWith('https://'));
 
     final bool hasLocalPhoto =
         photoPath != null &&

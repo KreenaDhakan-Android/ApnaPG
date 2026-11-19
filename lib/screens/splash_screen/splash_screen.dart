@@ -137,7 +137,7 @@ class _SplashScreenState extends State<SplashScreen>
 
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (context) => const LoginScreen(),
+              builder: (context) => const WardenLoginScreen(),
             ),
           );
         },

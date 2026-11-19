@@ -4,8 +4,13 @@ import 'package:apna_pg/core/constants/app_colors.dart';
 
 class BasicInfoScreen extends StatefulWidget {
   final List<Map<String, dynamic>> pgs;
+  final String userRole;
 
-  const BasicInfoScreen({super.key, required this.pgs});
+  const BasicInfoScreen({
+    super.key,
+    required this.pgs,
+    this.userRole = 'owner',
+  });
 
   @override
   State<BasicInfoScreen> createState() => _BasicInfoScreenState();
@@ -73,7 +78,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
     if (selectedDate != null) {
       setState(() {
         _dobController.text =
-            '${selectedDate.day.toString().padLeft(2, '0')} / '
+        '${selectedDate.day.toString().padLeft(2, '0')} / '
             '${selectedDate.month.toString().padLeft(2, '0')} / '
             '${selectedDate.year}';
       });
@@ -108,7 +113,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
     if (selectedDate != null) {
       setState(() {
         _joiningDateController.text =
-            '${selectedDate.day.toString().padLeft(2, '0')} / '
+        '${selectedDate.day.toString().padLeft(2, '0')} / '
             '${selectedDate.month.toString().padLeft(2, '0')} / '
             '${selectedDate.year}';
       });
@@ -149,8 +154,11 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            DocumentsScreen(residentData: residentData, pgs: widget.pgs),
+        builder: (context) => DocumentsScreen(
+          residentData: residentData,
+          pgs: widget.pgs,
+          userRole: widget.userRole,
+        ),
       ),
     );
 
@@ -702,15 +710,8 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // ----------------------------------------------------
-            // STEP INDICATOR
-            // ----------------------------------------------------
-
             _buildStepIndicator(),
 
-            // ----------------------------------------------------
-            // FORM
-            // ----------------------------------------------------
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -718,10 +719,6 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ------------------------------------------------
-                    // PERSONAL INFORMATION
-                    // ------------------------------------------------
-
                     const Text(
                       'Personal Information',
                       style: TextStyle(
@@ -733,9 +730,6 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
                     const SizedBox(height: 20),
 
-                    // ------------------------------------------------
-                    // FULL NAME
-                    // ------------------------------------------------
                     _fieldLabel(title: 'Full Name'),
 
                     _textField(
@@ -745,9 +739,6 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
                     const SizedBox(height: 16),
 
-                    // ------------------------------------------------
-                    // MOBILE NUMBER
-                    // ------------------------------------------------
                     _fieldLabel(title: 'Mobile Number'),
 
                     _textField(
@@ -758,9 +749,6 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
                     const SizedBox(height: 16),
 
-                    // ------------------------------------------------
-                    // EMAIL ADDRESS
-                    // ------------------------------------------------
                     _fieldLabel(title: 'Email Address'),
 
                     _textField(
@@ -771,27 +759,18 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
                     const SizedBox(height: 16),
 
-                    // ------------------------------------------------
-                    // DATE OF BIRTH
-                    // ------------------------------------------------
                     _fieldLabel(title: 'Date of Birth'),
 
                     _dateField(),
 
                     const SizedBox(height: 16),
 
-                    // ------------------------------------------------
-                    // JOINING DATE
-                    // ------------------------------------------------
                     _fieldLabel(title: 'Joining Date'),
 
                     _joiningDateField(),
 
                     const SizedBox(height: 16),
 
-                    // ------------------------------------------------
-                    // GENDER
-                    // ------------------------------------------------
                     _fieldLabel(title: 'Gender'),
 
                     _genderRadioGroup(
@@ -806,9 +785,6 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
                     const SizedBox(height: 22),
 
-                    // ------------------------------------------------
-                    // NEXT BUTTON
-                    // ------------------------------------------------
                     SizedBox(
                       width: double.infinity,
                       height: 46,

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:apna_pg/core/constants/api_config.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -236,6 +237,42 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     if (File(path).existsSync()) return true;
 
     return true;
+  }
+
+  // ------------------------------------------------------------
+  // CONTACT RESIDENT
+  // ------------------------------------------------------------
+
+  Future<void> _callResident() async {
+    final phone = _text(
+      _student['phone'],
+      fallback: '',
+    );
+
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Phone number not available'),
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri(scheme: 'tel', path: phone);
+
+    try {
+      final launched = await launchUrl(uri);
+
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to open phone app'),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('CALL ERROR: $e');
+    }
   }
 
   // ------------------------------------------------------------
@@ -981,6 +1018,23 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: ElevatedButton.icon(
+              onPressed: _callResident,
+              icon: const Icon(Icons.call_outlined),
+              label: const Text('Contact Resident'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                foregroundColor: AppColors.textWhite,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
           ),
         ],
       ),

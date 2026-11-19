@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/screens/warden/warden_dashboard_screen/warden_dashboard_screen.dart';
+import 'package:apna_pg/core/network/api_service.dart';
+import 'package:apna_pg/screens/warden/warden_forgot_password_screen/warden_forgot_password_screen.dart';
 
 class WardenLoginScreen extends StatefulWidget {
   const WardenLoginScreen({super.key});
@@ -19,6 +21,7 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
   TextEditingController();
 
   bool isPasswordVisible = false;
+  bool isLoading = false;
 
   late AnimationController _animationController;
   late Animation<double> _illustrationScale;
@@ -153,15 +156,58 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
   }
 
   // WARDEN LOGIN
-  void _onLoginPressed() {
+  Future<void> _onLoginPressed() async {
     FocusScope.of(context).unfocus();
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const WardenDashboardScreen(),
-      ),
-    );
+    final email = usernameController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter username and password'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      await ApiService.wardenLogin(
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const WardenDashboardScreen(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -405,21 +451,15 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                   ),
 
                                   const SizedBox(height: 9),
-
-                                  // FORGOT PASSWORD
+// FORGOT PASSWORD
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
                                       onPressed: () {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Please contact your PG owner '
-                                                  'to reset your password.',
-                                            ),
-                                            behavior:
-                                            SnackBarBehavior.floating,
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => const WardenForgotPasswordScreen(),
                                           ),
                                         );
                                       },
@@ -429,8 +469,7 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                           vertical: 4,
                                         ),
                                         minimumSize: Size.zero,
-                                        tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       ),
                                       child: const Text(
                                         'Forgot Password?',
@@ -442,7 +481,6 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                       ),
                                     ),
                                   ),
-
                                   const SizedBox(height: 20),
 
                                   // LOGIN BUTTON
@@ -470,10 +508,16 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                         ],
                                       ),
                                       child: ElevatedButton(
-                                        onPressed: _onLoginPressed,
+                                        onPressed: isLoading
+                                            ? null
+                                            : _onLoginPressed,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: Colors.transparent,
                                           foregroundColor: AppColors.white,
+                                          disabledBackgroundColor:
+                                          Colors.transparent,
+                                          disabledForegroundColor:
+                                          AppColors.white,
                                           shadowColor: Colors.transparent,
                                           elevation: 0,
                                           shape: RoundedRectangleBorder(
@@ -482,7 +526,17 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                             ),
                                           ),
                                         ),
-                                        child: const Row(
+                                        child: isLoading
+                                            ? const SizedBox(
+                                          height: 23,
+                                          width: 23,
+                                          child:
+                                          CircularProgressIndicator(
+                                            color: AppColors.white,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                            : const Row(
                                           mainAxisAlignment:
                                           MainAxisAlignment.center,
                                           children: [
@@ -490,7 +544,8 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                               'Login',
                                               style: TextStyle(
                                                 fontSize: 16,
-                                                fontWeight: FontWeight.w700,
+                                                fontWeight:
+                                                FontWeight.w700,
                                               ),
                                             ),
                                             SizedBox(width: 9),
