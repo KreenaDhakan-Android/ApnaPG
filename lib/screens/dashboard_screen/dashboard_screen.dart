@@ -11,6 +11,7 @@ import 'package:apna_pg/widgets/app_bottom_navigation.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
 import 'package:apna_pg/services/pg_data_service.dart';
 import 'package:apna_pg/screens/visitor_details/visitor_details.dart';
+import 'package:apna_pg/screens/reset_password_screen/reset_password_screen.dart';
 
 
 import 'package:apna_pg/screens/room_screen/room_screen.dart';
@@ -122,6 +123,115 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // ------------------------------------------------------------
+  // LOAD WARDEN COUNT
+  // ------------------------------------------------------------
+
+  Future<void> _loadWardenCount() async {
+    final pgId = _selectedPgId;
+
+    if (pgId <= 0) return;
+
+    try {
+      final response = await ApiService.getAllWardens(
+        pgId: pgId,
+      );
+
+      debugPrint('WARDEN API RESPONSE: $response');
+
+      if (response['success'] != true) {
+        debugPrint('Warden API error: ${response['message']}');
+        return;
+      }
+
+      final data = response['data'];
+
+      int totalWardens = 0;
+
+      if (data is List) {
+        totalWardens = data.length;
+      } else if (data is Map) {
+        final summary = data['summary'];
+
+        if (summary is Map && summary['total_wardens'] != null) {
+          totalWardens =
+              int.tryParse(summary['total_wardens'].toString()) ?? 0;
+        } else if (data['total_wardens'] != null) {
+          totalWardens =
+              int.tryParse(data['total_wardens'].toString()) ?? 0;
+        } else if (data['wardens'] is List) {
+          totalWardens = (data['wardens'] as List).length;
+        }
+      }
+
+      if (!mounted || _selectedPgId != pgId) return;
+
+      setState(() {
+        _selectedWardens = totalWardens.toString();
+
+        final index = _pgList.indexWhere(
+              (pg) => pg['pgId']?.toString() == pgId.toString(),
+        );
+
+        if (index != -1) {
+          _pgList[index]['wardens'] = _selectedWardens;
+        }
+      });
+    } catch (e) {
+      debugPrint('Unable to load warden count: $e');
+    }
+  }
+
+  Future<void> _loadResidentCount() async {
+    final pgId = _selectedPgId;
+
+    if (pgId <= 0) return;
+
+    try {
+      final response = await ApiService.getAllResidents(
+        pgId: pgId,
+      );
+
+      debugPrint('RESIDENT API RESPONSE: $response');
+
+      if (response['success'] != true) {
+        debugPrint('Resident API error: ${response['message']}');
+        return;
+      }
+
+      final data = response['data'];
+
+      int totalResidents = 0;
+
+      if (data is List) {
+        totalResidents = data.length;
+      } else if (data is Map) {
+        if (data['total_residents'] != null) {
+          totalResidents =
+              int.tryParse(data['total_residents'].toString()) ?? 0;
+        } else if (data['residents'] is List) {
+          totalResidents = (data['residents'] as List).length;
+        }
+      }
+
+      if (!mounted || _selectedPgId != pgId) return;
+
+      setState(() {
+        _selectedStudents = totalResidents.toString();
+
+        final index = _pgList.indexWhere(
+              (pg) => pg['pgId']?.toString() == pgId.toString(),
+        );
+
+        if (index != -1) {
+          _pgList[index]['residents'] = _selectedStudents;
+        }
+      });
+    } catch (e) {
+      debugPrint('Unable to load resident count: $e');
+    }
+  }
+
   Map<String, dynamic> _convertPGData(Map<String, dynamic> pg) {
     Map<String, dynamic> facilities = {};
 
@@ -203,6 +313,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       'facilities': facilities,
       'customFacilities': customFacilities,
+      'residents': '0',
       'wardens': '0',
     };
   }
@@ -215,6 +326,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           : null;
 
       final response = await ApiService.getAllPGs();
+
+      debugPrint('GET ALL PG RESPONSE: $response');
 
       print('========== PG API DEBUG ==========');
       print('FULL RESPONSE: $response');
@@ -281,6 +394,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Fetch unread notification status for the selected PG.
       if (_selectedPgId > 0) {
         _checkUnreadNotifications();
+        _loadWardenCount();
+        _loadResidentCount();
       }
     } catch (e) {
       if (!mounted) return;
@@ -307,7 +422,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _selectedContact = pgData['contactNumber']?.toString() ?? '';
     _selectedRooms = pgData['totalRooms']?.toString() ?? '0';
     _selectedBeds = pgData['totalBeds']?.toString() ?? '0';
-    _selectedStudents = ResidentDataService.residents.length.toString();
+    _selectedStudents = pgData['residents']?.toString() ?? '0';
     _selectedWardens = pgData['wardens']?.toString() ?? '0';
 
     final images = pgData['pgImages'];
@@ -378,8 +493,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _updateSelectedPgDetails(_pgList[index]);
     });
 
-    // Check notifications for the newly selected PG.
     _checkUnreadNotifications();
+    _loadWardenCount();
+    _loadResidentCount();
   }
 
   void _showPgSelector() {
@@ -488,6 +604,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         });
 
                         _checkUnreadNotifications();
+                        _loadWardenCount();
                       }
                     },
                   ),
@@ -970,6 +1087,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
 
+    if (title == 'Reset Password') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ResetPasswordScreen(),
+        ),
+      );
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$title screen selected'),
@@ -1103,7 +1230,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ?.map((item) => item.toString())
               .toList() ??
               [],
-          students: ResidentDataService.residents.length.toString(),
+          students: _selectedStudents,
           wardens: pg['wardens']?.toString() ?? '0',
         ),
       ),
@@ -1708,6 +1835,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _showPgSelector();
                     },
                   ),
+
+                  const SizedBox(height: 18),
+
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 10,
+                      bottom: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        const Text(
+                          'ACCOUNT',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  _modernDrawerTile(
+                    icon: Icons.lock_reset_rounded,
+                    title: 'Reset Password',
+                    subtitle: 'Change your owner account password',
+                    iconColor: AppColors.primaryBlue,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _openModule('Reset Password');
+                    },
+                  ),
                 ],
               ),
             ),
@@ -2251,8 +2420,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       children: [
                         _summaryCard(
                           title: 'Residents',
-                          value:
-                          ResidentDataService.residents.length.toString(),
+                          value: _selectedStudents,
                           icon: Icons.people_alt_rounded,
                           iconBackground: Colors.purple.withOpacity(0.10),
                           iconColor: Colors.purple,
@@ -2479,6 +2647,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             setState(() {
               _currentIndex = index;
             });
+
+            // Refresh the warden count when returning to the dashboard.
+            if (index == 0) {
+              _loadWardenCount();
+              _loadResidentCount();
+            }
           },
         ),
       ),

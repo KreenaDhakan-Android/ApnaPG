@@ -170,8 +170,10 @@ class _LoginScreenState extends State<LoginScreen>
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result['message'] ?? 'Login successful'),
+            content: Text(result['message'] ?? 'Login successful',style: TextStyle(color: Colors.white),),
             behavior: SnackBarBehavior.floating,
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 1),
           ),
         );
 
@@ -193,8 +195,11 @@ class _LoginScreenState extends State<LoginScreen>
         SnackBar(
           content: Text(
             e.toString().replaceFirst('Exception: ', ''),
+            style: TextStyle(color: Colors.white),
           ),
           behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 1),
         ),
       );
     } finally {

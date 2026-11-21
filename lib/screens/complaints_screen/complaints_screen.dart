@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -103,7 +102,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
 
       setState(() {
         _isLoading = false;
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _errorMessage =
+            e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
@@ -269,7 +269,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                         controller: noteController,
                         maxLines: 3,
                         decoration: InputDecoration(
-                          hintText: 'Describe how the complaint was resolved',
+                          hintText:
+                          'Describe how the complaint was resolved',
                           filled: true,
                           fillColor: AppColors.background,
                           border: OutlineInputBorder(
@@ -333,9 +334,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       },
     );
 
-    // Dispose only after the dialog has completely closed.
     await Future.delayed(const Duration(milliseconds: 300));
-
     noteController.dispose();
   }
 
@@ -393,7 +392,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => Navigator.pop(sheetContext),
+                        onPressed: () =>
+                            Navigator.pop(sheetContext),
                         icon: const Icon(Icons.close_rounded),
                       ),
                     ],
@@ -446,7 +446,6 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                     ),
                   ),
 
-                  // ATTACHED COMPLAINT IMAGES
                   if (complaint.imageUrls.isNotEmpty) ...[
                     const SizedBox(height: 22),
                     _sectionTitle('Attached Photos'),
@@ -517,7 +516,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                     height: 110,
                                     color: AppColors.background,
                                     alignment: Alignment.center,
-                                    child: const CircularProgressIndicator(),
+                                    child:
+                                    const CircularProgressIndicator(),
                                   );
                                 },
                                 errorBuilder:
@@ -628,9 +628,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                           Navigator.pop(sheetContext);
                           _showStatusDialog(complaint);
                         },
-                        icon: const Icon(
-                          Icons.edit_note_rounded,
-                        ),
+                        icon: const Icon(Icons.edit_note_rounded),
                         label: const Text(
                           'Update Complaint Status',
                           style: TextStyle(
@@ -767,6 +765,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
@@ -777,9 +776,21 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                   keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
                   slivers: [
+                    // BLUE HEADER
                     SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: Container(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          MediaQuery.of(context).padding.top + 16,
+                          20,
+                          28,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF06498E),
+                          borderRadius: BorderRadius.vertical(
+                            bottom: Radius.circular(28),
+                          ),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -789,38 +800,38 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                   onPressed: () {
                                     Navigator.maybePop(context);
                                   },
-                                  icon: Icon(
-                                    Icons.arrow_back_rounded,
-                                    color: AppColors.textPrimary,
-                                    size: 27,
-                                  ),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(
                                     minWidth: 40,
                                     minHeight: 40,
                                   ),
+                                  icon: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: Colors.white,
+                                    size: 25,
+                                  ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                     CrossAxisAlignment.start,
-                                    children: [
+                                    children: const [
                                       Text(
                                         'Complaints',
                                         style: TextStyle(
-                                          fontSize: 28,
+                                          fontSize: 25,
                                           fontWeight: FontWeight.w800,
-                                          color: AppColors.textPrimary,
-                                          letterSpacing: -0.6,
+                                          color: Colors.white,
+                                          letterSpacing: -0.4,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
+                                      SizedBox(height: 4),
                                       Text(
                                         'View and manage student complaints',
                                         style: TextStyle(
                                           fontSize: 13,
-                                          color: AppColors.textSecondary,
+                                          color: Color(0xFFDCEBFA),
                                         ),
                                       ),
                                     ],
@@ -829,15 +840,17 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                 IconButton(
                                   onPressed: _showFilterMenu,
                                   tooltip: 'Filter complaints',
-                                  icon: Icon(
+                                  icon: const Icon(
                                     Icons.filter_list_rounded,
-                                    color: AppColors.textPrimary,
-                                    size: 27,
+                                    color: Colors.white,
+                                    size: 26,
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 24),
+
+                            // SUMMARY CARDS
                             Row(
                               children: [
                                 Expanded(
@@ -868,7 +881,23 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 22),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // FILTERS AND SEARCH
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          20,
+                          22,
+                          20,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Container(
                               padding: const EdgeInsets.all(5),
                               decoration: BoxDecoration(
@@ -975,6 +1004,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                         ),
                       ),
                     ),
+
+                    // LOADING STATE
                     if (_isLoading)
                       const SliverFillRemaining(
                         hasScrollBody: false,
@@ -982,6 +1013,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                           child: CircularProgressIndicator(),
                         ),
                       )
+
+                    // ERROR STATE
                     else if (_errorMessage != null)
                       SliverFillRemaining(
                         hasScrollBody: false,
@@ -990,11 +1023,15 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                           onRetry: _loadComplaints,
                         ),
                       )
+
+                    // EMPTY STATE
                     else if (complaints.isEmpty)
                         const SliverFillRemaining(
                           hasScrollBody: false,
                           child: _EmptyComplaints(),
                         )
+
+                      // COMPLAINT LIST
                       else
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(
@@ -1134,7 +1171,6 @@ class PGComplaint {
   final String priority;
   final DateTime date;
 
-  // ADDED: Complaint image URLs
   final List<String> imageUrls;
 
   ComplaintStatus status;
@@ -1171,7 +1207,6 @@ class PGComplaint {
 
     final iconData = _getCategoryIcon(category);
 
-    // Read image paths from API response
     final images = (json['images'] as List? ?? [])
         .map((image) {
       final path = image is Map
@@ -1245,8 +1280,9 @@ String _formatCategory(String category) {
 
   return category
       .split('_')
-      .map((word) =>
-  word.isEmpty ? '' : '${word[0].toUpperCase()}${word.substring(1)}')
+      .map((word) => word.isEmpty
+      ? ''
+      : '${word[0].toUpperCase()}${word.substring(1)}')
       .join(' ');
 }
 
@@ -1284,7 +1320,8 @@ class _ComplaintCard extends StatelessWidget {
             border: Border.all(color: AppColors.border),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.025),
+                color: const Color(0xFF0F172A)
+                    .withValues(alpha: 0.025),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),

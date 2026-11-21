@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // import 'package:apna_pg/screens/resident/resident_login_screen/resident_login_screen.dart';
 // import 'package:apna_pg/screens/login_screen/login_screen.dart';
+import 'package:apna_pg/screens/role_selection_screen/role_selection_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -137,7 +138,7 @@ class _SplashScreenState extends State<SplashScreen>
 
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (context) => const WardenLoginScreen(),
+              builder: (context) => const RoleSelectionScreen(),
             ),
           );
         },
