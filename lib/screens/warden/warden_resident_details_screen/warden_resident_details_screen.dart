@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -694,12 +693,10 @@ class _WardenResidentDetailsScreenState
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color:
-                        AppColors.primaryBlue.withOpacity(0.25),
+                        color: AppColors.primaryBlue.withOpacity(0.25),
                         width: 1.5,
                       ),
-                      color:
-                      AppColors.primaryBlue.withOpacity(0.10),
+                      color: AppColors.primaryBlue.withOpacity(0.10),
                     ),
                     clipBehavior: Clip.antiAlias,
                     alignment: Alignment.center,
@@ -977,8 +974,7 @@ class _WardenResidentDetailsScreenState
                     ? Image.network(
                   path,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) =>
-                  const Icon(
+                  errorBuilder: (_, __, ___) => const Icon(
                     Icons.broken_image_outlined,
                     color: Colors.white,
                     size: 60,
@@ -987,8 +983,7 @@ class _WardenResidentDetailsScreenState
                     : Image.file(
                   File(path),
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) =>
-                  const Icon(
+                  errorBuilder: (_, __, ___) => const Icon(
                     Icons.broken_image_outlined,
                     color: Colors.white,
                     size: 60,
@@ -1059,8 +1054,7 @@ class _WardenResidentDetailsScreenState
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           documentName,
@@ -1100,8 +1094,7 @@ class _WardenResidentDetailsScreenState
 
   Map<String, dynamic> _getDocumentDetails() {
     final data =
-        _resident['document_details'] ??
-            _resident['documentDetails'];
+        _resident['document_details'] ?? _resident['documentDetails'];
 
     if (data is Map) {
       return Map<String, dynamic>.from(data);
@@ -1256,8 +1249,7 @@ class _WardenResidentDetailsScreenState
                         'email',
                         'Email Address',
                         Icons.email_outlined,
-                        keyboardType:
-                        TextInputType.emailAddress,
+                        keyboardType: TextInputType.emailAddress,
                       ),
                       _EditField(
                         'dob',
@@ -1729,15 +1721,13 @@ class _EditSheetState extends State<_EditSheet> {
       freeBeds = allBeds.where((bed) {
         return !occupied.any(
               (occupiedBed) =>
-          _normalizeBed(occupiedBed) ==
-              _normalizeBed(bed),
+          _normalizeBed(occupiedBed) == _normalizeBed(bed),
         );
       }).toList();
 
       if (occupied.isEmpty && occupiedCount > 0) {
         final freeCount =
-        (allBeds.length - occupiedCount)
-            .clamp(0, allBeds.length);
+        (allBeds.length - occupiedCount).clamp(0, allBeds.length);
 
         freeBeds =
         freeCount == 0 ? [] : allBeds.take(freeCount).toList();
@@ -1748,8 +1738,7 @@ class _EditSheetState extends State<_EditSheet> {
 
     if (name == ownRoom && ownBed.isNotEmpty) {
       final alreadyIncluded = freeBeds.any(
-            (bed) =>
-        _normalizeBed(bed) == _normalizeBed(ownBed),
+            (bed) => _normalizeBed(bed) == _normalizeBed(ownBed),
       );
 
       if (!alreadyIncluded) {
@@ -1977,8 +1966,7 @@ class _EditSheetState extends State<_EditSheet> {
               final String name = _roomName(room);
 
               return _chip(
-                label:
-                '$name  •  ${_availableBeds(room).length} free',
+                label: '$name  •  ${_availableBeds(room).length} free',
                 selected: name == selectedRoom,
                 onTap: () {
                   setState(() {
@@ -2015,9 +2003,7 @@ class _EditSheetState extends State<_EditSheet> {
         : _controllers[roomKey]!.text.trim();
 
     final Map<String, dynamic>? room =
-    selectedRoom.isEmpty
-        ? null
-        : _roomByName(selectedRoom);
+    selectedRoom.isEmpty ? null : _roomByName(selectedRoom);
 
     final String selectedBed =
     _controllers[field.key]!.text.trim();
@@ -2038,8 +2024,7 @@ class _EditSheetState extends State<_EditSheet> {
         runSpacing: 8,
         children: beds.map((bed) {
           final bool selected =
-              _normalizeBed(bed) ==
-                  _normalizeBed(selectedBed);
+              _normalizeBed(bed) == _normalizeBed(selectedBed);
 
           return _chip(
             label: bed,

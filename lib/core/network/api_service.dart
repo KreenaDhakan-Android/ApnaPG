@@ -1,11 +1,11 @@
-
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:http/http.dart' as http;
 
 import '../constants/api_config.dart';
 import 'auth_storage.dart';
-import 'dart:io';
 
 class ApiService {
   // Test connection with PHP backend
@@ -138,8 +138,7 @@ class ApiService {
 
     final data = response['data'];
 
-    if (data is! Map<String, dynamic> ||
-        data['role'] != 'resident') {
+    if (data is! Map<String, dynamic> || data['role'] != 'resident') {
       await AuthStorage.removeToken();
       throw Exception('This account is not registered as a resident');
     }
@@ -257,10 +256,6 @@ class ApiService {
   }
 
   // Get all PGs belonging to the logged-in owner
-
-  // Get all PGs belonging to the logged-in owner
-  // Get all PGs belonging to the logged-in owner
-
   static Future<Map<String, dynamic>> getAllPGs() async {
     try {
       final headers = await getAuthHeaders();
@@ -304,7 +299,6 @@ class ApiService {
       rethrow;
     }
   }
-
 
   // Add a new PG
   static Future<Map<String, dynamic>> addPG({
@@ -505,7 +499,7 @@ class ApiService {
     }
   }
 
-  // Delete a room.
+  // Delete a room
   static Future<Map<String, dynamic>> deleteRoom({
     required int roomId,
     required int pgId,
@@ -670,7 +664,6 @@ class ApiService {
     }
   }
 
-
   static Future<Map<String, dynamic>> addWarden({
     required int pgId,
     required Map<String, dynamic> wardenData,
@@ -682,9 +675,7 @@ class ApiService {
       );
 
       final headers = await getAuthHeaders();
-
       headers.remove('Content-Type');
-
       request.headers.addAll(headers);
 
       request.fields.addAll({
@@ -726,7 +717,6 @@ class ApiService {
       );
 
       final response = await http.Response.fromStream(streamedResponse);
-
       final responseData = jsonDecode(response.body);
 
       if (response.statusCode == 201 &&
@@ -741,7 +731,6 @@ class ApiService {
       throw Exception('Add warden failed: $e');
     }
   }
-
 
   // Get all wardens for a selected PG
   static Future<Map<String, dynamic>> getAllWardens({
@@ -950,14 +939,16 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse('${ApiConfig.baseUrl}residents/delete_resident.php'),
         headers: headers,
         body: jsonEncode({
           'pg_id': pgId,
           'resident_id': residentId,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final Map<String, dynamic> responseData =
       jsonDecode(response.body);
@@ -976,7 +967,7 @@ class ApiService {
     }
   }
 
-  // Delete a warden (soft delete).
+  // Delete a warden (soft delete)
   static Future<Map<String, dynamic>> deleteWarden({
     required int pgId,
     required int wardenId,
@@ -1026,7 +1017,6 @@ class ApiService {
     }
   }
 
-  // Submit payment request (Resident)
   // Submit payment request (Resident)
   static Future<Map<String, dynamic>> submitPaymentRequest({
     required int pgId,
@@ -1079,7 +1069,6 @@ class ApiService {
       );
 
       final response = await http.Response.fromStream(streamedResponse);
-
       final decoded = jsonDecode(response.body);
 
       if (decoded is! Map<String, dynamic>) {
@@ -1222,7 +1211,6 @@ class ApiService {
 
     // MultipartRequest sets its own Content-Type boundary.
     headers.remove('Content-Type');
-
     request.headers.addAll(headers);
 
     request.fields['pg_id'] = pgId.toString();
@@ -1268,7 +1256,6 @@ class ApiService {
     }
 
     final streamedResponse = await request.send();
-
     final response = await http.Response.fromStream(streamedResponse);
 
     final Map<String, dynamic> responseData =
@@ -1283,9 +1270,6 @@ class ApiService {
       responseData['message'] ?? 'Unable to update warden',
     );
   }
-
-  // Add this method INSIDE your existing ApiService class.
-  // Do not replace your complete api_service.dart file.
 
   static Future<Map<String, dynamic>> reversePayment({
     required int paymentId,
@@ -1465,7 +1449,7 @@ class ApiService {
     }
   }
 
-  // UPDATE NOTICE
+  // Update Notice
   static Future<Map<String, dynamic>> updateNotice({
     required int pgId,
     required int noticeId,
@@ -1488,8 +1472,7 @@ class ApiService {
 
       final data = jsonDecode(response.body);
 
-      if (response.statusCode == 200 &&
-          data['success'] == true) {
+      if (response.statusCode == 200 && data['success'] == true) {
         return Map<String, dynamic>.from(data);
       }
 
@@ -1501,10 +1484,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // ADD EXPENSE
-  // ============================================================
-
+  // Add expense
   static Future<Map<String, dynamic>> addExpense({
     required int pgId,
     required String title,
@@ -1522,7 +1502,8 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse(ApiConfig.addExpense),
         headers: headers,
         body: jsonEncode({
@@ -1535,7 +1516,8 @@ class ApiService {
           'description': description,
           'receipt_path': receiptPath,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1557,10 +1539,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // GET ALL EXPENSES
-  // ============================================================
-
+  // Get all expenses
   static Future<Map<String, dynamic>> getAllExpenses({
     required int pgId,
   }) async {
@@ -1571,10 +1550,12 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.get(
+      final response = await http
+          .get(
         Uri.parse('${ApiConfig.getAllExpenses}?pg_id=$pgId'),
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1596,10 +1577,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // UPDATE EXPENSE
-  // ============================================================
-
+  // Update expense
   static Future<Map<String, dynamic>> updateExpense({
     required int pgId,
     required int expenseId,
@@ -1618,7 +1596,8 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.put(
+      final response = await http
+          .put(
         Uri.parse(ApiConfig.updateExpense),
         headers: headers,
         body: jsonEncode({
@@ -1632,7 +1611,8 @@ class ApiService {
           'description': description,
           'receipt_path': receiptPath,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1654,10 +1634,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // DELETE EXPENSE
-  // ============================================================
-
+  // Delete expense
   static Future<Map<String, dynamic>> deleteExpense({
     required int pgId,
     required int expenseId,
@@ -1669,14 +1646,16 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.delete(
+      final response = await http
+          .delete(
         Uri.parse(ApiConfig.deleteExpense),
         headers: headers,
         body: jsonEncode({
           'pg_id': pgId,
           'expense_id': expenseId,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1698,7 +1677,7 @@ class ApiService {
     }
   }
 
-  // GET ALL COMPLAINTS FOR A SELECTED PG
+  // Get all complaints for a selected PG
   static Future<Map<String, dynamic>> getAllComplaints({
     required int pgId,
   }) async {
@@ -1709,12 +1688,14 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.get(
+      final response = await http
+          .get(
         Uri.parse(
           '${ApiConfig.baseUrl}complaints/get_all_complaints.php?pg_id=$pgId',
         ),
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1722,8 +1703,7 @@ class ApiService {
         throw Exception('Unexpected response format from server');
       }
 
-      if (response.statusCode == 200 &&
-          decoded['success'] == true) {
+      if (response.statusCode == 200 && decoded['success'] == true) {
         return decoded;
       }
 
@@ -1737,7 +1717,7 @@ class ApiService {
     }
   }
 
-  // UPDATE COMPLAINT STATUS
+  // Update complaint status
   static Future<Map<String, dynamic>> updateComplaintStatus({
     required int pgId,
     required int complaintId,
@@ -1751,7 +1731,8 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.patch(
+      final response = await http
+          .patch(
         Uri.parse(
           '${ApiConfig.baseUrl}complaints/update_complaint_status.php',
         ),
@@ -1762,7 +1743,8 @@ class ApiService {
           'status': status,
           'resolution_note': resolutionNote,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1770,8 +1752,7 @@ class ApiService {
         throw Exception('Unexpected response format from server');
       }
 
-      if (response.statusCode == 200 &&
-          decoded['success'] == true) {
+      if (response.statusCode == 200 && decoded['success'] == true) {
         return decoded;
       }
 
@@ -1785,10 +1766,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // GET ALL NOTIFICATIONS
-  // ============================================================
-
+  // Get all notifications
   static Future<Map<String, dynamic>> getAllNotifications({
     required int pgId,
   }) async {
@@ -1799,12 +1777,14 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.get(
+      final response = await http
+          .get(
         Uri.parse(
           '${ApiConfig.getAllNotifications}?pg_id=$pgId',
         ),
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1828,10 +1808,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // MARK NOTIFICATION AS READ
-  // ============================================================
-
+  // Mark notification as read
   static Future<Map<String, dynamic>> markNotificationAsRead({
     required int pgId,
     required int notificationId,
@@ -1843,14 +1820,16 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse(ApiConfig.markNotificationAsRead),
         headers: headers,
         body: jsonEncode({
           'pg_id': pgId,
           'notification_id': notificationId,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1874,10 +1853,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // MARK ALL NOTIFICATIONS AS READ
-  // ============================================================
-
+  // Mark all notifications as read
   static Future<Map<String, dynamic>> markAllNotificationsAsRead({
     required int pgId,
   }) async {
@@ -1888,13 +1864,15 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse(ApiConfig.markAllNotificationsAsRead),
         headers: headers,
         body: jsonEncode({
           'pg_id': pgId,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       debugPrint('MARK ALL READ URL: ${ApiConfig.markAllNotificationsAsRead}');
       debugPrint('MARK ALL READ STATUS: ${response.statusCode}');
@@ -1922,10 +1900,7 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // DELETE NOTIFICATION
-  // ============================================================
-
+  // Delete notification
   static Future<Map<String, dynamic>> deleteNotification({
     required int pgId,
     required int notificationId,
@@ -1937,14 +1912,16 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse(ApiConfig.deleteNotification),
         headers: headers,
         body: jsonEncode({
           'pg_id': pgId,
           'notification_id': notificationId,
         }),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -1968,23 +1945,21 @@ class ApiService {
     }
   }
 
-  // ============================================================
-  // RESIDENT FORGOT PASSWORD
-  // ============================================================
-
   // Send resident password-reset OTP
   static Future<Map<String, dynamic>> forgotPassword({
     required String email,
   }) async {
     try {
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse(ApiConfig.forgotPassword),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
         body: jsonEncode({'email': email}),
-      ).timeout(const Duration(seconds: 30));
+      )
+          .timeout(const Duration(seconds: 30));
 
       final decoded = jsonDecode(response.body);
 
@@ -2012,7 +1987,8 @@ class ApiService {
     required String otp,
   }) async {
     try {
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse(ApiConfig.verifyResetOtp),
         headers: {
           'Content-Type': 'application/json',
@@ -2022,7 +1998,8 @@ class ApiService {
           'email': email,
           'otp': otp,
         }),
-      ).timeout(const Duration(seconds: 30));
+      )
+          .timeout(const Duration(seconds: 30));
 
       final decoded = jsonDecode(response.body);
 
@@ -2051,7 +2028,8 @@ class ApiService {
     required String confirmPassword,
   }) async {
     try {
-      final response = await http.post(
+      final response = await http
+          .post(
         Uri.parse(ApiConfig.resetPassword),
         headers: {
           'Content-Type': 'application/json',
@@ -2062,7 +2040,8 @@ class ApiService {
           'new_password': newPassword,
           'confirm_password': confirmPassword,
         }),
-      ).timeout(const Duration(seconds: 30));
+      )
+          .timeout(const Duration(seconds: 30));
 
       final decoded = jsonDecode(response.body);
 
@@ -2084,7 +2063,7 @@ class ApiService {
     }
   }
 
-// RESIDENT CHANGE PASSWORD
+  // Resident change password
   static Future<Map<String, dynamic>> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -2149,12 +2128,14 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.get(
+      final response = await http
+          .get(
         Uri.parse(
           '${ApiConfig.baseUrl}residents/get_my_room_details.php',
         ),
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -2178,7 +2159,6 @@ class ApiService {
     }
   }
 
-
   // Get payment summary of the logged-in resident
   static Future<Map<String, dynamic>> getMyPaymentSummary({
     required String billingMonth,
@@ -2198,10 +2178,12 @@ class ApiService {
         },
       );
 
-      final response = await http.get(
+      final response = await http
+          .get(
         uri,
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -2225,7 +2207,7 @@ class ApiService {
     }
   }
 
-  // Get Published Notices for Resident or Warden
+  // Get published notices for Resident or Warden
   static Future<Map<String, dynamic>> getPublishedNotices({
     required int pgId,
   }) async {
@@ -2251,9 +2233,7 @@ class ApiService {
     }
   }
 
-  // ADD RESIDENT COMPLAINT
-
-  // ADD RESIDENT COMPLAINT WITH IMAGES
+  // Add resident complaint with images
   static Future<Map<String, dynamic>> addComplaint({
     required int pgId,
     required String title,
@@ -2321,8 +2301,7 @@ class ApiService {
         throw Exception('Unexpected response format from server');
       }
 
-      if (response.statusCode == 201 &&
-          decoded['success'] == true) {
+      if (response.statusCode == 201 && decoded['success'] == true) {
         return decoded;
       }
 
@@ -2336,8 +2315,7 @@ class ApiService {
     }
   }
 
-
-  // GET MY COMPLAINTS
+  // Get my complaints
   static Future<Map<String, dynamic>> getMyComplaints({
     required int pgId,
   }) async {
@@ -2348,12 +2326,14 @@ class ApiService {
         throw Exception('Please login first');
       }
 
-      final response = await http.get(
+      final response = await http
+          .get(
         Uri.parse(
           '${ApiConfig.baseUrl}complaints/get_my_complaints.php?pg_id=$pgId',
         ),
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -2361,8 +2341,7 @@ class ApiService {
         throw Exception('Unexpected response format from server');
       }
 
-      if (response.statusCode == 200 &&
-          decoded['success'] == true) {
+      if (response.statusCode == 200 && decoded['success'] == true) {
         return decoded;
       }
 
@@ -2437,12 +2416,7 @@ class ApiService {
     }
   }
 
-
-// ================= VISITOR APIs =================
-
-// Get all visitors
-
-// Get all visitors
+  // Visitor APIs
   static Future<Map<String, dynamic>> getAllVisitors({
     int? pgId,
   }) async {
@@ -2464,10 +2438,12 @@ class ApiService {
         );
       }
 
-      final response = await http.get(
+      final response = await http
+          .get(
         uri,
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body);
 
@@ -2484,17 +2460,14 @@ class ApiService {
       throw Exception(
         decoded['message'] ?? 'Unable to fetch visitors',
       );
-
     } on FormatException {
       throw Exception('Invalid response received from server');
     } catch (e) {
       rethrow;
     }
-
   }
 
-
-// Add visitor
+  // Add visitor
   static Future<Map<String, dynamic>> addVisitor({
     required int residentId,
     required String visitorName,
@@ -2521,7 +2494,7 @@ class ApiService {
     }
   }
 
-// Check out visitor
+  // Check out visitor
   static Future<Map<String, dynamic>> checkOutVisitor({
     required int visitorId,
   }) async {
@@ -2602,7 +2575,9 @@ class ApiService {
 
       final response = await http
           .post(
-        Uri.parse('${ApiConfig.baseUrl}payments/send_payment_reminder.php'),
+        Uri.parse(
+          '${ApiConfig.baseUrl}payments/send_payment_reminder.php',
+        ),
         headers: headers,
         body: jsonEncode({
           'pg_id': pgId,

@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:apna_pg/core/network/api_service.dart';
-
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/expense_screen/add_expense_screen/add_expense_screen.dart';
 import 'package:apna_pg/screens/expense_screen/all_expenses_screen/all_expenses_screen.dart';
 
 class ExpenseScreen extends StatefulWidget {
   final int pgId;
 
-  const ExpenseScreen({super.key, required this.pgId});
+  const ExpenseScreen({
+    super.key,
+    required this.pgId,
+  });
 
   @override
   State<ExpenseScreen> createState() => _ExpenseScreenState();
@@ -30,10 +32,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     'Others',
   ];
 
-  // ============================================================
-  // EXPENSES
-  // ============================================================
-
   final List<Expense> _expenses = [];
 
   bool _isLoading = true;
@@ -44,18 +42,18 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     _loadExpenses();
   }
 
-  // ============================================================
   // LOAD EXPENSES FROM MYSQL
-  // ============================================================
 
   Future<void> _loadExpenses() async {
     if (widget.pgId <= 0) {
       _showMessage('Please select a valid PG.');
+
       if (mounted) {
         setState(() {
           _isLoading = false;
         });
       }
+
       return;
     }
 
@@ -66,10 +64,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     }
 
     try {
-      final response = await ApiService.getAllExpenses(pgId: widget.pgId);
+      final response = await ApiService.getAllExpenses(
+        pgId: widget.pgId,
+      );
 
       if (response['success'] == false) {
-        throw Exception(response['message'] ?? 'Unable to load expenses.');
+        throw Exception(
+          response['message'] ?? 'Unable to load expenses.',
+        );
       }
 
       final dynamic responseData = response['data'];
@@ -79,8 +81,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       if (responseData is List) {
         expenseRows = responseData;
       } else if (responseData is Map) {
-        expenseRows =
-            responseData['expenses'] ??
+        expenseRows = responseData['expenses'] ??
             responseData['data'] ??
             responseData['records'];
       }
@@ -93,7 +94,11 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
       final loadedExpenses = expenseRows
           .whereType<Map>()
-          .map((item) => _expenseFromJson(Map<String, dynamic>.from(item)))
+          .map(
+            (item) => _expenseFromJson(
+          Map<String, dynamic>.from(item),
+        ),
+      )
           .toList();
 
       if (!mounted) return;
@@ -116,68 +121,73 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     }
   }
 
-  // ============================================================
   // CONVERT DATABASE CATEGORY TO UI CATEGORY
-  // ============================================================
 
   String _getDisplayCategory(String category) {
     switch (category.toLowerCase()) {
       case 'food':
         return 'Food & Mess';
+
       case 'electricity':
       case 'water':
       case 'internet':
         return 'Utilities';
+
       case 'maintenance':
         return 'Maintenance';
+
       case 'salary':
         return 'Salary';
+
       case 'housekeeping':
         return 'Cleaning';
+
       case 'other':
       default:
         return 'Others';
     }
   }
 
-  // ============================================================
-  // CATEGORY ICON
-  // ============================================================
+  // GET EXPENSE ICON BASED ON CATEGORY
 
   IconData _getExpenseIcon(String category) {
     switch (category) {
       case 'Food & Mess':
         return Icons.restaurant_rounded;
+
       case 'Utilities':
         return Icons.bolt_rounded;
+
       case 'Maintenance':
         return Icons.handyman_rounded;
+
       case 'Salary':
         return Icons.badge_rounded;
+
       case 'Groceries':
         return Icons.shopping_cart_rounded;
+
       case 'Cleaning':
         return Icons.cleaning_services_rounded;
+
       default:
         return Icons.receipt_long_rounded;
     }
   }
 
-  // ============================================================
   // CONVERT API RESPONSE TO EXPENSE MODEL
-  // ============================================================
 
   Expense _expenseFromJson(Map<String, dynamic> json) {
     final category = _getDisplayCategory(
       json['category']?.toString() ?? 'other',
     );
 
-    final rawDate =
-        json['expense_date'] ??
+    final rawDate = json['expense_date'] ??
         json['date'] ??
         DateTime.now().toIso8601String();
 
-    final parsedDate = DateTime.tryParse(rawDate.toString()) ?? DateTime.now();
+    final parsedDate =
+        DateTime.tryParse(rawDate.toString()) ?? DateTime.now();
 
     final rawId = json['expense_id'] ?? json['id'];
 
@@ -188,18 +198,25 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       amount: double.tryParse(json['amount']?.toString() ?? '0') ?? 0,
       date: parsedDate,
       icon: _getExpenseIcon(category),
+
       // The current MySQL expenses table has no payment-status column.
       isPaid: true,
+
       notes: json['description']?.toString() ?? '',
     );
   }
+
+  // GET EXPENSES FOR THE SELECTED MONTH
 
   List<Expense> get _monthExpenses {
     return _expenses.where((expense) {
       return expense.date.year == _selectedMonth.year &&
           expense.date.month == _selectedMonth.month;
-    }).toList()..sort((a, b) => b.date.compareTo(a.date));
+    }).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
+
+  // GET FILTERED EXPENSES
 
   List<Expense> get _filteredExpenses {
     if (_selectedCategory == 'All') {
@@ -212,13 +229,16 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         .toList();
   }
 
+  // CALCULATE TOTAL EXPENSES
+
   double get _totalExpenses {
-    return _monthExpenses.fold(0, (sum, expense) => sum + expense.amount);
+    return _monthExpenses.fold(
+      0,
+          (sum, expense) => sum + expense.amount,
+    );
   }
 
-  // ============================================================
   // FORMAT CURRENCY
-  // ============================================================
 
   String _formatCurrency(double amount) {
     final roundedAmount = amount.round();
@@ -231,15 +251,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     final formattedRemaining = remaining.replaceAllMapped(
       RegExp(r'\B(?=(\d{2})+(?!\d))'),
-      (match) => ',',
+          (match) => ',',
     );
 
     return '₹$formattedRemaining,$lastThree';
   }
 
-  // ============================================================
   // FORMAT DATE
-  // ============================================================
 
   String _formatDate(DateTime date) {
     const months = [
@@ -260,9 +278,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  // ============================================================
-  // MONTH NAME
-  // ============================================================
+  // GET MONTH NAME
 
   String _monthName(DateTime date) {
     const months = [
@@ -283,9 +299,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     return '${months[date.month - 1]} ${date.year}';
   }
 
-  // ============================================================
-  // CHANGE MONTH
-  // ============================================================
+  // CHANGE SELECTED MONTH
 
   void _changeMonth(int offset) {
     setState(() {
@@ -296,9 +310,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     });
   }
 
-  // ============================================================
   // PICK MONTH
-  // ============================================================
 
   Future<void> _pickMonth() async {
     final pickedDate = await showDatePicker(
@@ -311,14 +323,15 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     if (pickedDate != null && mounted) {
       setState(() {
-        _selectedMonth = DateTime(pickedDate.year, pickedDate.month);
+        _selectedMonth = DateTime(
+          pickedDate.year,
+          pickedDate.month,
+        );
       });
     }
   }
 
-  // ============================================================
   // OPEN ADD EXPENSE SCREEN
-  // ============================================================
 
   Future<void> _openAddExpenseScreen() async {
     final result = await Navigator.push<AddExpenseResult>(
@@ -335,7 +348,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       setState(() {
         for (final category in result.categories) {
           final alreadyExists = _categories.any(
-            (item) => item.toLowerCase() == category.toLowerCase(),
+                (item) => item.toLowerCase() == category.toLowerCase(),
           );
 
           if (!alreadyExists) {
@@ -357,9 +370,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     }
   }
 
-  // ============================================================
   // EDIT EXPENSE
-  // ============================================================
 
   Future<void> _openEditExpenseScreen(Expense expense) async {
     final expenseIndex = _expenses.indexOf(expense);
@@ -379,7 +390,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       setState(() {
         for (final category in result.categories) {
           final alreadyExists = _categories.any(
-            (item) => item.toLowerCase() == category.toLowerCase(),
+                (item) => item.toLowerCase() == category.toLowerCase(),
           );
 
           if (!alreadyExists) {
@@ -391,7 +402,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           _expenses[expenseIndex] = result.expense;
         } else {
           final existingIndex = _expenses.indexWhere(
-            (item) => item.expenseId == expense.expenseId,
+                (item) => item.expenseId == expense.expenseId,
           );
 
           if (existingIndex >= 0) {
@@ -411,9 +422,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     }
   }
 
-  // ============================================================
   // DELETE EXPENSE
-  // ============================================================
 
   Future<void> _deleteExpense(Expense expense) async {
     if (expense.expenseId == null) {
@@ -427,7 +436,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         return AlertDialog(
           backgroundColor: AppColors.surface,
           title: const Text('Delete Expense'),
-          content: Text('Are you sure you want to delete "${expense.title}"?'),
+          content: Text(
+            'Are you sure you want to delete "${expense.title}"?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -435,7 +446,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.red),
+              ),
             ),
           ],
         );
@@ -451,13 +465,17 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       );
 
       if (response['success'] != true) {
-        throw Exception(response['message'] ?? 'Unable to delete expense.');
+        throw Exception(
+          response['message'] ?? 'Unable to delete expense.',
+        );
       }
 
       if (!mounted) return;
 
       setState(() {
-        _expenses.removeWhere((item) => item.expenseId == expense.expenseId);
+        _expenses.removeWhere(
+              (item) => item.expenseId == expense.expenseId,
+        );
       });
 
       _showMessage('Expense deleted successfully.');
@@ -466,9 +484,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     }
   }
 
-  // ============================================================
   // OPEN ALL EXPENSES SCREEN
-  // ============================================================
 
   Future<void> _openAllExpensesScreen() async {
     final result = await Navigator.push<AllExpensesResult>(
@@ -482,12 +498,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       ),
     );
 
-    // THE ALL EXPENSES SCREEN RETURNS THE UPDATED LIST WHEN AN EXPENSE IS EDITED.
+    // GET THE UPDATED EXPENSES BACK FROM THE ALL EXPENSES SCREEN.
     if (result != null && mounted) {
       setState(() {
         for (final category in result.categories) {
           final alreadyExists = _categories.any(
-            (item) => item.toLowerCase() == category.toLowerCase(),
+                (item) => item.toLowerCase() == category.toLowerCase(),
           );
 
           if (!alreadyExists) {
@@ -502,9 +518,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     }
   }
 
-  // ============================================================
-  // FILTER DIALOG
-  // ============================================================
+  // SHOW CATEGORY FILTER DIALOG
 
   void _showFilterDialog() {
     showModalBottomSheet<void>(
@@ -512,7 +526,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
       ),
       builder: (context) {
         return SafeArea(
@@ -592,7 +608,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primaryBlue,
-                      side: const BorderSide(color: AppColors.primaryBlue),
+                      side: const BorderSide(
+                        color: AppColors.primaryBlue,
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -609,9 +627,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  // ============================================================
-  // MESSAGE
-  // ============================================================
+  // SHOW MESSAGE
 
   void _showMessage(String message) {
     if (!mounted) return;
@@ -627,9 +643,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       );
   }
 
-  // ============================================================
-  // BUILD
-  // ============================================================
+  // BUILD SCREEN
 
   @override
   Widget build(BuildContext context) {
@@ -642,9 +656,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       child: Scaffold(
         backgroundColor: AppColors.background,
 
-        // ========================================================
         // ADD EXPENSE BUTTON
-        // ========================================================
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _openAddExpenseScreen,
           backgroundColor: AppColors.primaryBlue,
@@ -697,24 +709,24 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  // ============================================================
   // HEADER
-  // ============================================================
 
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
-
-      // Increased top padding to preserve the existing layout.
       padding: const EdgeInsets.fromLTRB(20, 50, 20, 24),
-
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.darkBlue, AppColors.primaryBlue],
+          colors: [
+            AppColors.darkBlue,
+            AppColors.primaryBlue,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(26),
+        ),
       ),
       child: Column(
         children: [
@@ -752,7 +764,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     SizedBox(height: 4),
                     Text(
                       'Track and manage your PG expenses',
-                      style: TextStyle(color: AppColors.surface, fontSize: 12),
+                      style: TextStyle(
+                        color: AppColors.surface,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -766,24 +781,24 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                   child: const SizedBox(
                     width: 44,
                     height: 44,
-                    child: Icon(Icons.tune_rounded, color: AppColors.surface),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      color: AppColors.surface,
+                    ),
                   ),
                 ),
               ),
             ],
           ),
-
-          // ========================================================
-          // SPACE BETWEEN HEADER TEXT AND TOTAL EXPENSES ROW
-          // ========================================================
           const SizedBox(height: 30),
-
           Container(
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
               color: AppColors.surface.withOpacity(0.12),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.surface.withOpacity(0.18)),
+              border: Border.all(
+                color: AppColors.surface.withOpacity(0.18),
+              ),
             ),
             child: Row(
               children: [
@@ -836,13 +851,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  // ============================================================
   // MONTH SELECTOR
-  // ============================================================
 
   Widget _buildMonthSelector() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 12,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(15),
@@ -910,9 +926,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  // ============================================================
   // EXPENSE LIST HEADER
-  // ============================================================
 
   Widget _buildExpenseListHeader() {
     return Row(
@@ -930,7 +944,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         if (_selectedCategory != 'All')
           Flexible(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
               decoration: BoxDecoration(
                 color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(20),
@@ -956,16 +973,17 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           ),
           child: const Text(
             'View All',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+            ),
           ),
         ),
       ],
     );
   }
 
-  // ============================================================
   // EXPENSE CARD
-  // ============================================================
 
   Widget _buildExpenseCard(Expense expense) {
     const double trailingWidth = 92;
@@ -1164,13 +1182,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  // ============================================================
   // EMPTY STATE
-  // ============================================================
 
   Widget _buildEmptyState() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 38),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 38,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
@@ -1202,7 +1221,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           const SizedBox(height: 7),
           const Text(
             'Try selecting another month or category, '
-            'or add a new expense.',
+                'or add a new expense.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.textSecondary,

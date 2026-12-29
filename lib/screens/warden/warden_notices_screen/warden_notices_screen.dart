@@ -97,7 +97,9 @@ class _WardenNoticesScreenState extends State<WardenNoticesScreen> {
       }
 
       final List<dynamic> noticeList =
-      responseData['notices'] is List ? responseData['notices'] : [];
+      responseData['notices'] is List
+          ? responseData['notices']
+          : [];
 
       final loadedNotices = noticeList.map((item) {
         final notice = Map<String, dynamic>.from(item);
@@ -1160,7 +1162,9 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.isEditMode ? 'Edit Notice' : 'Create Notice',
+                          widget.isEditMode
+                              ? 'Edit Notice'
+                              : 'Create Notice',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
@@ -1403,7 +1407,9 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         size: 18,
                       ),
                       label: Text(
-                        widget.isEditMode ? 'Save Changes' : 'Publish Notice',
+                        widget.isEditMode
+                            ? 'Save Changes'
+                            : 'Publish Notice',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,

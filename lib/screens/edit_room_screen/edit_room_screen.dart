@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/data/room_store.dart';
@@ -47,11 +46,8 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
       text: '${widget.room['floor'] ?? ''}',
     );
 
-    _selectedRoomType =
-    '${widget.room['type'] ?? 'Double Sharing'}';
-
-    _selectedBeds =
-        int.tryParse('${widget.room['beds']}') ?? 2;
+    _selectedRoomType = '${widget.room['type'] ?? 'Double Sharing'}';
+    _selectedBeds = int.tryParse('${widget.room['beds']}') ?? 2;
   }
 
   @override
@@ -69,12 +65,15 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
         case 'Single Sharing':
           _selectedBeds = 1;
           break;
+
         case 'Double Sharing':
           _selectedBeds = 2;
           break;
+
         case 'Triple Sharing':
           _selectedBeds = 3;
           break;
+
         case 'Four+ Sharing':
           if (_selectedBeds < 4) {
             _selectedBeds = 4;
@@ -88,12 +87,16 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
     switch (_selectedRoomType) {
       case 'Single Sharing':
         return 'single';
+
       case 'Double Sharing':
         return 'double';
+
       case 'Triple Sharing':
         return 'triple';
+
       case 'Four+ Sharing':
         return 'four_plus';
+
       default:
         return 'double';
     }
@@ -104,11 +107,8 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
       return;
     }
 
-    final int? roomId =
-    int.tryParse('${widget.room['roomId']}');
-
-    final int? pgId =
-    int.tryParse('${widget.room['pgId']}');
+    final int? roomId = int.tryParse('${widget.room['roomId']}');
+    final int? pgId = int.tryParse('${widget.room['pgId']}');
 
     if (roomId == null || pgId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -149,11 +149,9 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
 
       updatedRoom['occupied'] = occupiedBeds.length;
       updatedRoom['status'] =
-      occupiedBeds.length >= _selectedBeds
-          ? 'Full'
-          : 'Available';
+      occupiedBeds.length >= _selectedBeds ? 'Full' : 'Available';
 
-      // Update RoomStore
+      // Update RoomStore.
       RoomStore.rooms.removeWhere((room) {
         return '${room['roomId']}' == '$roomId' &&
             '${room['pgId']}' == '$pgId';
@@ -161,7 +159,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
 
       RoomStore.rooms.add(updatedRoom);
 
-      // Update RoomDataService
+      // Update RoomDataService.
       RoomDataService.rooms.removeWhere((room) {
         return '${room['roomId']}' == '$roomId' &&
             '${room['pgId']}' == '$pgId';
@@ -322,9 +320,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primaryBlue.withValues(
-                          alpha: 0.07,
-                        ),
+                        color: AppColors.primaryBlue.withValues(alpha: 0.07),
                         blurRadius: 15,
                         offset: const Offset(0, 5),
                       ),
@@ -374,8 +370,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                         spacing: 8,
                         runSpacing: 10,
                         children: _roomTypes.map((type) {
-                          final isSelected =
-                              _selectedRoomType == type;
+                          final isSelected = _selectedRoomType == type;
 
                           return ChoiceChip(
                             label: Text(type),
@@ -383,10 +378,8 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                             onSelected: (_) {
                               _updateRoomType(type);
                             },
-                            selectedColor:
-                            AppColors.primaryBlue,
-                            backgroundColor:
-                            const Color(0xFFF3FAFF),
+                            selectedColor: AppColors.primaryBlue,
+                            backgroundColor: const Color(0xFFF3FAFF),
                             labelStyle: TextStyle(
                               color: isSelected
                                   ? AppColors.textWhite
@@ -421,10 +414,7 @@ class _EditRoomScreenState extends State<EditRoomScreen> {
                             icon: Icons.remove,
                             onTap: () {
                               final minimumBeds =
-                              _selectedRoomType ==
-                                  'Four+ Sharing'
-                                  ? 4
-                                  : 1;
+                              _selectedRoomType == 'Four+ Sharing' ? 4 : 1;
 
                               if (_selectedBeds > minimumBeds) {
                                 setState(() {

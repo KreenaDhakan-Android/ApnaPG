@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -26,6 +27,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
   bool _isLoading = false;
   bool _isDeleting = false;
   bool _isUpdating = false;
+
   String? _errorMessage;
 
   int _totalNotices = 0;
@@ -60,7 +62,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     return _formatNoticeDate(date);
   }
 
-  // FETCH NOTICES FROM DATABASE
+  // Fetch notices from database
   Future<void> _loadNotices() async {
     if (widget.pgId <= 0) {
       setState(() {
@@ -97,12 +99,15 @@ class _NoticesScreenState extends State<NoticesScreen> {
       }
 
       final List<dynamic> noticeList =
-      responseData['notices'] is List ? responseData['notices'] : [];
+      responseData['notices'] is List
+          ? responseData['notices']
+          : [];
 
       final loadedNotices = noticeList.map((item) {
         final notice = Map<String, dynamic>.from(item);
 
-        final dateValue = notice['publish_date'] ?? notice['created_at'];
+        final dateValue =
+            notice['publish_date'] ?? notice['created_at'];
 
         return _Notice(
           id: int.tryParse(
@@ -169,10 +174,11 @@ class _NoticesScreenState extends State<NoticesScreen> {
   String _formatCategory(String category) {
     if (category.isEmpty) return 'General';
 
-    return category[0].toUpperCase() + category.substring(1).toLowerCase();
+    return category[0].toUpperCase() +
+        category.substring(1).toLowerCase();
   }
 
-  // ADD NOTICE
+  // Add notice
   Future<void> _showAddNoticeDialog() async {
     final noticeDate = DateTime.now();
 
@@ -239,7 +245,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     }
   }
 
-  // EDIT NOTICE
+  // Edit notice
   Future<void> _showEditNoticeDialog(_Notice notice) async {
     final updatedNotice = await showDialog<_Notice>(
       context: context,
@@ -309,7 +315,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     }
   }
 
-  // DELETE NOTICE
+  // Delete notice
   Future<void> _deleteNotice(_Notice notice) async {
     final shouldDelete = await showDialog<bool>(
       context: context,
@@ -558,6 +564,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     );
   }
 
+  // Header section
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
@@ -612,13 +619,16 @@ class _NoticesScreenState extends State<NoticesScreen> {
     );
   }
 
+  // Summary card
   Widget _buildSummaryCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: AppColors.border,
+        ),
       ),
       child: Row(
         children: [
@@ -671,6 +681,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     );
   }
 
+  // Search field
   Widget _buildSearchField() {
     return SizedBox(
       height: 48,
@@ -721,6 +732,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     );
   }
 
+  // Notice card
   Widget _buildNoticeCard(_Notice notice) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -728,7 +740,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: AppColors.border,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.025),
@@ -867,6 +881,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     );
   }
 
+  // Empty state
   Widget _buildEmptyState() {
     return Container(
       width: double.infinity,
@@ -877,7 +892,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: AppColors.border,
+        ),
       ),
       child: Column(
         children: [
@@ -919,6 +936,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     );
   }
 
+  // Error state
   Widget _buildErrorState() {
     return Container(
       width: double.infinity,
@@ -929,7 +947,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: AppColors.border,
+        ),
       ),
       child: Column(
         children: [
@@ -972,6 +992,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
   }
 }
 
+// Format notice date
 String _formatNoticeDate(DateTime date) {
   const months = [
     'Jan',
@@ -991,8 +1012,7 @@ String _formatNoticeDate(DateTime date) {
   return '${date.day} ${months[date.month - 1]} ${date.year}';
 }
 
-/// The dialog owns its controllers and form key, so they are disposed
-/// only when the dialog is completely removed from the tree.
+// Add/Edit notice dialog
 class _AddNoticeDialog extends StatefulWidget {
   final DateTime noticeDate;
   final String initialTitle;
@@ -1124,7 +1144,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ---------- Header ----------
+            // Header
             Container(
               padding: const EdgeInsets.fromLTRB(
                 20,
@@ -1154,7 +1174,9 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.isEditMode ? 'Edit Notice' : 'Create Notice',
+                          widget.isEditMode
+                              ? 'Edit Notice'
+                              : 'Create Notice',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
@@ -1189,7 +1211,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
               ),
             ),
 
-            // ---------- Form ----------
+            // Form
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -1290,9 +1312,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    _formatNoticeDate(
-                                      widget.noticeDate,
-                                    ),
+                                    _formatNoticeDate(widget.noticeDate),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
@@ -1316,7 +1336,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
               ),
             ),
 
-            // ---------- Actions ----------
+            // Actions
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 20,
@@ -1397,7 +1417,9 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
                         size: 18,
                       ),
                       label: Text(
-                        widget.isEditMode ? 'Save Changes' : 'Publish Notice',
+                        widget.isEditMode
+                            ? 'Save Changes'
+                            : 'Publish Notice',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -1415,6 +1437,7 @@ class _AddNoticeDialogState extends State<_AddNoticeDialog> {
   }
 }
 
+// Notice model
 class _Notice {
   final int id;
   final String title;

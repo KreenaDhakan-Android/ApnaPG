@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/api_config.dart';
 import 'package:apna_pg/core/network/api_service.dart';
@@ -14,8 +13,7 @@ class WardenProfileScreen extends StatefulWidget {
   });
 
   @override
-  State<WardenProfileScreen> createState() =>
-      _WardenProfileScreenState();
+  State<WardenProfileScreen> createState() => _WardenProfileScreenState();
 }
 
 class _WardenProfileScreenState extends State<WardenProfileScreen> {
@@ -106,9 +104,10 @@ class _WardenProfileScreenState extends State<WardenProfileScreen> {
         pg['state'],
         pg['pincode'],
       ]
-          .where((value) =>
-      value != null &&
-          value.toString().trim().isNotEmpty)
+          .where(
+            (value) =>
+        value != null && value.toString().trim().isNotEmpty,
+      )
           .map((value) => value.toString().trim())
           .toList();
 
@@ -177,8 +176,7 @@ class _WardenProfileScreenState extends State<WardenProfileScreen> {
 
       setState(() {
         _isLoading = false;
-        _errorMessage =
-            e.toString().replaceFirst('Exception: ', '');
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
@@ -258,8 +256,7 @@ class _WardenProfileScreenState extends State<WardenProfileScreen> {
                   ),
                 ),
 
-              if (_errorMessage != null)
-                _buildErrorMessage(),
+              if (_errorMessage != null) _buildErrorMessage(),
 
               _buildProfileCard(),
 
@@ -499,9 +496,17 @@ class _WardenProfileScreenState extends State<WardenProfileScreen> {
                             headers: const {
                               'Accept': 'image/*',
                             },
-                            errorBuilder: (context, error, stackTrace) {
-                              debugPrint('WARDEN IMAGE ERROR: $error');
-                              debugPrint('IMAGE URL: $_profileImageUrl');
+                            errorBuilder: (
+                                context,
+                                error,
+                                stackTrace,
+                                ) {
+                              debugPrint(
+                                'WARDEN IMAGE ERROR: $error',
+                              );
+                              debugPrint(
+                                'IMAGE URL: $_profileImageUrl',
+                              );
 
                               return const Icon(
                                 Icons.person_rounded,

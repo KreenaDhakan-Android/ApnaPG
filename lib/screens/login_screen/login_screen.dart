@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
-import 'package:apna_pg/screens/signup_screen/signup_screen.dart';
-import 'package:apna_pg/screens/forgot_password_screen/forgot_password_screen.dart';
-import 'package:apna_pg/screens/dashboard_screen/dashboard_screen.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/core/network/auth_storage.dart';
+import 'package:apna_pg/screens/dashboard_screen/dashboard_screen.dart';
+import 'package:apna_pg/screens/forgot_password_screen/forgot_password_screen.dart';
+import 'package:apna_pg/screens/signup_screen/signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -32,7 +33,7 @@ class _LoginScreenState extends State<LoginScreen>
   late Animation<Offset> _formSlide;
   late Animation<double> _footerFade;
 
-  // PG BUILDING ANIMATION
+  // PG building animation
   late AnimationController _buildingController;
 
   @override
@@ -44,58 +45,99 @@ class _LoginScreenState extends State<LoginScreen>
       duration: const Duration(milliseconds: 1800),
     );
 
-    _illustrationScale = Tween<double>(begin: 0.82, end: 1.0).animate(
+    _illustrationScale = Tween<double>(
+      begin: 0.82,
+      end: 1.0,
+    ).animate(
       CurvedAnimation(
         parent: _animationController,
-        curve: const Interval(0.0, 0.45, curve: Curves.easeOutCubic),
+        curve: const Interval(
+          0.0,
+          0.45,
+          curve: Curves.easeOutCubic,
+        ),
       ),
     );
 
     _illustrationFade = CurvedAnimation(
       parent: _animationController,
-      curve: const Interval(0.0, 0.30, curve: Curves.easeIn),
+      curve: const Interval(
+        0.0,
+        0.30,
+        curve: Curves.easeIn,
+      ),
     );
 
-    _illustrationSlide =
-        Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _animationController,
-            curve: const Interval(0.0, 0.45, curve: Curves.easeOutCubic),
-          ),
-        );
+    _illustrationSlide = Tween<Offset>(
+      begin: const Offset(0, 0.12),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: const Interval(
+          0.0,
+          0.45,
+          curve: Curves.easeOutCubic,
+        ),
+      ),
+    );
 
     _headingFade = CurvedAnimation(
       parent: _animationController,
-      curve: const Interval(0.20, 0.55, curve: Curves.easeIn),
+      curve: const Interval(
+        0.20,
+        0.55,
+        curve: Curves.easeIn,
+      ),
     );
 
-    _headingSlide =
-        Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _animationController,
-            curve: const Interval(0.20, 0.55, curve: Curves.easeOutCubic),
-          ),
-        );
+    _headingSlide = Tween<Offset>(
+      begin: const Offset(0, 0.18),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: const Interval(
+          0.20,
+          0.55,
+          curve: Curves.easeOutCubic,
+        ),
+      ),
+    );
 
     _formFade = CurvedAnimation(
       parent: _animationController,
-      curve: const Interval(0.35, 0.75, curve: Curves.easeIn),
+      curve: const Interval(
+        0.35,
+        0.75,
+        curve: Curves.easeIn,
+      ),
     );
 
-    _formSlide = Tween<Offset>(begin: const Offset(0, 0.10), end: Offset.zero)
-        .animate(
+    _formSlide = Tween<Offset>(
+      begin: const Offset(0, 0.10),
+      end: Offset.zero,
+    ).animate(
       CurvedAnimation(
         parent: _animationController,
-        curve: const Interval(0.35, 0.75, curve: Curves.easeOutCubic),
+        curve: const Interval(
+          0.35,
+          0.75,
+          curve: Curves.easeOutCubic,
+        ),
       ),
     );
 
     _footerFade = CurvedAnimation(
       parent: _animationController,
-      curve: const Interval(0.65, 1.0, curve: Curves.easeIn),
+      curve: const Interval(
+        0.65,
+        1.0,
+        curve: Curves.easeIn,
+      ),
     );
 
-    // CONTINUOUS PG BUILDING ANIMATION
+    // Continuous PG building animation
     _buildingController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
@@ -123,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen>
     return curve.transform(progress).clamp(0.0, 1.0);
   }
 
-  // LOGIN NAVIGATION
+  // Login navigation
   Future<void> _onLoginPressed() async {
     if (isLoggingIn) return;
 
@@ -161,19 +203,24 @@ class _LoginScreenState extends State<LoginScreen>
           throw Exception('Authentication token was not received');
         }
 
-// Save token securely
+        // Save token securely
         await AuthStorage.saveToken(token);
 
         final savedToken = await AuthStorage.getToken();
 
-        print('TOKEN SAVED: ${savedToken != null && savedToken.isNotEmpty}');
+        print(
+          'TOKEN SAVED: ${savedToken != null && savedToken.isNotEmpty}',
+        );
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result['message'] ?? 'Login successful',style: TextStyle(color: Colors.white),),
+            content: Text(
+              result['message'] ?? 'Login successful',
+              style: const TextStyle(color: Colors.white),
+            ),
             behavior: SnackBarBehavior.floating,
             backgroundColor: Colors.green,
-            duration: Duration(seconds: 1),
+            duration: const Duration(seconds: 1),
           ),
         );
 
@@ -195,11 +242,11 @@ class _LoginScreenState extends State<LoginScreen>
         SnackBar(
           content: Text(
             e.toString().replaceFirst('Exception: ', ''),
-            style: TextStyle(color: Colors.white),
+            style: const TextStyle(color: Colors.white),
           ),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.red,
-          duration: Duration(seconds: 1),
+          duration: const Duration(seconds: 1),
         ),
       );
     } finally {
@@ -219,7 +266,7 @@ class _LoginScreenState extends State<LoginScreen>
       backgroundColor: const Color(0xFFF5F9FF),
       body: Stack(
         children: [
-          // APNAPG THEME BACKGROUND GRADIENT
+          // ApnaPG theme background gradient
           Positioned.fill(
             child: Container(
               decoration: const BoxDecoration(
@@ -236,7 +283,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ),
 
-          // BACKGROUND DECORATIONS
+          // Background decorations
           Positioned(
             top: -100,
             right: -75,
@@ -267,7 +314,10 @@ class _LoginScreenState extends State<LoginScreen>
           Positioned(
             top: size.height * 0.12,
             right: size.width * 0.15,
-            child: _sparkle(size: 9, color: AppColors.primaryBlue),
+            child: _sparkle(
+              size: 9,
+              color: AppColors.primaryBlue,
+            ),
           ),
 
           Positioned(
@@ -279,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ),
 
-          // LOGIN CONTENT
+          // Login content
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -287,7 +337,12 @@ class _LoginScreenState extends State<LoginScreen>
 
                 return SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(22, isCompact ? 6 : 16, 22, 20),
+                  padding: EdgeInsets.fromLTRB(
+                    22,
+                    isCompact ? 6 : 16,
+                    22,
+                    20,
+                  ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minHeight: (constraints.maxHeight - 42).clamp(
@@ -299,7 +354,7 @@ class _LoginScreenState extends State<LoginScreen>
                       children: [
                         SizedBox(height: isCompact ? 0 : 6),
 
-                        // ANIMATED PG BUILDING
+                        // Animated PG building
                         FadeTransition(
                           opacity: _illustrationFade,
                           child: SlideTransition(
@@ -315,7 +370,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                         SizedBox(height: isCompact ? 7 : 12),
 
-                        // WELCOME TEXT
+                        // Welcome text
                         FadeTransition(
                           opacity: _headingFade,
                           child: SlideTransition(
@@ -349,7 +404,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                         SizedBox(height: isCompact ? 16 : 25),
 
-                        // LOGIN CARD
+                        // Login card
                         FadeTransition(
                           opacity: _formFade,
                           child: SlideTransition(
@@ -389,7 +444,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 children: [
                                   const SizedBox(height: 2),
 
-                                  // EMAIL FIELD
+                                  // Email field
                                   TextField(
                                     controller: emailController,
                                     keyboardType: TextInputType.emailAddress,
@@ -407,7 +462,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                                   const SizedBox(height: 18),
 
-                                  // PASSWORD FIELD
+                                  // Password field
                                   TextField(
                                     controller: passwordController,
                                     obscureText: !isPasswordVisible,
@@ -443,7 +498,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                                   const SizedBox(height: 9),
 
-                                  // FORGOT PASSWORD
+                                  // Forgot password
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
@@ -478,7 +533,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                                   const SizedBox(height: 20),
 
-                                  // LOGIN BUTTON
+                                  // Login button
                                   SizedBox(
                                     width: double.infinity,
                                     height: 52,
@@ -503,7 +558,9 @@ class _LoginScreenState extends State<LoginScreen>
                                         ],
                                       ),
                                       child: ElevatedButton(
-                                        onPressed: isLoggingIn ? null : _onLoginPressed,
+                                        onPressed: isLoggingIn
+                                            ? null
+                                            : _onLoginPressed,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: Colors.transparent,
                                           foregroundColor: AppColors.white,
@@ -519,21 +576,26 @@ class _LoginScreenState extends State<LoginScreen>
                                             ? const SizedBox(
                                           width: 21,
                                           height: 21,
-                                          child: CircularProgressIndicator(
+                                          child:
+                                          CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            valueColor: AlwaysStoppedAnimation<Color>(
+                                            valueColor:
+                                            AlwaysStoppedAnimation<
+                                                Color>(
                                               AppColors.white,
                                             ),
                                           ),
                                         )
                                             : const Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                           children: [
                                             Text(
                                               'Login',
                                               style: TextStyle(
                                                 fontSize: 16,
-                                                fontWeight: FontWeight.w700,
+                                                fontWeight:
+                                                FontWeight.w700,
                                               ),
                                             ),
                                             SizedBox(width: 9),
@@ -549,7 +611,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                                   const SizedBox(height: 15),
 
-                                  // REGISTER SECTION
+                                  // Register section
                                   Center(
                                     child: Wrap(
                                       alignment: WrapAlignment.center,
@@ -580,8 +642,8 @@ class _LoginScreenState extends State<LoginScreen>
                                               vertical: 4,
                                             ),
                                             minimumSize: Size.zero,
-                                            tapTargetSize: MaterialTapTargetSize
-                                                .shrinkWrap,
+                                            tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
                                           ),
                                           child: const Text(
                                             'Register',
@@ -603,7 +665,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                         SizedBox(height: isCompact ? 16 : 25),
 
-                        // OR DIVIDER
+                        // OR divider
                         FadeTransition(
                           opacity: _footerFade,
                           child: Column(
@@ -654,7 +716,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                               const SizedBox(height: 19),
 
-                              // CONTINUE WITH GOOGLE BUTTON
+                              // Continue with Google button
                               SizedBox(
                                 width: double.infinity,
                                 height: 52,
@@ -712,10 +774,7 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  // ================================================================
-  // ANIMATED PG BUILDING - APNA PG THEME
-  // ================================================================
-
+  // Animated PG building
   Widget _buildLoginIllustration({required bool isCompact}) {
     return AnimatedBuilder(
       animation: _buildingController,
@@ -738,7 +797,7 @@ class _LoginScreenState extends State<LoginScreen>
           child: Stack(
             alignment: Alignment.bottomCenter,
             children: [
-              // BLUE GLOW
+              // Blue glow
               Positioned(
                 bottom: 3,
                 child: Container(
@@ -753,7 +812,7 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
               ),
 
-              // PG BUILDING
+              // PG building
               Positioned(
                 bottom: 8,
                 child: Transform.translate(
@@ -782,7 +841,7 @@ class _LoginScreenState extends State<LoginScreen>
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          // ROOF
+                          // Roof
                           Positioned(
                             top: -6,
                             left: -5,
@@ -796,7 +855,7 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
 
-                          // PG SIGN
+                          // PG sign
                           Positioned(
                             top: 9,
                             left: 18,
@@ -819,7 +878,7 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
 
-                          // WINDOWS
+                          // Windows
                           Positioned(
                             top: 30,
                             left: 10,
@@ -856,7 +915,7 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
 
-                          // ENTRANCE
+                          // Entrance
                           Positioned(
                             bottom: 0,
                             left: 28,
@@ -899,23 +958,29 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
               ),
 
-              // FLOATING BLUE SPARKLE
+              // Floating blue sparkle
               Positioned(
                 top: 8 + waveValue * 5,
                 right: 16,
                 child: Opacity(
                   opacity: 0.35 + waveValue * 0.65,
-                  child: _sparkle(size: 7, color: AppColors.primaryBlue),
+                  child: _sparkle(
+                    size: 7,
+                    color: AppColors.primaryBlue,
+                  ),
                 ),
               ),
 
-              // FLOATING ORANGE SPARKLE
+              // Floating orange sparkle
               Positioned(
                 top: 28 - waveValue * 4,
                 left: 18,
                 child: Opacity(
                   opacity: 0.3 + waveValue * 0.65,
-                  child: _sparkle(size: 5, color: AppColors.primaryOrange),
+                  child: _sparkle(
+                    size: 5,
+                    color: AppColors.primaryOrange,
+                  ),
                 ),
               ),
             ],
@@ -925,25 +990,37 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  // BACKGROUND CIRCLE
-  Widget _backgroundCircle({required double size, required Color color}) {
+  // Background circle
+  Widget _backgroundCircle({
+    required double size,
+    required Color color,
+  }) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+      ),
     );
   }
 
-  // SPARKLE
-  Widget _sparkle({required double size, required Color color}) {
+  // Sparkle
+  Widget _sparkle({
+    required double size,
+    required Color color,
+  }) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+      ),
     );
   }
 
-  // INPUT DECORATION WITH FLOATING LABEL
+  // Input decoration with floating label
   InputDecoration _inputDecoration({
     required String label,
     required IconData icon,
@@ -964,43 +1041,59 @@ class _LoginScreenState extends State<LoginScreen>
       ),
       prefixIcon: Padding(
         padding: const EdgeInsets.only(left: 14, right: 10),
-        child: Icon(icon, color: AppColors.primaryBlue, size: 21),
+        child: Icon(
+          icon,
+          color: AppColors.primaryBlue,
+          size: 21,
+        ),
       ),
-      prefixIconConstraints: const BoxConstraints(minWidth: 45, minHeight: 42),
+      prefixIconConstraints: const BoxConstraints(
+        minWidth: 45,
+        minHeight: 42,
+      ),
       suffixIcon: suffix,
       filled: true,
       fillColor: const Color(0xFFF3FAFF),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 14,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: AppColors.border.withOpacity(0.75)),
+        borderSide: BorderSide(
+          color: AppColors.border.withOpacity(0.75),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: AppColors.border.withOpacity(0.75)),
+        borderSide: BorderSide(
+          color: AppColors.border.withOpacity(0.75),
+        ),
       ),
       focusedBorder: const OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(15)),
-        borderSide: BorderSide(color: AppColors.primaryBlue, width: 1.5),
+        borderSide: BorderSide(
+          color: AppColors.primaryBlue,
+          width: 1.5,
+        ),
       ),
     );
   }
 }
 
-// ================================================================
-// ANIMATED WINDOW
-// ================================================================
-
+// Animated window
 class _AnimatedWindow extends StatelessWidget {
   final double progress;
   final double delay;
 
-  const _AnimatedWindow({required this.progress, required this.delay});
+  const _AnimatedWindow({
+    required this.progress,
+    required this.delay,
+  });
 
   @override
   Widget build(BuildContext context) {
     final adjustedProgress = (progress - delay).clamp(0.0, 1.0);
-
     final opacity = Curves.easeInOut.transform(adjustedProgress);
 
     return Transform.scale(

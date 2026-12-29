@@ -1,15 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   final List<String> categories;
-
-  // THE SELECTED PG ID.
   final int pgId;
-
-  // WHEN AN EXPENSE IS GIVEN, THE SCREEN OPENS IN EDIT MODE WITH ITS DETAILS.
   final Expense? initialExpense;
 
   const AddExpenseScreen({
@@ -24,22 +19,14 @@ class AddExpenseScreen extends StatefulWidget {
 }
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
-  // ============================================================
-  // CONTROLLERS
-  // ============================================================
-
+  // Controllers
   final TextEditingController _titleController = TextEditingController();
-
   final TextEditingController _amountController = TextEditingController();
-
   final TextEditingController _notesController = TextEditingController();
+  final TextEditingController _newCategoryController =
+  TextEditingController();
 
-  final TextEditingController _newCategoryController = TextEditingController();
-
-  // ============================================================
-  // VARIABLES
-  // ============================================================
-
+  // Variables
   late List<String> _categories;
 
   String _newCategory = '';
@@ -47,7 +34,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   DateTime _newExpenseDate = DateTime.now();
 
   bool _newExpensePaid = true;
-
   bool _isSaving = false;
 
   @override
@@ -60,13 +46,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       _newCategory = _categories.first;
     }
 
-    // EDIT MODE: FILL THE FORM WITH THE EXPENSE THAT IS BEING EDITED.
+    // Fill the form when editing an existing expense.
     final expense = widget.initialExpense;
 
     if (expense != null) {
       _titleController.text = expense.title;
 
-      _amountController.text = expense.amount == expense.amount.roundToDouble()
+      _amountController.text =
+      expense.amount == expense.amount.roundToDouble()
           ? expense.amount.toInt().toString()
           : expense.amount.toString();
 
@@ -77,9 +64,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       }
 
       _newCategory = expense.category;
-
       _newExpenseDate = expense.date;
-
       _newExpensePaid = expense.isPaid;
     }
   }
@@ -96,10 +81,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     super.dispose();
   }
 
-  // ============================================================
-  // FORMAT DATE
-  // ============================================================
-
+  // Format date
   String _formatDate(DateTime date) {
     const months = [
       'Jan',
@@ -119,10 +101,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  // ============================================================
-  // DATABASE CATEGORY MAPPING
-  // ============================================================
-
+  // Convert category into database category.
   String _getDatabaseCategory(String category) {
     switch (category) {
       case 'Food & Mess':
@@ -146,10 +125,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     }
   }
 
-  // ============================================================
-  // CATEGORY ICON
-  // ============================================================
-
+  // Get icon according to category.
   IconData _categoryIcon(String category) {
     switch (category) {
       case 'Food & Mess':
@@ -175,40 +151,51 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     }
   }
 
-  // ============================================================
-  // INPUT DECORATION
-  // ============================================================
-
+  // Input field decoration
   InputDecoration _inputDecoration({
     required String hint,
     required IconData icon,
   }) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: AppColors.primaryBlue, size: 21),
+      prefixIcon: Icon(
+        icon,
+        color: AppColors.primaryBlue,
+        size: 21,
+      ),
       filled: true,
       fillColor: const Color(0xFFF3FAFF),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
-      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 15,
+        vertical: 16,
+      ),
+      hintStyle: const TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 13,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+        borderSide: const BorderSide(
+          color: AppColors.primaryBlue,
+          width: 1.5,
+        ),
       ),
     );
   }
 
-  // ============================================================
-  // FIELD LABEL
-  // ============================================================
-
+  // Field label
   Widget _fieldLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -236,10 +223,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
   }
 
-  // ============================================================
-  // MESSAGE
-  // ============================================================
-
+  // Show message
   void _showMessage(String message) {
     if (!mounted) return;
 
@@ -254,10 +238,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       );
   }
 
-  // ============================================================
-  // CREATE NEW CATEGORY
-  // ============================================================
-
+  // Create new category
   void _createNewCategory(BuildContext dialogContext) {
     final category = _newCategoryController.text.trim();
 
@@ -287,10 +268,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     _showMessage('Category created successfully.');
   }
 
-  // ============================================================
-  // BUILD
-  // ============================================================
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -302,7 +279,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         scrolledUnderElevation: 0,
         toolbarHeight: 72,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
         ),
         flexibleSpace: Container(
           decoration: BoxDecoration(
@@ -364,7 +343,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(
+                    color: AppColors.border,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(0.05),
@@ -376,9 +357,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ==================================================
-                    // CARD HEADER
-                    // ==================================================
+                    // Card header
                     Row(
                       children: [
                         Container(
@@ -416,14 +395,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     ),
 
                     const SizedBox(height: 16),
-
                     const Divider(height: 1, color: AppColors.border),
-
                     const SizedBox(height: 22),
 
-                    // ==================================================
-                    // EXPENSE NAME
-                    // ==================================================
+                    // Expense name
                     _fieldLabel('Expense Name'),
 
                     TextField(
@@ -441,9 +416,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
                     const SizedBox(height: 20),
 
-                    // ==================================================
-                    // AMOUNT
-                    // ==================================================
+                    // Amount
                     _fieldLabel('Amount (₹)'),
 
                     TextField(
@@ -464,9 +437,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
                     const SizedBox(height: 20),
 
-                    // ==================================================
-                    // CATEGORY
-                    // ==================================================
+                    // Category
                     _fieldLabel('Category'),
 
                     Row(
@@ -474,7 +445,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: _newCategory.isNotEmpty ? _newCategory : null,
+                            value: _newCategory.isNotEmpty
+                                ? _newCategory
+                                : null,
                             isExpanded: true,
                             menuMaxHeight: 300,
                             borderRadius: BorderRadius.circular(16),
@@ -557,8 +530,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                           decoration: BoxDecoration(
                                             color: AppColors.primaryBlue
                                                 .withOpacity(0.10),
-                                            borderRadius:
-                                            BorderRadius.circular(12),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                           child: const Icon(
                                             Icons.category_rounded,
@@ -644,9 +618,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
                     const SizedBox(height: 20),
 
-                    // ==================================================
-                    // EXPENSE DATE
-                    // ==================================================
+                    // Expense date
                     _fieldLabel('Expense Date'),
 
                     InkWell(
@@ -673,7 +645,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xFFF3FAFF),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(
+                            color: AppColors.border,
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -682,9 +656,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                               color: AppColors.primaryBlue,
                               size: 21,
                             ),
-
                             const SizedBox(width: 12),
-
                             Expanded(
                               child: Text(
                                 _formatDate(_newExpenseDate),
@@ -695,7 +667,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                 ),
                               ),
                             ),
-
                             const Icon(
                               Icons.keyboard_arrow_down_rounded,
                               color: AppColors.textSecondary,
@@ -707,9 +678,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
                     const SizedBox(height: 20),
 
-                    // ==================================================
-                    // NOTES
-                    // ==================================================
+                    // Notes
                     _fieldLabel('Notes (Optional)'),
 
                     TextField(
@@ -727,9 +696,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
                     const SizedBox(height: 22),
 
-                    // ==================================================
-                    // PAYMENT STATUS
-                    // ==================================================
+                    // Payment status
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -805,9 +772,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
               const SizedBox(height: 26),
 
-              // ==================================================
-              // SAVE EXPENSE
-              // ==================================================
+              // Save expense button
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
@@ -856,15 +821,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
   }
 
-  // ============================================================
-  // SAVE / UPDATE EXPENSE
-  // ============================================================
-
+  // Save or update expense
   Future<void> _saveExpense() async {
     if (_isSaving) return;
 
     final title = _titleController.text.trim();
-
     final amount = double.tryParse(_amountController.text.trim());
 
     if (title.isEmpty) {
@@ -893,7 +854,6 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         '${_newExpenseDate.day.toString().padLeft(2, '0')}';
 
     final databaseCategory = _getDatabaseCategory(_newCategory);
-
     final description = _notesController.text.trim();
 
     setState(() {
@@ -981,10 +941,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 }
 
-// ================================================================
-// EXPENSE MODEL
-// ================================================================
-
+// Expense model
 class Expense {
   final int? expenseId;
   final String title;
@@ -1007,10 +964,7 @@ class Expense {
   });
 }
 
-// ================================================================
-// ADD EXPENSE RESULT
-// ================================================================
-
+// Result returned after adding or updating an expense.
 class AddExpenseResult {
   final Expense expense;
   final List<String> categories;

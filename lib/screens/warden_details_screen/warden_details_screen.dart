@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -241,8 +240,7 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
   List<MapEntry<String, String>> _documents() {
     final List<MapEntry<String, String>> list = [];
 
-    final String path =
-    '${_warden['documentPath'] ?? ''}'.trim();
+    final String path = '${_warden['documentPath'] ?? ''}'.trim();
 
     if (path.isNotEmpty) {
       final String documentName =
@@ -452,8 +450,7 @@ class _WardenDetailsScreenState extends State<WardenDetailsScreen> {
 
     if (!mounted || result == null) return;
 
-    final Map<String, dynamic> updates =
-    Map<String, dynamic>.from(result);
+    final Map<String, dynamic> updates = Map<String, dynamic>.from(result);
 
     if (updates.containsKey('salary')) {
       final double? salary =
@@ -1396,17 +1393,15 @@ class _EditSheetState extends State<_EditSheet> {
     final DateTime now = DateTime.now();
     final bool isDob = field.type == _FieldType.dateOfBirth;
 
-    final DateTime firstDate =
-    isDob ? DateTime(1940) : DateTime(2000);
+    final DateTime firstDate = isDob ? DateTime(1940) : DateTime(2000);
 
     final DateTime lastDate =
     isDob ? now : DateTime(now.year + 1, 12, 31);
 
-    DateTime initial =
-        _parseDate(_controllers[field.key]!.text) ??
-            (isDob
-                ? DateTime(now.year - 30, now.month, now.day)
-                : now);
+    DateTime initial = _parseDate(_controllers[field.key]!.text) ??
+        (isDob
+            ? DateTime(now.year - 30, now.month, now.day)
+            : now);
 
     if (initial.isBefore(firstDate)) initial = firstDate;
     if (initial.isAfter(lastDate)) initial = lastDate;
@@ -1492,8 +1487,9 @@ class _EditSheetState extends State<_EditSheet> {
   // FLOOR HELPERS
   // ----------------------------------------------------------
 
-  List<String> get _orderedSelectedFloors =>
-      _allFloors.where((floor) => _selectedFloors.contains(floor)).toList();
+  List<String> get _orderedSelectedFloors => _allFloors
+      .where((floor) => _selectedFloors.contains(floor))
+      .toList();
 
   bool get _allFloorsSelected =>
       _allFloors.isNotEmpty &&
@@ -1629,8 +1625,7 @@ class _EditSheetState extends State<_EditSheet> {
   }
 
   Widget _buildGenderField(_EditField f) {
-    final String current =
-    _controllers[f.key]!.text.trim().toLowerCase();
+    final String current = _controllers[f.key]!.text.trim().toLowerCase();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1769,8 +1764,7 @@ class _EditSheetState extends State<_EditSheet> {
                       children: [
                         CheckboxListTile(
                           dense: true,
-                          controlAffinity:
-                          ListTileControlAffinity.leading,
+                          controlAffinity: ListTileControlAffinity.leading,
                           activeColor: AppColors.primaryBlue,
                           value: _allFloorsSelected,
                           title: const Text(
@@ -1927,8 +1921,7 @@ class _EditSheetState extends State<_EditSheet> {
                         final DateTime? date = _parseDate(value);
 
                         if (date != null) {
-                          value =
-                          '${date.year}-'
+                          value = '${date.year}-'
                               '${date.month.toString().padLeft(2, '0')}-'
                               '${date.day.toString().padLeft(2, '0')}';
                         }

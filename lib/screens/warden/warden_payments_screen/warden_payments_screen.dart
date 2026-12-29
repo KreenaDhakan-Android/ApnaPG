@@ -148,7 +148,10 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
   }
 
   // SHOW THE RESIDENT ONLY FROM THE MONTH THEY JOINED
-  bool _isResidentInMonth(Map<String, dynamic> resident, String monthKey) {
+  bool _isResidentInMonth(
+      Map<String, dynamic> resident,
+      String monthKey,
+      ) {
     String? joinedMonth = _joinedMonth(resident);
 
     // NO JOINING DATE SAVED: START FROM THE MONTH THE RESIDENT IS FIRST SEEN.
@@ -401,7 +404,8 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
             ? resident['name'].toString()[0].toUpperCase()
             : '?',
       };
-    }).toList();
+    })
+        .toList();
   }
 
   // PAYMENT REQUESTS SENT BY RESIDENTS THAT WAIT FOR OWNER REVIEW
@@ -451,7 +455,6 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
 
     return 0;
   }
-
 
   // ------------------------------------------------------------
   // PAYMENT BACKEND INTEGRATION
@@ -556,9 +559,11 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
             ? ''
             : method
             .split(RegExp(r'[_\s]+'))
-            .map((part) => part.isEmpty
-            ? part
-            : '${part[0].toUpperCase()}${part.substring(1)}')
+            .map(
+              (part) => part.isEmpty
+              ? part
+              : '${part[0].toUpperCase()}${part.substring(1)}',
+        )
             .join(' ');
     }
   }
@@ -580,8 +585,11 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
 
     for (final Map<String, dynamic> resident
     in ResidentDataService.residents) {
-      if (_toInt(resident['residentId'] ?? resident['resident_id'] ??
-          resident['id']) ==
+      if (_toInt(
+        resident['residentId'] ??
+            resident['resident_id'] ??
+            resident['id'],
+      ) ==
           id) {
         return resident;
       }
@@ -601,8 +609,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
       final int? pgId = _toInt(pg['id'] ?? pg['pg_id']);
       if (pgId == null || pgId <= 0) continue;
 
-      final String pgName =
-      (pg['pg_name'] ?? pg['name'] ?? '').toString();
+      final String pgName = (pg['pg_name'] ?? pg['name'] ?? '').toString();
 
       final response = await ApiService.getAllResidents(pgId: pgId);
 
@@ -611,8 +618,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
       for (final dynamic item in _responseList(response, 'residents')) {
         if (item is! Map) continue;
 
-        final Map<String, dynamic> resident =
-        Map<String, dynamic>.from(item);
+        final Map<String, dynamic> resident = Map<String, dynamic>.from(item);
 
         fetchedResidents.add({
           ...resident,
@@ -662,8 +668,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
         final String month = (entry['month'] ?? '').toString();
         if (month.isEmpty) continue;
 
-        rentByMonth[month] =
-            _readAmount(rentByMonth, [month]) + amount;
+        rentByMonth[month] = _readAmount(rentByMonth, [month]) + amount;
       } else if (type == 'Deposit') {
         depositPaid += amount;
       }
@@ -770,8 +775,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
             'method': _paymentMethodFromDatabase(
               payment['payment_method'] ?? payment['method'],
             ),
-            'transactionReference':
-            (payment['reference_number'] ??
+            'transactionReference': (payment['reference_number'] ??
                 payment['transactionReference'] ??
                 '')
                 .toString(),
@@ -1203,8 +1207,10 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
               ),
               if (isDone)
                 Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE7F7EF),
                     borderRadius: BorderRadius.circular(10),
@@ -1406,6 +1412,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
         : status == 'reversed'
         ? 'Reversed'
         : status;
+
     final Color statusColor = status == 'confirmed' || status == 'paid'
         ? Colors.green
         : status == 'pending'
@@ -1476,6 +1483,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
       ),
     );
   }
+
   // SHOW RESIDENT PAYMENT DETAILS WHEN THE CARD IS TAPPED
   Future<void> _showPaymentDetails(Map<String, dynamic> residentData) async {
     final Map<String, dynamic>? resident = _getResident(residentData);
@@ -1531,8 +1539,10 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
             return Dialog(
               backgroundColor: AppColors.white,
               clipBehavior: Clip.antiAlias,
-              insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
@@ -1681,8 +1691,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
                                   border: Border.all(color: AppColors.border),
                                 ),
                                 child: Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     _fieldLabel('Payments this month'),
                                     ...monthEntries.reversed.map(
@@ -2071,8 +2080,7 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
     final int amount = (resident['amount'] as num?)?.toInt() ?? 0;
     final String status = (resident['status'] ?? 'Unpaid').toString();
     final String date = (resident['date'] ?? '').toString();
-    final String initial =
-    (resident['initial'] ??
+    final String initial = (resident['initial'] ??
         (name.isNotEmpty ? name[0].toUpperCase() : '?'))
         .toString();
 
@@ -2370,9 +2378,11 @@ class _WardenPaymentsScreenState extends State<WardenPaymentsScreen> {
 
     if (_searchQuery.isNotEmpty) {
       final String query = _searchQuery.toLowerCase();
+
       list = list.where((resident) {
         final String name = (resident['name'] ?? '').toString().toLowerCase();
         final String room = (resident['room'] ?? '').toString().toLowerCase();
+
         return name.contains(query) || room.contains(query);
       }).toList();
     }

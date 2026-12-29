@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
@@ -12,8 +11,7 @@ class VisitorDetailsScreen extends StatefulWidget {
   });
 
   @override
-  State<VisitorDetailsScreen> createState() =>
-      _VisitorDetailsScreenState();
+  State<VisitorDetailsScreen> createState() => _VisitorDetailsScreenState();
 }
 
 class _VisitorDetailsScreenState extends State<VisitorDetailsScreen> {
@@ -87,20 +85,17 @@ class _VisitorDetailsScreenState extends State<VisitorDetailsScreen> {
       final residentName =
       (visitor['resident_name'] ?? '').toString().toLowerCase();
 
-      final phone =
-      (visitor['phone'] ?? '').toString().toLowerCase();
+      final phone = (visitor['phone'] ?? '').toString().toLowerCase();
 
-      final matchesSearch =
-          visitorName.contains(searchQuery) ||
-              residentName.contains(searchQuery) ||
-              phone.contains(searchQuery);
+      final matchesSearch = visitorName.contains(searchQuery) ||
+          residentName.contains(searchQuery) ||
+          phone.contains(searchQuery);
 
       final isInside = visitor['check_out_time'] == null;
 
-      final matchesFilter =
-          selectedFilter == 'All' ||
-              (selectedFilter == 'Inside' && isInside) ||
-              (selectedFilter == 'Checked Out' && !isInside);
+      final matchesFilter = selectedFilter == 'All' ||
+          (selectedFilter == 'Inside' && isInside) ||
+          (selectedFilter == 'Checked Out' && !isInside);
 
       return matchesSearch && matchesFilter;
     }).toList();
@@ -202,7 +197,6 @@ class _VisitorDetailsScreenState extends State<VisitorDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           // Visitor name and status
           Row(
             children: [
@@ -437,7 +431,6 @@ class _VisitorDetailsScreenState extends State<VisitorDetailsScreen> {
           ),
         ],
       ),
-
       body: isLoading
           ? const Center(
         child: CircularProgressIndicator(
@@ -478,7 +471,6 @@ class _VisitorDetailsScreenState extends State<VisitorDetailsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-
             // Summary
             Row(
               children: [
@@ -546,33 +538,33 @@ class _VisitorDetailsScreenState extends State<VisitorDetailsScreen> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: ['All', 'Inside', 'Checked Out']
-                    .map((filter) {
-                  final isSelected =
-                      selectedFilter == filter;
+                children: ['All', 'Inside', 'Checked Out'].map(
+                      (filter) {
+                    final isSelected = selectedFilter == filter;
 
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(filter),
-                      selected: isSelected,
-                      selectedColor:
-                      AppColors.primaryBlue.withOpacity(0.15),
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? AppColors.primaryBlue
-                            : AppColors.textSecondary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter),
+                        selected: isSelected,
+                        selectedColor: AppColors.primaryBlue
+                            .withOpacity(0.15),
+                        labelStyle: TextStyle(
+                          color: isSelected
+                              ? AppColors.primaryBlue
+                              : AppColors.textSecondary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                        onSelected: (_) {
+                          setState(() {
+                            selectedFilter = filter;
+                          });
+                        },
                       ),
-                      onSelected: (_) {
-                        setState(() {
-                          selectedFilter = filter;
-                        });
-                      },
-                    ),
-                  );
-                }).toList(),
+                    );
+                  },
+                ).toList(),
               ),
             ),
 

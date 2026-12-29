@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,13 +11,13 @@ class ResidentComplaintScreen extends StatefulWidget {
     super.key,
     required this.pgId,
   });
+
   @override
   State<ResidentComplaintScreen> createState() =>
       _ResidentComplaintScreenState();
 }
 
-class _ResidentComplaintScreenState
-    extends State<ResidentComplaintScreen> {
+class _ResidentComplaintScreenState extends State<ResidentComplaintScreen> {
   static const Color primaryBlue = Color(0xFF06498E);
   static const Color darkBlue = Color(0xFF043F84);
   static const Color backgroundColor = Color(0xFFF5F9FF);
@@ -177,8 +176,7 @@ class _ResidentComplaintScreenState
 
       if (!mounted || images.isEmpty) return;
 
-      final List<XFile> imagesToAdd =
-      images.take(remainingSlots).toList();
+      final List<XFile> imagesToAdd = images.take(remainingSlots).toList();
 
       setState(() {
         _selectedImages.addAll(imagesToAdd);
@@ -296,9 +294,7 @@ class _ResidentComplaintScreenState
         description: _descriptionController.text.trim(),
         category: category,
         priority: _selectedPriority.toLowerCase(),
-        imagePaths: _selectedImages
-            .map((image) => image.path)
-            .toList(),
+        imagePaths: _selectedImages.map((image) => image.path).toList(),
       );
 
       if (!mounted) return;
@@ -970,8 +966,7 @@ class _ResidentComplaintScreenState
         onPressed: _isSubmitting ? null : _submitComplaint,
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryBlue,
-          disabledBackgroundColor:
-          primaryBlue.withValues(alpha: 0.6),
+          disabledBackgroundColor: primaryBlue.withValues(alpha: 0.6),
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(

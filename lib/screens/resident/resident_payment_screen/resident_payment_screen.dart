@@ -242,8 +242,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
             'type': displayType,
             'amount': payment['amount'] ?? 0,
             'method': displayMethod,
-            'transactionReference':
-            payment['reference_number'] ?? '',
+            'transactionReference': payment['reference_number'] ?? '',
             'date': formattedDate,
             'month': payment['billing_month'] ?? '',
             'status': displayStatus,
@@ -553,9 +552,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
         final int? third = int.tryParse(parts[2].trim());
 
         if (first != null && second != null && third != null) {
-          final int year =
-          parts[0].trim().length == 4 ? first : third;
-
+          final int year = parts[0].trim().length == 4 ? first : third;
           final int month = second;
 
           if (month >= 1 && month <= 12) {
@@ -1297,14 +1294,11 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
   }
 
   Widget _buildPayButton(Map<String, dynamic> resident) {
-    final int rentPayable =
-    _payable(resident, 'Rent', _selectedMonth);
-
+    final int rentPayable = _payable(resident, 'Rent', _selectedMonth);
     final int depositPayable =
     _payable(resident, 'Deposit', _selectedMonth);
 
-    final bool canPay =
-        rentPayable > 0 || depositPayable > 0;
+    final bool canPay = rentPayable > 0 || depositPayable > 0;
 
     final bool hasPending = _readHistory(resident).any(
           (entry) => entry['status'] == 'pending',
@@ -1645,11 +1639,8 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
       Map<String, dynamic> entry,
       ) {
     final String type = (entry['type'] ?? 'Rent').toString();
-    final String status =
-    (entry['status'] ?? 'confirmed').toString();
-
-    final String reason =
-    (entry['rejectReason'] ?? '').toString();
+    final String status = (entry['status'] ?? 'confirmed').toString();
+    final String reason = (entry['rejectReason'] ?? '').toString();
 
     return _buildPaymentItem(
       title: type == 'Rent'
@@ -2185,9 +2176,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
 
     final String paymentMonth = _selectedMonth;
 
-    final int rentPayable =
-    _payable(resident, 'Rent', paymentMonth);
-
+    final int rentPayable = _payable(resident, 'Rent', paymentMonth);
     final int depositPayable =
     _payable(resident, 'Deposit', paymentMonth);
 
@@ -2267,8 +2256,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                           children: [
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
                                     "I've Paid",
@@ -2313,8 +2301,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _buildOwnerPayDetails(
                                 dialogContext,
@@ -2371,8 +2358,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                       margin: const EdgeInsets.only(
                                         bottom: 8,
                                       ),
-                                      padding:
-                                      const EdgeInsets.symmetric(
+                                      padding: const EdgeInsets.symmetric(
                                         horizontal: 10,
                                         vertical: 4,
                                       ),
@@ -2502,8 +2488,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                     border: Border.all(
                                       color: borderColor,
                                     ),
-                                    borderRadius:
-                                    BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Row(
                                     children: [
@@ -2532,8 +2517,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                   padding: const EdgeInsets.all(11),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFEEEE),
-                                    borderRadius:
-                                    BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: Colors.red.withValues(
                                         alpha: 0.25,
@@ -2577,8 +2561,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                     vertical: 14,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                    BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                                 child: const Text(
@@ -2601,13 +2584,11 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                     vertical: 14,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                    BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                                 onPressed: () {
-                                  final int? enteredAmount =
-                                  int.tryParse(
+                                  final int? enteredAmount = int.tryParse(
                                     amountController.text
                                         .replaceAll(',', '')
                                         .trim(),
@@ -2634,8 +2615,7 @@ class _ResidentPaymentScreenState extends State<ResidentPaymentScreen> {
                                   referenceController.text.trim();
 
                                   if ((selectedMethod == 'UPI' ||
-                                      selectedMethod ==
-                                          'Bank Transfer') &&
+                                      selectedMethod == 'Bank Transfer') &&
                                       reference.isEmpty) {
                                     setDialogState(() {
                                       errorMessage =

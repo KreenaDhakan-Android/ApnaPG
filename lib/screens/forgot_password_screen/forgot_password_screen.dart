@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -8,8 +8,7 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() =>
-      _ForgotPasswordScreenState();
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
@@ -52,19 +51,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
+  // SHOW MESSAGE
+
   void showMessage(String message, {bool isError = true}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-        isError ? Colors.red.shade600 : Colors.green.shade600,
+        backgroundColor: isError
+            ? Colors.red.shade600
+            : Colors.green.shade600,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 1),
       ),
     );
   }
 
-  // STEP 1: Send OTP
+  // STEP 1: SEND OTP
+
   Future<void> sendOtp() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -89,7 +92,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      showMessage(e.toString().replaceFirst('Exception: ', ''));
+
+      showMessage(
+        e.toString().replaceFirst('Exception: ', ''),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -99,7 +105,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
-  // STEP 2: Verify OTP
+  // STEP 2: VERIFY OTP
+
   Future<void> verifyOtp() async {
     if (otpController.text.trim().length != 4) {
       showMessage('Please enter a valid 4-digit OTP.');
@@ -130,7 +137,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      showMessage(e.toString().replaceFirst('Exception: ', ''));
+
+      showMessage(
+        e.toString().replaceFirst('Exception: ', ''),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -140,7 +150,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
-  // STEP 3: Reset Password
+  // STEP 3: RESET PASSWORD
+
   Future<void> resetPassword() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -165,7 +176,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      showMessage(e.toString().replaceFirst('Exception: ', ''));
+
+      showMessage(
+        e.toString().replaceFirst('Exception: ', ''),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -175,7 +189,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
-  // Resend OTP
+  // RESEND OTP
+
   Future<void> resendOtp() async {
     otpController.clear();
 
@@ -188,14 +203,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     await sendOtp();
   }
 
-  // Update combined OTP value
+  // UPDATE COMBINED OTP VALUE
+
   void updateOtp() {
     otpController.text = otpDigitControllers
         .map((controller) => controller.text)
         .join();
   }
 
-  // Four separate OTP boxes
+  // BUILD FOUR SEPARATE OTP BOXES
+
   Widget buildOtpFields() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -255,15 +272,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
                 if (value.isNotEmpty) {
                   if (index < 3) {
-                    FocusScope.of(context)
-                        .requestFocus(otpFocusNodes[index + 1]);
+                    FocusScope.of(context).requestFocus(
+                      otpFocusNodes[index + 1],
+                    );
                   } else {
                     otpFocusNodes[index].unfocus();
                   }
                 } else {
                   if (index > 0) {
-                    FocusScope.of(context)
-                        .requestFocus(otpFocusNodes[index - 1]);
+                    FocusScope.of(context).requestFocus(
+                      otpFocusNodes[index - 1],
+                    );
                   }
                 }
 
@@ -275,6 +294,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       }),
     );
   }
+
+  // BUILD STEP INDICATOR
 
   Widget buildStepIndicator() {
     final steps = ['Email', 'Verify OTP', 'New Password'];
@@ -353,6 +374,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
+  // REUSABLE TEXT FIELD
+
   Widget buildTextField({
     required String label,
     required String hint,
@@ -429,6 +452,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
+  // REUSABLE BUTTON
+
   Widget buildButton({
     required String title,
     required VoidCallback onPressed,
@@ -495,6 +520,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ),
     );
   }
+
+  // BUILD CURRENT STEP
 
   Widget buildCurrentStep() {
     if (currentStep == 0) {
@@ -651,12 +678,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
+  // GET DESCRIPTION FOR CURRENT STEP
+
   String get stepDescription {
     switch (currentStep) {
       case 0:
         return 'Enter the email address associated with your ApnaPG account and we will send you an OTP.';
+
       case 1:
         return 'Enter the 4-digit OTP sent to ${emailController.text.trim()} to verify your email address.';
+
       default:
         return 'Create a strong new password for your ApnaPG account.';
     }

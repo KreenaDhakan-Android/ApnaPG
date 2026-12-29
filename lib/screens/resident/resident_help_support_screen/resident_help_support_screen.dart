@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ResidentHelpSupportScreen extends StatefulWidget {
@@ -9,7 +8,8 @@ class ResidentHelpSupportScreen extends StatefulWidget {
       _ResidentHelpSupportScreenState();
 }
 
-class _ResidentHelpSupportScreenState extends State<ResidentHelpSupportScreen> {
+class _ResidentHelpSupportScreenState
+    extends State<ResidentHelpSupportScreen> {
   static const Color primaryBlue = Color(0xFF06498E);
   static const Color darkBlue = Color(0xFF043F84);
   static const Color backgroundColor = Color(0xFFF5F9FF);
@@ -73,7 +73,11 @@ class _ResidentHelpSupportScreenState extends State<ResidentHelpSupportScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFF5F9FF), Color(0xFFF8FAFC), Color(0xFFEAF3FF)],
+            colors: [
+              Color(0xFFF5F9FF),
+              Color(0xFFF8FAFC),
+              Color(0xFFEAF3FF),
+            ],
           ),
         ),
         child: SafeArea(

@@ -1,6 +1,5 @@
-
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -96,11 +95,8 @@ class _WardenScreenState extends State<WardenScreen> {
           }
         }
 
-        String shiftStart =
-        (warden['shift_start'] ?? '').toString();
-
-        String shiftEnd =
-        (warden['shift_end'] ?? '').toString();
+        String shiftStart = (warden['shift_start'] ?? '').toString();
+        String shiftEnd = (warden['shift_end'] ?? '').toString();
 
         if (shiftStart.length >= 5) {
           shiftStart = shiftStart.substring(0, 5);
@@ -277,8 +273,7 @@ class _WardenScreenState extends State<WardenScreen> {
   Future<bool> _confirmAndDeleteWarden(
       Map<String, dynamic> warden,
       ) async {
-    final String name =
-    (warden['name'] ?? 'this warden').toString();
+    final String name = (warden['name'] ?? 'this warden').toString();
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -513,16 +508,13 @@ class _WardenScreenState extends State<WardenScreen> {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 16),
-
                         if (username.isNotEmpty)
                           _credentialItem(
                             title: 'USERNAME / EMAIL',
                             value: username,
                             icon: Icons.person_outline_rounded,
                           ),
-
                         if (temporaryPassword.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           _credentialItem(
@@ -531,7 +523,6 @@ class _WardenScreenState extends State<WardenScreen> {
                             icon: Icons.key_rounded,
                           ),
                         ],
-
                         if (username.isEmpty ||
                             temporaryPassword.isEmpty)
                           const Padding(
@@ -545,7 +536,6 @@ class _WardenScreenState extends State<WardenScreen> {
                               ),
                             ),
                           ),
-
                         const SizedBox(height: 16),
 
                         // SECURITY NOTE
@@ -583,7 +573,6 @@ class _WardenScreenState extends State<WardenScreen> {
                             ],
                           ),
                         ),
-
                         const SizedBox(height: 20),
 
                         // DONE BUTTON
@@ -761,7 +750,9 @@ class _WardenScreenState extends State<WardenScreen> {
         decoration: BoxDecoration(
           color: AppColors.textWhite.withOpacity(0.14),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.textWhite.withOpacity(0.22)),
+          border: Border.all(
+            color: AppColors.textWhite.withOpacity(0.22),
+          ),
         ),
         child: Column(
           children: [
@@ -772,7 +763,11 @@ class _WardenScreenState extends State<WardenScreen> {
                 color: AppColors.textWhite.withOpacity(0.20),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: AppColors.textWhite, size: 20),
+              child: Icon(
+                icon,
+                color: AppColors.textWhite,
+                size: 20,
+              ),
             ),
             const SizedBox(height: 7),
             Text(
@@ -1092,7 +1087,11 @@ class _WardenScreenState extends State<WardenScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 16, color: AppColors.primaryBlue),
+        Icon(
+          icon,
+          size: 16,
+          color: AppColors.primaryBlue,
+        ),
         const SizedBox(width: 5),
         Flexible(
           child: Column(
@@ -1333,4 +1332,3 @@ class _WardenScreenState extends State<WardenScreen> {
     );
   }
 }
-

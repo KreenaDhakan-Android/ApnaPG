@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/constants/app_colors.dart';
@@ -9,8 +8,7 @@ class WardenVisitorScreen extends StatefulWidget {
   const WardenVisitorScreen({super.key});
 
   @override
-  State<WardenVisitorScreen> createState() =>
-      _WardenVisitorScreenState();
+  State<WardenVisitorScreen> createState() => _WardenVisitorScreenState();
 }
 
 class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
@@ -31,21 +29,16 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
   String? _errorMessage;
 
   List<PGVisitor> get _activeVisitors {
-    return _visitors
-        .where((visitor) => visitor.isInside)
-        .toList();
+    return _visitors.where((visitor) => visitor.isInside).toList();
   }
 
   List<PGVisitor> get _visitorHistory {
-    return _visitors
-        .where((visitor) => !visitor.isInside)
-        .toList();
+    return _visitors.where((visitor) => !visitor.isInside).toList();
   }
 
   List<PGVisitor> get _displayedVisitors {
-    List<PGVisitor> result = _selectedTab == 'Active'
-        ? _activeVisitors
-        : _visitorHistory;
+    List<PGVisitor> result =
+    _selectedTab == 'Active' ? _activeVisitors : _visitorHistory;
 
     final query = _searchController.text.toLowerCase().trim();
 
@@ -84,8 +77,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
     });
 
     try {
-      final dashboardResponse =
-      await ApiService.getWardenDashboard();
+      final dashboardResponse = await ApiService.getWardenDashboard();
 
       if (dashboardResponse['success'] != true) {
         throw Exception(
@@ -94,8 +86,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         );
       }
 
-      final dashboardData =
-      Map<String, dynamic>.from(
+      final dashboardData = Map<String, dynamic>.from(
         dashboardResponse['data'] ?? {},
       );
 
@@ -123,15 +114,13 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
 
       if (residentResponse['success'] != true) {
         throw Exception(
-          residentResponse['message'] ??
-              'Failed to load residents',
+          residentResponse['message'] ?? 'Failed to load residents',
         );
       }
 
       if (visitorResponse['success'] != true) {
         throw Exception(
-          visitorResponse['message'] ??
-              'Failed to load visitors',
+          visitorResponse['message'] ?? 'Failed to load visitors',
         );
       }
 
@@ -189,7 +178,6 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
 
   // HEADER
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -200,7 +188,6 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         child: Column(
           children: [
             _buildHeader(),
-
             Expanded(
               child: _isLoading
                   ? const Center(
@@ -218,8 +205,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                   const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(18),
                   child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildSummary(),
                       const SizedBox(height: 22),
@@ -280,7 +266,6 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
       ),
     );
   }
-
 
   Widget _buildHeader() {
     return Container(
@@ -487,8 +472,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding:
-        const EdgeInsets.symmetric(vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
           borderSide: const BorderSide(
@@ -808,8 +792,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
 
     if (_residents.isNotEmpty) {
       selectedResidentId = int.tryParse(
-        (_residents.first['id'] ??
-            _residents.first['resident_id'])
+        (_residents.first['id'] ?? _residents.first['resident_id'])
             .toString(),
       );
     }
@@ -822,14 +805,12 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             return Container(
-              height:
-              MediaQuery.of(context).size.height * 0.78,
+              height: MediaQuery.of(context).size.height * 0.78,
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
                 top: 22,
-                bottom:
-                MediaQuery.of(context).viewInsets.bottom + 20,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
               ),
               decoration: const BoxDecoration(
                 color: Colors.white,
@@ -864,8 +845,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                     _fieldLabel('Visitor Name'),
                     TextField(
                       controller: nameController,
-                      textCapitalization:
-                      TextCapitalization.words,
+                      textCapitalization: TextCapitalization.words,
                       decoration: _inputDecoration(
                         'Enter visitor name',
                         Icons.person_outline,
@@ -910,8 +890,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                         ),
                         items: _residents.map((resident) {
                           final residentId = int.tryParse(
-                            (resident['id'] ??
-                                resident['resident_id'])
+                            (resident['id'] ?? resident['resident_id'])
                                 .toString(),
                           );
 
@@ -948,23 +927,19 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton.icon(
-                        onPressed:
-                        _residents.isEmpty || _isSaving
+                        onPressed: _residents.isEmpty || _isSaving
                             ? null
                             : () async {
-                          final name =
-                          nameController.text.trim();
+                          final name = nameController.text.trim();
 
-                          final phone =
-                          phoneController.text.trim();
+                          final phone = phoneController.text.trim();
 
                           if (name.isEmpty ||
                               phone.length != 10 ||
                               !RegExp(r'^[0-9]{10}$')
                                   .hasMatch(phone) ||
                               selectedResidentId == null) {
-                            ScaffoldMessenger.of(
-                                sheetContext)
+                            ScaffoldMessenger.of(sheetContext)
                                 .showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -981,8 +956,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
 
                           final response =
                           await ApiService.addVisitor(
-                            residentId:
-                            selectedResidentId!,
+                            residentId: selectedResidentId!,
                             visitorName: name,
                             phone: phone,
                           );
@@ -1013,8 +987,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                               _isSaving = false;
                             });
 
-                            ScaffoldMessenger.of(
-                                sheetContext)
+                            ScaffoldMessenger.of(sheetContext)
                                 .showSnackBar(
                               SnackBar(
                                 content: Text(
@@ -1043,8 +1016,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor:
-                          Colors.grey.shade300,
+                          disabledBackgroundColor: Colors.grey.shade300,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -1090,8 +1062,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
               onPressed: _isCheckingOut
                   ? null
                   : () async {
-                final visitorId =
-                int.tryParse(visitor.id);
+                final visitorId = int.tryParse(visitor.id);
 
                 if (visitorId == null) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -1132,8 +1103,7 @@ class _WardenVisitorScreenState extends State<WardenVisitorScreen> {
                     ),
                   );
                 } else {
-                  ScaffoldMessenger.of(dialogContext)
-                      .showSnackBar(
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
                     SnackBar(
                       content: Text(
                         response['message'] ??

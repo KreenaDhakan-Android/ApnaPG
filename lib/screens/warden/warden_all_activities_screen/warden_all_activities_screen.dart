@@ -66,7 +66,6 @@ class WardenAllActivitiesScreen extends StatelessWidget {
             child: Column(
               children: [
                 _buildHeader(context),
-
                 Expanded(
                   child: activities.isEmpty
                       ? _buildEmptyState()
@@ -79,9 +78,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                     ),
                     children: [
                       _buildSummary(),
-
                       const SizedBox(height: 24),
-
                       const Text(
                         'Activity History',
                         style: TextStyle(
@@ -90,9 +87,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-
                       const SizedBox(height: 5),
-
                       const Text(
                         'Stay updated with everything happening in your PG.',
                         style: TextStyle(
@@ -100,9 +95,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                           fontSize: 12,
                         ),
                       ),
-
                       const SizedBox(height: 17),
-
                       _buildActivityList(),
                     ],
                   ),
@@ -152,9 +145,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
               ),
             ),
           ),
-
           const SizedBox(width: 13),
-
           const Expanded(
             child: Padding(
               padding: EdgeInsets.only(top: 33.0),
@@ -181,7 +172,6 @@ class WardenAllActivitiesScreen extends StatelessWidget {
               ),
             ),
           ),
-
           Container(
             height: 42,
             width: 42,
@@ -233,9 +223,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
               size: 24,
             ),
           ),
-
           const SizedBox(width: 13),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,7 +248,6 @@ class WardenAllActivitiesScreen extends StatelessWidget {
               ],
             ),
           ),
-
           const Icon(
             Icons.trending_up_rounded,
             color: Colors.green,
@@ -324,9 +311,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                     size: 22,
                   ),
                 ),
-
                 const SizedBox(width: 12),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -339,9 +324,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-
                       const SizedBox(height: 5),
-
                       Text(
                         activity['subtitle'] as String,
                         style: const TextStyle(
@@ -349,9 +332,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                           fontSize: 11,
                         ),
                       ),
-
                       const SizedBox(height: 7),
-
                       Text(
                         activity['date'] as String,
                         style: const TextStyle(
@@ -363,9 +344,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const SizedBox(width: 5),
-
                 Text(
                   activity['time'] as String,
                   style: const TextStyle(
@@ -403,9 +382,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                 size: 35,
               ),
             ),
-
             const SizedBox(height: 17),
-
             const Text(
               'No Activities Yet',
               style: TextStyle(
@@ -414,9 +391,7 @@ class WardenAllActivitiesScreen extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
-
             const SizedBox(height: 7),
-
             const Text(
               'Your PG activities will appear here.',
               textAlign: TextAlign.center,

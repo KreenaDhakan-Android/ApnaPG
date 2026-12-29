@@ -119,14 +119,17 @@ class _WardenRoomsScreenState extends State<WardenRoomsScreen> {
     final rooms = _filteredRooms;
 
     final totalRooms = _rooms.length;
+
     final totalBeds = _rooms.fold<int>(
       0,
           (sum, room) => sum + _totalBeds(room),
     );
+
     final occupiedBeds = _rooms.fold<int>(
       0,
           (sum, room) => sum + _occupiedBeds(room),
     );
+
     final vacantBeds = (totalBeds - occupiedBeds).clamp(0, totalBeds);
 
     return Scaffold(
@@ -193,9 +196,7 @@ class _WardenRoomsScreenState extends State<WardenRoomsScreen> {
                 occupiedBeds: occupiedBeds,
                 vacantBeds: vacantBeds,
               ),
-
               const SizedBox(height: 26),
-
               Row(
                 children: [
                   Container(
@@ -226,13 +227,9 @@ class _WardenRoomsScreenState extends State<WardenRoomsScreen> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 14),
-
               _searchField(),
-
               const SizedBox(height: 16),
-
               Wrap(
                 spacing: 8,
                 children: _filters.map((filter) {
@@ -247,9 +244,7 @@ class _WardenRoomsScreenState extends State<WardenRoomsScreen> {
                   );
                 }).toList(),
               ),
-
               const SizedBox(height: 18),
-
               if (rooms.isEmpty)
                 _emptyState()
               else
@@ -584,9 +579,7 @@ class _WardenRoomsScreenState extends State<WardenRoomsScreen> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 18),
-
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -609,9 +602,7 @@ class _WardenRoomsScreenState extends State<WardenRoomsScreen> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 15),
-
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -644,9 +635,7 @@ class _WardenRoomsScreenState extends State<WardenRoomsScreen> {
                           valueColor: AlwaysStoppedAnimation(statusColor),
                         ),
                       ),
-
                       const SizedBox(height: 13),
-
                       const Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -810,8 +799,9 @@ class _RoomDetailsSheet extends StatelessWidget {
         .whereType<int>()
         .toSet();
 
-    final allResidentsHaveBedNumbers =
-    residents.every((resident) => _bedNumber(_value(resident['bed'])) != null);
+    final allResidentsHaveBedNumbers = residents.every(
+          (resident) => _bedNumber(_value(resident['bed'])) != null,
+    );
 
     final bedNumbersAreComplete =
         allResidentsHaveBedNumbers && residents.length >= occupiedBeds;
@@ -849,9 +839,7 @@ class _RoomDetailsSheet extends StatelessWidget {
                   ),
                 ),
               ),
-
               const SizedBox(height: 22),
-
               Row(
                 children: [
                   Expanded(
@@ -883,9 +871,7 @@ class _RoomDetailsSheet extends StatelessWidget {
                   ),
                 ],
               ),
-
               const SizedBox(height: 20),
-
               Row(
                 children: [
                   _detailCount(
@@ -907,17 +893,14 @@ class _RoomDetailsSheet extends StatelessWidget {
                   ),
                 ],
               ),
-
               const SizedBox(height: 25),
-
               _sectionTitle('Occupied Beds'),
-
               const SizedBox(height: 12),
-
               if (residents.isEmpty)
                 _infoMessage(
                   icon: Icons.bed_outlined,
-                  message: 'No resident assignments are available for this room.',
+                  message:
+                  'No resident assignments are available for this room.',
                 )
               else
                 ...residents.map((resident) {
@@ -978,19 +961,16 @@ class _RoomDetailsSheet extends StatelessWidget {
                     ),
                   );
                 }),
-
               const SizedBox(height: 16),
-
               _sectionTitle('Vacant Beds'),
-
               const SizedBox(height: 12),
-
               if (vacantBeds == 0)
                 _infoMessage(
                   icon: Icons.check_circle_outline_rounded,
                   message: 'There are no vacant beds in this room.',
                 )
-              else if (bedNumbersAreComplete && vacantBedNumbers.isNotEmpty)
+              else if (bedNumbersAreComplete &&
+                  vacantBedNumbers.isNotEmpty)
                 Wrap(
                   spacing: 9,
                   runSpacing: 9,
@@ -1004,7 +984,8 @@ class _RoomDetailsSheet extends StatelessWidget {
                         color: const Color(0xFF16A34A).withOpacity(0.09),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFF16A34A).withOpacity(0.25),
+                          color:
+                          const Color(0xFF16A34A).withOpacity(0.25),
                         ),
                       ),
                       child: Text(
@@ -1024,9 +1005,7 @@ class _RoomDetailsSheet extends StatelessWidget {
                   message:
                   '$vacantBeds vacant bed(s). Individual vacant bed numbers are not available in the resident assignments.',
                 ),
-
               const SizedBox(height: 22),
-
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -1068,7 +1047,10 @@ class _RoomDetailsSheet extends StatelessWidget {
   }) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+        padding: const EdgeInsets.symmetric(
+          vertical: 13,
+          horizontal: 8,
+        ),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(14),

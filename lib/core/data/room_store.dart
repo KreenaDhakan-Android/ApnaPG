@@ -1,20 +1,13 @@
-// SHARED LIST OF ALL ROOMS OF THE PG.
-// THE RESIDENT DETAILS SCREEN READS FROM HERE TO SHOW EVERY ROOM THAT STILL
-// HAS A FREE BED (EXAMPLE: A VACANT ROOM 102) WHILE EDITING STAY DETAILS.
-//
-// THE ROOMS ARE FILLED IN TWO WAYS:
-// 1. add()  -> CALLED BY THE ADD ROOM SCREEN FOR EACH NEW ROOM.
-// 2. sync() -> CALLED BY THE ROOMS SCREEN WITH ITS FULL ROOMS LIST, SO ROOMS
-//              ADDED EARLIER (OR LOADED FROM STORAGE) ARE INCLUDED TOO.
 class RoomStore {
   RoomStore._();
 
   static final List<Map<String, dynamic>> rooms = [];
 
+  // Adds a room to the list.
   static void add(Map<String, dynamic> room) {
-    final String number = '${room['roomNumber'] ?? ''}'.trim();
+    final number = '${room['roomNumber'] ?? ''}'.trim();
 
-    // A ROOM NUMBER IS KEPT ONLY ONCE.
+    // Avoid adding the same room number more than once.
     rooms.removeWhere(
           (r) => '${r['roomNumber'] ?? ''}'.trim() == number,
     );
@@ -22,21 +15,20 @@ class RoomStore {
     rooms.add(room);
   }
 
-  // REPLACES THE STORED ROOMS WITH THE LATEST LIST FROM THE ROOMS SCREEN.
-  // THE SAME MAP OBJECTS ARE KEPT, SO LATER CHANGES TO 'occupied' ARE SEEN.
+  // Updates the list whenever rooms are loaded or changed.
   static void sync(List<dynamic> latest) {
-    final List<Map<String, dynamic>> copy = [];
+    final List<Map<String, dynamic>> updatedRooms = [];
 
-    for (final dynamic room in latest) {
+    for (final room in latest) {
       if (room is Map<String, dynamic>) {
-        copy.add(room);
+        updatedRooms.add(room);
       } else if (room is Map) {
-        copy.add(Map<String, dynamic>.from(room));
+        updatedRooms.add(Map<String, dynamic>.from(room));
       }
     }
 
     rooms
       ..clear()
-      ..addAll(copy);
+      ..addAll(updatedRooms);
   }
 }

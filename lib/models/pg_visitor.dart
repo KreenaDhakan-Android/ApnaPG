@@ -1,4 +1,3 @@
-
 class PGVisitor {
   final String id;
   final int? residentId;

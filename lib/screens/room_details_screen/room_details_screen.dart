@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/data/room_store.dart';
 import 'package:apna_pg/core/network/api_service.dart';
+import 'package:apna_pg/screens/edit_room_screen/edit_room_screen.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
 import 'package:apna_pg/services/room_data_service.dart';
-import 'package:apna_pg/screens/edit_room_screen/edit_room_screen.dart';
 
 class RoomDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> room;
@@ -30,7 +29,9 @@ class RoomDetailsScreen extends StatelessWidget {
 
   // Residents that are assigned to this room.
   List<Map<String, dynamic>> get _roomResidents {
-    final String roomNumber = _normalizeRoom(room['roomNumber'].toString());
+    final String roomNumber = _normalizeRoom(
+      room['roomNumber'].toString(),
+    );
 
     if (roomNumber.isEmpty) return [];
 
@@ -143,7 +144,9 @@ class RoomDetailsScreen extends StatelessWidget {
         centerTitle: false,
         titleSpacing: 0,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(24),
+          ),
         ),
         flexibleSpace: Container(
           decoration: BoxDecoration(
@@ -174,7 +177,10 @@ class RoomDetailsScreen extends StatelessWidget {
             SizedBox(height: 3),
             Text(
               'Bed availability and residents',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+              ),
             ),
           ],
         ),
@@ -580,8 +586,9 @@ class RoomDetailsScreen extends StatelessWidget {
             Icons.info_outline_rounded,
             'Availability',
             room['status'].toString(),
-            valueColor:
-            room['status'] == 'Full' ? _fullColor : _availableColor,
+            valueColor: room['status'] == 'Full'
+                ? _fullColor
+                : _availableColor,
           ),
         ],
       ),
@@ -605,7 +612,11 @@ class RoomDetailsScreen extends StatelessWidget {
               color: AppColors.primaryBlue.withOpacity(0.10),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 17, color: AppColors.primaryBlue),
+            child: Icon(
+              icon,
+              size: 17,
+              color: AppColors.primaryBlue,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -650,7 +661,10 @@ class RoomDetailsScreen extends StatelessWidget {
         ),
         child: const Text(
           'No beds added for this room.',
-          style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+          style: TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textSecondary,
+          ),
         ),
       );
     }
@@ -686,7 +700,9 @@ class RoomDetailsScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: color.withOpacity(0.25)),
+                  border: Border.all(
+                    color: color.withOpacity(0.25),
+                  ),
                 ),
                 child: Column(
                   children: [
@@ -729,7 +745,10 @@ class RoomDetailsScreen extends StatelessWidget {
         Container(
           height: 9,
           width: 9,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
         ),
         const SizedBox(width: 6),
         Text(
@@ -749,12 +768,13 @@ class RoomDetailsScreen extends StatelessWidget {
     final String name = (resident['name'] ?? '').toString();
     final String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
     final String photoPath = (resident['photoPath'] ?? '').toString();
-    final String phone =
-    (resident['phone'] ??
-        resident['mobile'] ??
-        resident['phoneNumber'] ??
-        '')
-        .toString();
+
+    final String phone = (
+        resident['phone'] ??
+            resident['mobile'] ??
+            resident['phoneNumber'] ??
+            ''
+    ).toString();
 
     Widget initialWidget() {
       return Center(
@@ -859,7 +879,10 @@ class RoomDetailsScreen extends StatelessWidget {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 9,
+              vertical: 5,
+            ),
             decoration: BoxDecoration(
               color: AppColors.primaryBlue.withOpacity(0.08),
               borderRadius: BorderRadius.circular(12),
@@ -892,7 +915,10 @@ class RoomDetailsScreen extends StatelessWidget {
   Widget _buildNoResidents() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 34,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
@@ -926,7 +952,10 @@ class RoomDetailsScreen extends StatelessWidget {
           const Text(
             'No resident is assigned to this room.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ),

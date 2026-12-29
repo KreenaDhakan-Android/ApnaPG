@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
@@ -12,15 +11,11 @@ class NotificationsScreen extends StatefulWidget {
   });
 
   @override
-  State<NotificationsScreen> createState() =>
-      _NotificationsScreenState();
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  // ------------------------------------------------------------
-  // NOTIFICATIONS
-  // ------------------------------------------------------------
-
+  // Notifications
   final List<Map<String, dynamic>> _notifications = [];
 
   bool _isLoading = true;
@@ -32,10 +27,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _fetchNotifications();
   }
 
-  // ------------------------------------------------------------
-  // FETCH NOTIFICATIONS
-  // ------------------------------------------------------------
-
+  // Fetch notifications
   Future<void> _fetchNotifications() async {
     if (mounted) {
       setState(() {
@@ -113,10 +105,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  // ------------------------------------------------------------
-  // NOTIFICATION ICON STYLE
-  // ------------------------------------------------------------
-
+  // Notification icon style
   Map<String, dynamic> _getNotificationStyle(String type) {
     switch (type) {
       case 'resident':
@@ -156,10 +145,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  // ------------------------------------------------------------
-  // FORMAT NOTIFICATION TIME
-  // ------------------------------------------------------------
-
+  // Format notification time
   String _formatNotificationTime(String? dateTime) {
     if (dateTime == null || dateTime.isEmpty) {
       return '';
@@ -174,6 +160,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final date = parsedDate.toLocal();
 
     final day = date.day.toString().padLeft(2, '0');
+
     final month = [
       'Jan',
       'Feb',
@@ -196,10 +183,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return '$day $month ${date.year}, $hour:$minute $period';
   }
 
-  // ------------------------------------------------------------
-  // MARK ALL AS READ
-  // ------------------------------------------------------------
-
+  // Mark all notifications as read
   Future<void> _markAllAsRead() async {
     if (_unreadCount == 0) return;
 
@@ -229,10 +213,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  // ------------------------------------------------------------
-  // MARK SINGLE NOTIFICATION AS READ
-  // ------------------------------------------------------------
-
+  // Mark a single notification as read
   Future<void> _markAsRead(int index) async {
     if (_notifications[index]['isRead'] == true) {
       return;
@@ -265,10 +246,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  // ------------------------------------------------------------
-  // DELETE NOTIFICATION
-  // ------------------------------------------------------------
-
+  // Delete notification
   void _deleteNotification(int index) {
     final deletedNotification = _notifications[index];
 
@@ -354,20 +332,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
-  // ------------------------------------------------------------
-  // UNREAD COUNT
-  // ------------------------------------------------------------
-
+  // Unread notification count
   int get _unreadCount {
     return _notifications
         .where((notification) => notification['isRead'] == false)
         .length;
   }
 
-  // ------------------------------------------------------------
-  // NOTIFICATION CARD
-  // ------------------------------------------------------------
-
+  // Notification card
   Widget _notificationCard({
     required Map<String, dynamic> notification,
     required int index,
@@ -415,10 +387,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ------------------------------------------------
-              // ICON
-              // ------------------------------------------------
-
+              // Icon
               Container(
                 width: 44,
                 height: 44,
@@ -435,10 +404,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
               const SizedBox(width: 12),
 
-              // ------------------------------------------------
-              // CONTENT
-              // ------------------------------------------------
-
+              // Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -509,10 +475,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  // ------------------------------------------------------------
-  // EMPTY STATE
-  // ------------------------------------------------------------
-
+  // Empty state
   Widget _emptyState() {
     return Center(
       child: Padding(
@@ -562,19 +525,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  // ------------------------------------------------------------
-  // BUILD
-  // ------------------------------------------------------------
-
+  // Build
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
 
-      // ----------------------------------------------------------
-      // APP BAR
-      // ----------------------------------------------------------
-
+      // App bar
       appBar: AppBar(
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: Colors.white,
@@ -614,10 +571,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ],
       ),
 
-      // ----------------------------------------------------------
-      // BODY
-      // ----------------------------------------------------------
-
+      // Body
       body: _isLoading
           ? const Center(
         child: CircularProgressIndicator(
@@ -662,10 +616,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ? _emptyState()
           : Column(
         children: [
-          // ------------------------------------------------
-          // NOTIFICATION SUMMARY
-          // ------------------------------------------------
-
+          // Notification summary
           Container(
             width: double.infinity,
             color: AppColors.surface,
@@ -712,10 +663,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
 
-          // ------------------------------------------------
-          // NOTIFICATION LIST
-          // ------------------------------------------------
-
+          // Notification list
           Expanded(
             child: ListView.builder(
               physics: const BouncingScrollPhysics(),

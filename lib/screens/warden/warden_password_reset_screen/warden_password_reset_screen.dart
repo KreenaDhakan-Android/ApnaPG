@@ -190,6 +190,7 @@ class _WardenPasswordResetScreenState
                 children: [
                   _buildHeader(),
                   const SizedBox(height: 30),
+
                   _buildPasswordField(
                     controller: _currentPasswordController,
                     label: 'Current Password',
@@ -208,6 +209,7 @@ class _WardenPasswordResetScreenState
                       return null;
                     },
                   ),
+
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
@@ -228,7 +230,9 @@ class _WardenPasswordResetScreenState
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 14),
+
                   _buildPasswordField(
                     controller: _newPasswordController,
                     label: 'New Password',
@@ -255,7 +259,9 @@ class _WardenPasswordResetScreenState
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 22),
+
                   _buildPasswordField(
                     controller: _confirmPasswordController,
                     label: 'Confirm New Password',
@@ -279,11 +285,17 @@ class _WardenPasswordResetScreenState
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 18),
+
                   _buildPasswordRequirements(),
+
                   const SizedBox(height: 30),
+
                   _buildResetButton(),
+
                   const SizedBox(height: 18),
+
                   _buildSecurityNote(),
                 ],
               ),
@@ -311,7 +323,9 @@ class _WardenPasswordResetScreenState
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: const Color(0xFFD5E7FF)),
+              border: Border.all(
+                color: const Color(0xFFD5E7FF),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: primaryBlue.withValues(alpha: 0.08),
@@ -326,7 +340,9 @@ class _WardenPasswordResetScreenState
               size: 46,
             ),
           ),
+
           const SizedBox(height: 20),
+
           const Text(
             'Create a New Password',
             textAlign: TextAlign.center,
@@ -336,7 +352,9 @@ class _WardenPasswordResetScreenState
               fontWeight: FontWeight.w800,
             ),
           ),
+
           const SizedBox(height: 9),
+
           const Text(
             'Choose a strong password to keep your ApnaPG account secure.',
             textAlign: TextAlign.center,
@@ -370,7 +388,9 @@ class _WardenPasswordResetScreenState
             fontWeight: FontWeight.w700,
           ),
         ),
+
         const SizedBox(height: 9),
+
         TextFormField(
           controller: controller,
           obscureText: obscureText,
@@ -469,13 +489,21 @@ class _WardenPasswordResetScreenState
               ),
             ],
           ),
+
           SizedBox(height: 13),
+
           _RequirementRow(text: 'At least 8 characters'),
+
           SizedBox(height: 9),
+
           _RequirementRow(text: 'At least one uppercase letter'),
+
           SizedBox(height: 9),
+
           _RequirementRow(text: 'At least one lowercase letter'),
+
           SizedBox(height: 9),
+
           _RequirementRow(text: 'At least one number'),
         ],
       ),
@@ -618,7 +646,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                     height: 1.5,
                   ),
                 ),
+
                 const SizedBox(height: 20),
+
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,

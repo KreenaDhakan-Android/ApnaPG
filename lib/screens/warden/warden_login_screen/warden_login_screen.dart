@@ -1,24 +1,21 @@
 import 'package:flutter/material.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
-import 'package:apna_pg/screens/warden/warden_dashboard_screen/warden_dashboard_screen.dart';
 import 'package:apna_pg/core/network/api_service.dart';
+import 'package:apna_pg/screens/warden/warden_dashboard_screen/warden_dashboard_screen.dart';
 import 'package:apna_pg/screens/warden/warden_forgot_password_screen/warden_forgot_password_screen.dart';
 
 class WardenLoginScreen extends StatefulWidget {
   const WardenLoginScreen({super.key});
 
   @override
-  State<WardenLoginScreen> createState() =>
-      _WardenLoginScreenState();
+  State<WardenLoginScreen> createState() => _WardenLoginScreenState();
 }
 
 class _WardenLoginScreenState extends State<WardenLoginScreen>
     with TickerProviderStateMixin {
-  final TextEditingController usernameController =
-  TextEditingController();
-
-  final TextEditingController passwordController =
-  TextEditingController();
+  final TextEditingController usernameController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   bool isPasswordVisible = false;
   bool isLoading = false;
@@ -451,7 +448,8 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                   ),
 
                                   const SizedBox(height: 9),
-// FORGOT PASSWORD
+
+                                  // FORGOT PASSWORD
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
@@ -459,7 +457,8 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (context) => const WardenForgotPasswordScreen(),
+                                            builder: (context) =>
+                                            const WardenForgotPasswordScreen(),
                                           ),
                                         );
                                       },
@@ -469,7 +468,8 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                           vertical: 4,
                                         ),
                                         minimumSize: Size.zero,
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                       ),
                                       child: const Text(
                                         'Forgot Password?',
@@ -481,6 +481,7 @@ class _WardenLoginScreenState extends State<WardenLoginScreen>
                                       ),
                                     ),
                                   ),
+
                                   const SizedBox(height: 20),
 
                                   // LOGIN BUTTON

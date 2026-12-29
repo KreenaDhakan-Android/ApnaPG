@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -338,7 +337,8 @@ class _AddRoomScreenState extends State<AddRoomScreen> {
                             'Triple Sharing',
                             'Four+ Sharing',
                           ].map((type) {
-                            final isSelected = _selectedRoomType == type;
+                            final isSelected =
+                                _selectedRoomType == type;
 
                             return GestureDetector(
                               onTap: () => _updateRoomType(type),

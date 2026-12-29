@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -14,16 +14,9 @@ class WardenForgotPasswordScreen extends StatefulWidget {
 
 class _WardenForgotPasswordScreenState
     extends State<WardenForgotPasswordScreen> {
-
-  final TextEditingController emailController =
-  TextEditingController();
-
-  final TextEditingController otpController =
-  TextEditingController();
-
-  final TextEditingController passwordController =
-  TextEditingController();
-
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController otpController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController =
   TextEditingController();
 
@@ -54,8 +47,7 @@ class _WardenForgotPasswordScreenState
       return;
     }
 
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-        .hasMatch(email)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       _showMessage('Please enter a valid email address');
       return;
     }
@@ -499,7 +491,6 @@ class _WardenForgotPasswordScreenState
           ),
         ),
         const SizedBox(height: 25),
-
         TextField(
           controller: passwordController,
           obscureText: !isPasswordVisible,
@@ -520,9 +511,7 @@ class _WardenForgotPasswordScreenState
             ),
           ),
         ),
-
         const SizedBox(height: 18),
-
         TextField(
           controller: confirmPasswordController,
           obscureText: !isConfirmPasswordVisible,
@@ -544,9 +533,7 @@ class _WardenForgotPasswordScreenState
             ),
           ),
         ),
-
         const SizedBox(height: 25),
-
         _actionButton(
           text: 'Reset Password',
           onPressed: _resetPassword,
@@ -599,9 +586,7 @@ class _WardenForgotPasswordScreenState
                   size: 39,
                 ),
               ),
-
               const SizedBox(height: 30),
-
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(22),
@@ -627,9 +612,7 @@ class _WardenForgotPasswordScreenState
                   ],
                 ),
               ),
-
               const SizedBox(height: 25),
-
               const Text(
                 'APNAPG',
                 style: TextStyle(
@@ -639,9 +622,7 @@ class _WardenForgotPasswordScreenState
                   letterSpacing: 1,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               const Text(
                 'Your PG life, made simpler.',
                 style: TextStyle(

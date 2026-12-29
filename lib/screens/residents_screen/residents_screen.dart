@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -175,8 +174,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
           final String residentId =
               '${resident['resident_id'] ?? resident['id'] ?? ''}';
 
-          final savedCredentials =
-              existingCredentials[residentId] ?? {};
+          final savedCredentials = existingCredentials[residentId] ?? {};
 
           fetchedResidents.add({
             ...resident,
@@ -311,7 +309,12 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                     ],
                   ),
                 ),
-                child: Column(children: [_buildHeader(), _buildSearchBar()]),
+                child: Column(
+                  children: [
+                    _buildHeader(),
+                    _buildSearchBar(),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               if (_isLoadingResidents && students.isEmpty)
@@ -345,7 +348,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
         elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
         icon: const Icon(Icons.add_rounded),
         label: const Text(
           'Add Resident',
@@ -387,7 +392,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       decoration: BoxDecoration(
         color: AppColors.textWhite.withOpacity(0.14),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.textWhite.withOpacity(0.22)),
+        border: Border.all(
+          color: AppColors.textWhite.withOpacity(0.22),
+        ),
       ),
       child: Column(
         children: [
@@ -398,7 +405,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
               color: AppColors.textWhite.withOpacity(0.20),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: AppColors.textWhite, size: 20),
+            child: Icon(
+              icon,
+              color: AppColors.textWhite,
+              size: 20,
+            ),
           ),
           const SizedBox(height: 7),
           Text(
@@ -506,7 +517,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       child: const Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.delete_outline_rounded, color: Colors.white, size: 28),
+          Icon(
+            Icons.delete_outline_rounded,
+            color: Colors.white,
+            size: 28,
+          ),
           SizedBox(height: 4),
           Text(
             'Delete',
@@ -581,7 +596,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         throw Exception('Valid resident ID is required');
       }
 
-      await ApiService.deleteResident(pgId: pgId, residentId: residentId);
+      await ApiService.deleteResident(
+        pgId: pgId,
+        residentId: residentId,
+      );
 
       return true;
     } catch (e) {
@@ -721,9 +739,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                 const SizedBox(width: 4),
                 IconButton(
                   tooltip: 'Call resident',
-                  onPressed: phone.isEmpty
-                      ? null
-                      : () => _callResident(phone),
+                  onPressed: phone.isEmpty ? null : () => _callResident(phone),
                   icon: const Icon(
                     Icons.call_outlined,
                     color: AppColors.primaryBlue,
@@ -748,7 +764,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                       value: room.isEmpty ? 'Not assigned' : room,
                     ),
                   ),
-                  Container(width: 1, height: 28, color: AppColors.divider),
+                  Container(
+                    width: 1,
+                    height: 28,
+                    color: AppColors.divider,
+                  ),
                   Expanded(
                     child: _buildRoomInfo(
                       icon: Icons.bed_outlined,
@@ -756,7 +776,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                       value: bed.isEmpty ? 'Not assigned' : bed,
                     ),
                   ),
-                  Container(width: 1, height: 28, color: AppColors.divider),
+                  Container(
+                    width: 1,
+                    height: 28,
+                    color: AppColors.divider,
+                  ),
                   Expanded(
                     child: _buildRoomInfo(
                       icon: Icons.arrow_forward_ios_rounded,
@@ -861,7 +885,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 16, color: AppColors.primaryBlue),
+        Icon(
+          icon,
+          size: 16,
+          color: AppColors.primaryBlue,
+        ),
         const SizedBox(width: 5),
         Flexible(
           child: Column(
@@ -951,7 +979,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             const Text(
               'Try searching with a different name, phone number or room.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -987,7 +1018,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     } finally {
@@ -1012,7 +1046,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     final Map<String, dynamic>? result =
     await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (_) => BasicInfoScreen(pgs: pgs)),
+      MaterialPageRoute(
+        builder: (_) => BasicInfoScreen(pgs: pgs),
+      ),
     );
 
     if (!mounted || result == null) return;
@@ -1033,7 +1069,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
     if (pgId == null || roomId == null || bedNumber == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid PG, room or bed selection')),
+        const SnackBar(
+          content: Text('Invalid PG, room or bed selection'),
+        ),
       );
       return;
     }
@@ -1223,7 +1261,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 16),
 
                         // Username card
@@ -1232,7 +1269,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                           label: 'USERNAME',
                           value: username,
                         ),
-
                         const SizedBox(height: 12),
 
                         // Password card
@@ -1241,7 +1277,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                           label: 'TEMPORARY PASSWORD',
                           value: temporaryPassword,
                         ),
-
                         const SizedBox(height: 16),
 
                         // Information note
@@ -1276,7 +1311,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                             ],
                           ),
                         ),
-
                         const SizedBox(height: 20),
 
                         // Done button
@@ -1298,8 +1332,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.check_circle_outline_rounded,
-                                    size: 19),
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 19,
+                                ),
                                 SizedBox(width: 8),
                                 Text(
                                   'Done',
@@ -1325,7 +1361,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
       if (mounted) {
@@ -1351,7 +1390,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFF3F8FF),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFDCEBFA)),
+        border: Border.all(
+          color: const Color(0xFFDCEBFA),
+        ),
       ),
       child: Row(
         children: [

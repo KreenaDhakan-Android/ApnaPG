@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -13,16 +13,9 @@ class ResidentForgotPasswordScreen extends StatefulWidget {
 
 class _ResidentForgotPasswordScreenState
     extends State<ResidentForgotPasswordScreen> {
-
-  final TextEditingController emailController =
-  TextEditingController();
-
-  final TextEditingController otpController =
-  TextEditingController();
-
-  final TextEditingController passwordController =
-  TextEditingController();
-
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController otpController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController =
   TextEditingController();
 
@@ -42,7 +35,7 @@ class _ResidentForgotPasswordScreenState
     super.dispose();
   }
 
-  // SEND RESET OTP
+  // Send reset OTP
   Future<void> _sendOtp() async {
     FocusScope.of(context).unfocus();
 
@@ -53,8 +46,7 @@ class _ResidentForgotPasswordScreenState
       return;
     }
 
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-        .hasMatch(email)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       _showMessage('Please enter a valid email address');
       return;
     }
@@ -86,7 +78,7 @@ class _ResidentForgotPasswordScreenState
     }
   }
 
-  // VERIFY RESET OTP
+  // Verify reset OTP
   Future<void> _verifyOtp() async {
     FocusScope.of(context).unfocus();
 
@@ -141,7 +133,7 @@ class _ResidentForgotPasswordScreenState
     }
   }
 
-  // RESET PASSWORD
+  // Reset password
   Future<void> _resetPassword() async {
     FocusScope.of(context).unfocus();
 
@@ -197,13 +189,13 @@ class _ResidentForgotPasswordScreenState
     }
   }
 
-  // RESEND OTP
+  // Resend OTP
   Future<void> _resendOtp() async {
     otpController.clear();
     await _sendOtp();
   }
 
-  // SHOW MESSAGE
+  // Show message
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -217,7 +209,7 @@ class _ResidentForgotPasswordScreenState
     return error.toString().replaceFirst('Exception: ', '');
   }
 
-  // INPUT DECORATION
+  // Input decoration
   InputDecoration _inputDecoration({
     required String label,
     required IconData icon,
@@ -267,7 +259,7 @@ class _ResidentForgotPasswordScreenState
     );
   }
 
-  // MAIN BUTTON
+  // Main button
   Widget _actionButton({
     required String text,
     required VoidCallback onPressed,
@@ -280,7 +272,8 @@ class _ResidentForgotPasswordScreenState
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryBlue,
           foregroundColor: AppColors.white,
-          disabledBackgroundColor: AppColors.primaryBlue.withOpacity(0.6),
+          disabledBackgroundColor:
+          AppColors.primaryBlue.withOpacity(0.6),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
           ),
@@ -316,7 +309,7 @@ class _ResidentForgotPasswordScreenState
     );
   }
 
-  // STEP INDICATOR
+  // Step indicator
   Widget _stepIndicator() {
     final labels = ['Email', 'Verify OTP', 'New Password'];
 
@@ -368,7 +361,7 @@ class _ResidentForgotPasswordScreenState
     );
   }
 
-  // STEP CONTENT
+  // Step content
   Widget _stepContent() {
     if (currentStep == 0) {
       return Column(
@@ -494,7 +487,6 @@ class _ResidentForgotPasswordScreenState
           ),
         ),
         const SizedBox(height: 25),
-
         TextField(
           controller: passwordController,
           obscureText: !isPasswordVisible,
@@ -515,9 +507,7 @@ class _ResidentForgotPasswordScreenState
             ),
           ),
         ),
-
         const SizedBox(height: 18),
-
         TextField(
           controller: confirmPasswordController,
           obscureText: !isConfirmPasswordVisible,
@@ -539,9 +529,7 @@ class _ResidentForgotPasswordScreenState
             ),
           ),
         ),
-
         const SizedBox(height: 25),
-
         _actionButton(
           text: 'Reset Password',
           onPressed: _resetPassword,
@@ -591,9 +579,7 @@ class _ResidentForgotPasswordScreenState
                   size: 39,
                 ),
               ),
-
               const SizedBox(height: 30),
-
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(22),
@@ -619,9 +605,7 @@ class _ResidentForgotPasswordScreenState
                   ],
                 ),
               ),
-
               const SizedBox(height: 25),
-
               const Text(
                 'APNAPG',
                 style: TextStyle(
@@ -631,9 +615,7 @@ class _ResidentForgotPasswordScreenState
                   letterSpacing: 1,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               const Text(
                 'Your PG life, made simpler.',
                 style: TextStyle(

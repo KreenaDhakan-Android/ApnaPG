@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -144,7 +143,7 @@ class _ResidentRoomScreenState extends State<ResidentRoomScreen> {
     }
   }
 
-  // SOFT FADE + SLIDE-UP ENTRANCE FOR EACH SECTION (VISUAL ONLY)
+  // Soft fade and slide-up entrance for each section (visual only)
   Widget _animated({required int order, required Widget child}) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),

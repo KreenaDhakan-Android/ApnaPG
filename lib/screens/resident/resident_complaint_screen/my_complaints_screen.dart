@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/core/network/api_service.dart';
@@ -98,8 +97,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
         : status.toLowerCase();
 
     return _complaints.where((complaint) {
-      return (complaint['status'] ?? '').toString().toLowerCase() ==
-          value;
+      return (complaint['status'] ?? '').toString().toLowerCase() == value;
     }).length;
   }
 
@@ -179,7 +177,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-
                 Text(
                   complaint['title']?.toString() ?? 'Complaint',
                   style: const TextStyle(
@@ -189,7 +186,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 _detailRow(
                   'Status',
                   _formatStatus(status),
@@ -207,7 +203,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                   'Submitted',
                   _formatDate(complaint['created_at']),
                 ),
-
                 const SizedBox(height: 18),
                 const Text(
                   'Description',
@@ -227,9 +222,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                     height: 1.5,
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
                 const Text(
                   'Owner Response',
                   style: TextStyle(
@@ -239,7 +232,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
@@ -264,7 +256,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
@@ -394,7 +385,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
               ],
             ),
             const SizedBox(height: 10),
-
             Text(
               complaint['description']?.toString() ?? '',
               maxLines: 2,
@@ -405,7 +395,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                 height: 1.4,
               ),
             ),
-
             const SizedBox(height: 14),
             Row(
               children: [
@@ -556,7 +545,6 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
               ),
             ),
             const SizedBox(height: 18),
-
             Wrap(
               spacing: 8,
               runSpacing: 4,
@@ -567,9 +555,7 @@ class _MyComplaintsScreenState extends State<MyComplaintsScreen> {
                 _buildFilter('Resolved'),
               ],
             ),
-
             const SizedBox(height: 18),
-
             if (_filteredComplaints.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 65),

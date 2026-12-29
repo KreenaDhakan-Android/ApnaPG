@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:apna_pg/screens/login_screen/login_screen.dart';
@@ -48,7 +47,10 @@ class RoleSelectionScreen extends StatelessWidget {
   }
 
   // Smooth fade + slide-up entrance animation
-  Widget _animated({required int index, required Widget child}) {
+  Widget _animated({
+    required int index,
+    required Widget child,
+  }) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: Duration(milliseconds: 500 + (index * 150)),
@@ -329,7 +331,10 @@ class RoleSelectionScreen extends StatelessWidget {
                             gradient: const LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [lightBlue, darkBlue],
+                              colors: [
+                                lightBlue,
+                                darkBlue,
+                              ],
                             ),
                             borderRadius: BorderRadius.circular(10),
                           ),

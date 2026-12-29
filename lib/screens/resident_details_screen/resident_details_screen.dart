@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:apna_pg/core/constants/api_config.dart';
 
+import 'package:apna_pg/core/constants/api_config.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/services/room_data_service.dart';
@@ -23,23 +22,28 @@ class ResidentDetailsScreen extends StatefulWidget {
   });
 
   @override
-  State<ResidentDetailsScreen> createState() =>
-      _ResidentDetailsScreenState();
+  State<ResidentDetailsScreen> createState() => _ResidentDetailsScreenState();
 }
 
 class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   late Map<String, dynamic> _student;
+
   final ImagePicker _picker = ImagePicker();
 
   bool _isSaving = false;
 
-  static const String _filesBaseUrl = 'http://10.143.75.72/APIs/apna_pg_api/';
+  static const String _filesBaseUrl =
+      'http://10.143.75.72/APIs/apna_pg_api/';
 
   dynamic _pick(List<String> keys) {
     for (final k in keys) {
       final v = _student[k];
-      if (v != null && '$v'.trim().isNotEmpty && '$v' != 'null') return v;
+
+      if (v != null && '$v'.trim().isNotEmpty && '$v' != 'null') {
+        return v;
+      }
     }
+
     return null;
   }
 
@@ -49,11 +53,8 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
     _student = Map<String, dynamic>.from(widget.student);
 
-    _student['residentId'] ??=
-        _student['resident_id'] ?? _student['id'];
-
+    _student['residentId'] ??= _student['resident_id'] ?? _student['id'];
     _student['pgId'] ??= _student['pg_id'];
-
     _student['name'] ??= _student['full_name'];
 
     // LOGIN CREDENTIALS
@@ -68,19 +69,25 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     ]);
 
     _student['email'] ??= _student['email_address'];
-
     _student['joiningDate'] ??= _student['joining_date'];
 
-    _student['documentType'] = _pick(['documentType', 'document_type']);
+    _student['documentType'] = _pick([
+      'documentType',
+      'document_type',
+    ]);
 
-    _student['document_name'] = _pick(['document_name', 'documentName']);
+    _student['document_name'] = _pick([
+      'document_name',
+      'documentName',
+    ]);
 
-    _student['documentPath'] = _pick(['documentPath', 'document_path']);
+    _student['documentPath'] = _pick([
+      'documentPath',
+      'document_path',
+    ]);
 
     _student['photoPath'] ??= _student['photo_path'];
-
     _student['rent'] ??= _student['monthly_rent'];
-
     _student['deposit'] ??= _student['security_deposit'];
 
     debugPrint('========== RESIDENT DETAILS DATA ==========');
@@ -173,6 +180,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
 
   int? _toInt(dynamic value) {
     if (value == null) return null;
+
     return int.tryParse('$value');
   }
 
@@ -402,10 +410,19 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     if (lower.contains('aadhaar') || lower.contains('aadhar')) {
       return 'Aadhaar Card';
     }
-    if (lower == 'pan' || lower.startsWith('pan')) return 'PAN Card';
-    if (lower.contains('passport')) return 'Passport';
 
-    final String cleaned = key.replaceAll(RegExp(r'(Path|Image|File)$'), '');
+    if (lower == 'pan' || lower.startsWith('pan')) {
+      return 'PAN Card';
+    }
+
+    if (lower.contains('passport')) {
+      return 'Passport';
+    }
+
+    final String cleaned = key.replaceAll(
+      RegExp(r'(Path|Image|File)$'),
+      '',
+    );
 
     if (cleaned.isEmpty) return 'Document';
 
@@ -445,6 +462,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
           if (item is Map) {
             final String label =
                 '${item['type'] ?? item['name'] ?? item['label'] ?? 'Document ${i + 1}'}';
+
             add(label, item);
           } else {
             add('Document ${i + 1}', item);
@@ -454,9 +472,20 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     }
 
     if (list.isEmpty) {
-      add('Aadhaar Card', _student['aadhaarPath'] ?? _student['aadhaarImage']);
-      add('PAN Card', _student['panPath'] ?? _student['panImage']);
-      add('Passport', _student['passportPath'] ?? _student['passportImage']);
+      add(
+        'Aadhaar Card',
+        _student['aadhaarPath'] ?? _student['aadhaarImage'],
+      );
+
+      add(
+        'PAN Card',
+        _student['panPath'] ?? _student['panImage'],
+      );
+
+      add(
+        'Passport',
+        _student['passportPath'] ?? _student['passportImage'],
+      );
     }
 
     return list;
@@ -497,7 +526,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       if (value is List) {
         for (final item in value) {
           if (item is Map &&
-              (item.containsKey('value')) &&
+              item.containsKey('value') &&
               (item.containsKey('key') || item.containsKey('label'))) {
             addEntry('${item['key'] ?? item['label']}', item['value']);
           } else if (item is Map) {
@@ -506,6 +535,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
             addEntry(key, item);
           }
         }
+
         return;
       }
 
@@ -629,7 +659,10 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   }
 
   double _depositPaid() {
-    return _toNumber(_student['depositPaid'] ?? _student['paidDeposit']) ?? 0;
+    return _toNumber(
+      _student['depositPaid'] ?? _student['paidDeposit'],
+    ) ??
+        0;
   }
 
   double? _remainingDeposit() {
@@ -691,7 +724,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not pick image')),
+        const SnackBar(
+          content: Text('Could not pick image'),
+        ),
       );
     }
   }
@@ -701,7 +736,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(20),
+        ),
       ),
       builder: (ctx) {
         return SafeArea(
@@ -793,7 +830,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(20),
+        ),
       ),
       builder: (ctx) {
         return _EditSheet(
@@ -971,7 +1010,10 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.primaryBlue,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.surface, width: 2),
+                        border: Border.all(
+                          color: AppColors.surface,
+                          width: 2,
+                        ),
                       ),
                       child: const Icon(
                         Icons.camera_alt_rounded,
@@ -1174,7 +1216,8 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
             ],
           ),
         ),
-        if (showDivider) const Divider(height: 1, color: AppColors.border),
+        if (showDivider)
+          const Divider(height: 1, color: AppColors.border),
       ],
     );
   }
@@ -1194,7 +1237,9 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
     final bool canOpen = isImage && fileExists;
 
     final Widget fallbackIcon = Icon(
-      isImage ? Icons.broken_image_outlined : Icons.description_outlined,
+      isImage
+          ? Icons.broken_image_outlined
+          : Icons.description_outlined,
       color: AppColors.primaryBlue,
       size: 24,
     );
@@ -1271,7 +1316,8 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
             ),
           ),
         ),
-        if (showDivider) const Divider(height: 1, color: AppColors.border),
+        if (showDivider)
+          const Divider(height: 1, color: AppColors.border),
       ],
     );
   }
@@ -1356,6 +1402,7 @@ class _ResidentDetailsScreenState extends State<ResidentDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final List<MapEntry<String, String>> documents = _documents();
+
     final List<MapEntry<String, String>> documentDetails =
     _documentDetails();
 
@@ -1641,7 +1688,11 @@ class _EditSheet extends StatefulWidget {
 class _EditSheetState extends State<_EditSheet> {
   late final Map<String, TextEditingController> _controllers;
 
-  static const List<String> _genders = ['Male', 'Female', 'Other'];
+  static const List<String> _genders = [
+    'Male',
+    'Female',
+    'Other',
+  ];
 
   @override
   void initState() {
@@ -1722,6 +1773,7 @@ class _EditSheetState extends State<_EditSheet> {
     final bool isDob = field.type == _FieldType.dateOfBirth;
 
     final DateTime firstDate = isDob ? DateTime(1940) : DateTime(2000);
+
     final DateTime lastDate =
     isDob ? now : DateTime(now.year + 1, 12, 31);
 
@@ -1756,6 +1808,7 @@ class _EditSheetState extends State<_EditSheet> {
     for (final f in widget.fields) {
       if (f.type == _FieldType.room) return f.key;
     }
+
     return null;
   }
 
@@ -1763,6 +1816,7 @@ class _EditSheetState extends State<_EditSheet> {
     for (final f in widget.fields) {
       if (f.type == _FieldType.bed) return f.key;
     }
+
     return null;
   }
 
@@ -1799,6 +1853,7 @@ class _EditSheetState extends State<_EditSheet> {
 
     final String ownRoom =
     (widget.initialValues[_roomKey ?? ''] ?? '').trim();
+
     final String ownBed =
     (widget.initialValues[_bedKey ?? ''] ?? '').trim();
 
@@ -1810,6 +1865,7 @@ class _EditSheetState extends State<_EditSheet> {
 
     final dynamic availableValue =
         room['availableBedDetails'] ?? room['availableBeds'];
+
     final dynamic occupiedValue = room['occupiedBeds'];
 
     List<String> allBeds = [];
@@ -1895,6 +1951,7 @@ class _EditSheetState extends State<_EditSheet> {
     for (final room in widget.rooms) {
       if (_roomName(room) == name) return room;
     }
+
     return null;
   }
 
@@ -2158,12 +2215,16 @@ class _EditSheetState extends State<_EditSheet> {
       case _FieldType.dateOfBirth:
       case _FieldType.joiningDate:
         return _buildDateField(f);
+
       case _FieldType.gender:
         return _buildGenderField(f);
+
       case _FieldType.room:
         return _buildRoomField(f);
+
       case _FieldType.bed:
         return _buildBedField(f);
+
       case _FieldType.text:
         return _buildTextField(f);
     }

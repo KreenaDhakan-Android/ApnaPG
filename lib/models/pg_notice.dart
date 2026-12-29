@@ -30,6 +30,7 @@ class PGNotice {
     if (expiryDate == null) return false;
 
     final today = DateTime.now();
+
     final expiry = DateTime(
       expiryDate!.year,
       expiryDate!.month,

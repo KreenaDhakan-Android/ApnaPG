@@ -1,9 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:apna_pg/core/network/api_service.dart';
 import 'package:image_picker/image_picker.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
+import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/pg_configuration_screen/pg_configuration_screen.dart';
 
 class PGSetupScreen extends StatefulWidget {
@@ -43,14 +44,13 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
   final ImagePicker _imagePicker = ImagePicker();
 
-  // Stores local file paths (or network URLs in edit mode)
+  // Stores local file paths or network URLs in edit mode.
   List<String> pgImages = [];
 
   static const int _maxImages = 5;
+  static const Color _screenBackground = Color(0xFFF5F9FF);
 
   String? selectedState;
-
-  static const Color _screenBackground = Color(0xFFF5F9FF);
 
   static const List<String> _indianStates = [
     'Andaman and Nicobar Islands',
@@ -447,6 +447,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
     cityController.dispose();
     pinCodeController.dispose();
     contactController.dispose();
+
     super.dispose();
   }
 
@@ -468,11 +469,21 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
         fontSize: 13,
         fontWeight: FontWeight.w600,
       ),
-      hintStyle: const TextStyle(color: AppColors.textLight, fontSize: 13),
-      prefixIcon: Icon(icon, color: AppColors.primaryBlue, size: 20),
+      hintStyle: const TextStyle(
+        color: AppColors.textLight,
+        fontSize: 13,
+      ),
+      prefixIcon: Icon(
+        icon,
+        color: AppColors.primaryBlue,
+        size: 20,
+      ),
       filled: true,
       fillColor: const Color(0xFFF3FAFF),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 14,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppColors.border),
@@ -483,18 +494,23 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+        borderSide: const BorderSide(
+          color: AppColors.primaryBlue,
+          width: 1.5,
+        ),
       ),
     );
   }
 
-  // PICK PG IMAGES
+  // Pick PG images.
   Future<void> _pickPgImages() async {
     final remaining = _maxImages - pgImages.length;
 
     if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can add up to 5 photos only')),
+        const SnackBar(
+          content: Text('You can add up to 5 photos only'),
+        ),
       );
       return;
     }
@@ -517,13 +533,18 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
       if (picked.length > remaining && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Only 5 photos are allowed')),
+          const SnackBar(
+            content: Text('Only 5 photos are allowed'),
+          ),
         );
       }
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not pick images. Try again.')),
+        const SnackBar(
+          content: Text('Could not pick images. Try again.'),
+        ),
       );
     }
   }
@@ -534,7 +555,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
     });
   }
 
-  // PG IMAGE THUMBNAIL (broken image placeholder)
+  // Displays a placeholder when an image cannot be loaded.
   Widget _brokenImagePlaceholder(double size) {
     return Container(
       width: size,
@@ -547,11 +568,10 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
     );
   }
 
-  // PG IMAGES SECTION
+  // PG images section.
   Widget _buildPgImagesSection() {
     const double thumbSize = 104;
 
-    // EMPTY STATE
     if (pgImages.isEmpty) {
       return GestureDetector(
         onTap: _pickPgImages,
@@ -619,14 +639,16 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
       );
     }
 
-    // PHOTOS ADDED STATE
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.primaryBlue.withOpacity(0.10),
                 borderRadius: BorderRadius.circular(20),
@@ -670,10 +692,11 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 8),
-            itemCount: pgImages.length + (pgImages.length < _maxImages ? 1 : 0),
+            itemCount: pgImages.length +
+                (pgImages.length < _maxImages ? 1 : 0),
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
-              // ADD MORE TILE
+              // Add more photos tile.
               if (index == pgImages.length) {
                 return GestureDetector(
                   onTap: _pickPgImages,
@@ -753,7 +776,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                             _brokenImagePlaceholder(thumbSize),
                       ),
 
-                      // COVER BADGE
+                      // Cover badge.
                       if (index == 0)
                         Positioned(
                           left: 6,
@@ -778,7 +801,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                           ),
                         ),
 
-                      // REMOVE BUTTON
+                      // Remove image button.
                       Positioned(
                         top: 6,
                         right: 6,
@@ -810,7 +833,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
     );
   }
 
-  // STATE SEARCH
+  // State search.
   void _showStateSearch() {
     String searchText = '';
     List<String> filteredStates = List.from(_indianStates);
@@ -927,7 +950,8 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                               searchText = '';
 
                               setModalState(() {
-                                filteredStates = List.from(_indianStates);
+                                filteredStates =
+                                    List.from(_indianStates);
                               });
                             },
                             icon: const Icon(
@@ -982,7 +1006,8 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                             final state = filteredStates[index];
 
                             return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
+                              contentPadding:
+                              const EdgeInsets.symmetric(
                                 horizontal: 4,
                               ),
                               leading: Container(
@@ -1042,7 +1067,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
     );
   }
 
-  // CITY SEARCH
+  // City search.
   void _showCitySearch() {
     cityController.clear();
 
@@ -1159,7 +1184,8 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                               cityController.clear();
 
                               setModalState(() {
-                                filteredCities = List.from(_indianCities);
+                                filteredCities =
+                                    List.from(_indianCities);
                               });
                             },
                             icon: const Icon(
@@ -1233,7 +1259,8 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                             final city = filteredCities[index];
 
                             return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
+                              contentPadding:
+                              const EdgeInsets.symmetric(
                                 horizontal: 4,
                               ),
                               leading: Container(
@@ -1291,7 +1318,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
     );
   }
 
-  // SECTION HEADER
+  // Section header.
   Widget _sectionHeader({
     required String title,
     required String subtitle,
@@ -1313,7 +1340,11 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
             ),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: AppColors.primaryBlue, size: 22),
+          child: Icon(
+            icon,
+            color: AppColors.primaryBlue,
+            size: 22,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -1343,14 +1374,13 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
     );
   }
 
-  // BUILD
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _screenBackground,
       body: Stack(
         children: [
-          // STANDARD APNAPG LIGHT BLUE GRADIENT BACKGROUND
+          // Light blue gradient background.
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -1365,7 +1395,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
             ),
           ),
 
-          // SUBTLE LIGHT BLUE BACKGROUND DECORATION
+          // Background decoration.
           Positioned(
             top: -85,
             right: -75,
@@ -1400,7 +1430,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                 children: [
                   const SizedBox(height: 22),
 
-                  // TOP BRAND ROW
+                  // Top brand row.
                   Row(
                     children: [
                       Container(
@@ -1486,7 +1516,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                   const SizedBox(height: 26),
 
-                  // HEADING
+                  // Page heading.
                   Text(
                     isEditMode ? 'Edit PG Details' : 'Set Up Your PG',
                     textAlign: TextAlign.center,
@@ -1514,7 +1544,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                   const SizedBox(height: 24),
 
-                  // FORM CARD
+                  // Form card.
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
@@ -1542,7 +1572,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                         const SizedBox(height: 22),
 
-                        // PG NAME
+                        // PG name.
                         SizedBox(
                           height: 54,
                           child: TextField(
@@ -1563,7 +1593,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                         const SizedBox(height: 17),
 
-                        // ADDRESS
+                        // PG address.
                         TextField(
                           controller: addressController,
                           keyboardType: TextInputType.streetAddress,
@@ -1593,7 +1623,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                         const SizedBox(height: 20),
 
-                        // STATE SEARCH
+                        // State search.
                         GestureDetector(
                           onTap: _showStateSearch,
                           child: AbsorbPointer(
@@ -1625,7 +1655,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                         const SizedBox(height: 17),
 
-                        // CITY SEARCH
+                        // City search.
                         GestureDetector(
                           onTap: _showCitySearch,
                           child: AbsorbPointer(
@@ -1655,7 +1685,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                         const SizedBox(height: 17),
 
-                        // PIN CODE
+                        // PIN code.
                         SizedBox(
                           height: 54,
                           child: TextField(
@@ -1686,7 +1716,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                         const SizedBox(height: 20),
 
-                        // CONTACT NUMBER
+                        // Contact number.
                         SizedBox(
                           height: 54,
                           child: TextField(
@@ -1717,7 +1747,6 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                         const SizedBox(height: 20),
 
-                        // PG IMAGES
                         _buildPgImagesSection(),
                       ],
                     ),
@@ -1725,7 +1754,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                   const SizedBox(height: 24),
 
-                  // CONTINUE / SAVE BUTTON
+                  // Continue or save button.
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
@@ -1751,7 +1780,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                             'contactNumber': contactController.text.trim(),
                           };
 
-                          // EDIT MODE
+                          // Edit existing PG.
                           if (isEditMode) {
                             if (widget.pgId == null || widget.pgId! <= 0) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -1763,10 +1792,12 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                             }
 
                             try {
-                              // Keep an existing server image URL if the selected
-                              // first image is only a local device path.
+                              // Keep an existing server image URL if the
+                              // selected first image is a local device path.
                               final existingCoverPhoto = widget.pgImages
-                                  ?.where((image) => image.startsWith('http'))
+                                  ?.where(
+                                    (image) => image.startsWith('http'),
+                              )
                                   .firstOrNull ??
                                   '';
 
@@ -1814,7 +1845,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                             return;
                           }
 
-                          // ADD NEW PG MODE
+                          // Add a new PG.
                           final result = await Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -1826,8 +1857,9 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                                 pinCode: pgData['pinCode']!,
                                 contactNumber: pgData['contactNumber']!,
                                 pgImages: List<String>.from(pgImages),
-                                coverPhoto:
-                                pgImages.isNotEmpty ? pgImages.first : '',
+                                coverPhoto: pgImages.isNotEmpty
+                                    ? pgImages.first
+                                    : '',
                               ),
                             ),
                           );
@@ -1838,8 +1870,9 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
                               Navigator.pop(context, {
                                 ...result,
                                 'pgImages': List<String>.from(pgImages),
-                                'coverPhoto':
-                                pgImages.isNotEmpty ? pgImages.first : '',
+                                'coverPhoto': pgImages.isNotEmpty
+                                    ? pgImages.first
+                                    : '',
                               });
                             } else {
                               Navigator.pop(context, result);
@@ -1880,7 +1913,7 @@ class _PGSetupScreenState extends State<PGSetupScreen> {
 
                   const SizedBox(height: 16),
 
-                  // SECURITY NOTE
+                  // Security note.
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

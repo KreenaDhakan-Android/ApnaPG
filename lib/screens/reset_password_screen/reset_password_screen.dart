@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -6,8 +5,7 @@ class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
 
   @override
-  State<ResetPasswordScreen> createState() =>
-      _ResetPasswordScreenState();
+  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
@@ -190,6 +188,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 children: [
                   _buildHeader(),
                   const SizedBox(height: 30),
+
                   _buildPasswordField(
                     controller: _currentPasswordController,
                     label: 'Current Password',
@@ -208,6 +207,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       return null;
                     },
                   ),
+
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
@@ -228,7 +228,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 14),
+
                   _buildPasswordField(
                     controller: _newPasswordController,
                     label: 'New Password',
@@ -255,7 +257,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 22),
+
                   _buildPasswordField(
                     controller: _confirmPasswordController,
                     label: 'Confirm New Password',
@@ -279,6 +283,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 18),
                   _buildPasswordRequirements(),
                   const SizedBox(height: 30),
@@ -311,7 +316,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: const Color(0xFFD5E7FF)),
+              border: Border.all(
+                color: const Color(0xFFD5E7FF),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: primaryBlue.withValues(alpha: 0.08),
@@ -326,7 +333,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               size: 46,
             ),
           ),
+
           const SizedBox(height: 20),
+
           const Text(
             'Create a New Password',
             textAlign: TextAlign.center,
@@ -336,7 +345,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
+
           const SizedBox(height: 9),
+
           const Text(
             'Choose a strong password to keep your ApnaPG account secure.',
             textAlign: TextAlign.center,
@@ -370,7 +381,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
+
         const SizedBox(height: 9),
+
         TextFormField(
           controller: controller,
           obscureText: obscureText,
@@ -469,6 +482,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               ),
             ],
           ),
+
           SizedBox(height: 13),
           _RequirementRow(text: 'At least 8 characters'),
           SizedBox(height: 9),
@@ -618,7 +632,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                     height: 1.5,
                   ),
                 ),
+
                 const SizedBox(height: 20),
+
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -701,6 +717,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             ),
           ),
         ),
+
         ElevatedButton(
           onPressed: _sendResetLink,
           style: ElevatedButton.styleFrom(
@@ -729,7 +746,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
 }
 
 class _RequirementRow extends StatelessWidget {
-  const _RequirementRow({required this.text});
+  const _RequirementRow({
+    required this.text,
+  });
 
   final String text;
 

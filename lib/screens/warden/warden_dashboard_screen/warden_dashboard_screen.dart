@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/widgets/warden_bottom_nav.dart';
@@ -69,7 +70,6 @@ class WardenDashboardContent extends StatefulWidget {
 
 class _WardenDashboardContentState
     extends State<WardenDashboardContent> {
-
   // DASHBOARD STATISTICS
   int totalResidents = 0;
   int totalRooms = 0;
@@ -115,14 +115,17 @@ class _WardenDashboardContentState
 
       setState(() {
         pgId = int.tryParse(
-          (data['pg_id'] ?? data['pg']?['pg_id'] ?? data['pg']?['id'])
+          (data['pg_id'] ??
+              data['pg']?['pg_id'] ??
+              data['pg']?['id'])
               ?.toString() ??
               '',
         ) ??
             0;
 
         totalResidents =
-            int.tryParse(data['residents']['total_residents'].toString()) ?? 0;
+            int.tryParse(data['residents']['total_residents'].toString()) ??
+                0;
 
         totalRooms =
             int.tryParse(data['rooms']['total_rooms'].toString()) ?? 0;
@@ -171,6 +174,7 @@ class _WardenDashboardContentState
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
+
         isActivitiesLoading = false;
         activitiesError = null;
       });
@@ -218,6 +222,7 @@ class _WardenDashboardContentState
   // TIME FORMAT (10:30 AM / Yesterday / 12 Nov)
   String _formatActivityTime(dynamic value) {
     final parsed = DateTime.tryParse(value?.toString() ?? '');
+
     if (parsed == null) return '';
 
     final dateTime = parsed.toLocal();
@@ -231,15 +236,27 @@ class _WardenDashboardContentState
       dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
       final minute = dateTime.minute.toString().padLeft(2, '0');
       final period = dateTime.hour >= 12 ? 'PM' : 'AM';
+
       return '$hour12:$minute $period';
     }
 
     if (difference == 1) return 'Yesterday';
 
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
+
     return '${dateTime.day} ${months[dateTime.month - 1]}';
   }
 
@@ -300,6 +317,7 @@ class _WardenDashboardContentState
           );
           return;
         }
+
         _navigateToScreen(WardenNoticesScreen(pgId: pgId));
         break;
 
@@ -835,7 +853,11 @@ class _WardenDashboardContentState
                       ),
                     ],
                   ),
-                  child: Icon(icon, color: Colors.white, size: 21),
+                  child: Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 21,
+                  ),
                 ),
                 Icon(
                   Icons.trending_up_rounded,
@@ -1032,7 +1054,8 @@ class _WardenDashboardContentState
           final activity = visibleActivities[index];
           final type = activity['type']?.toString();
           final color = _activityColor(type);
-          final String time = _formatActivityTime(activity['created_at']);
+          final String time =
+          _formatActivityTime(activity['created_at']);
 
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 13),

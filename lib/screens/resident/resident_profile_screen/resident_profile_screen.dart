@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -330,7 +329,7 @@ class _ResidentProfileScreenState extends State<ResidentProfileScreen> {
         borderRadius: BorderRadius.circular(26),
         child: Stack(
           children: [
-            // DECORATIVE CIRCLES
+            // Decorative circles
             Positioned(
               top: -45,
               right: -35,
@@ -364,7 +363,7 @@ class _ResidentProfileScreenState extends State<ResidentProfileScreen> {
                 width: double.infinity,
                 child: Column(
                   children: [
-                    // AVATAR WITH OUTER RING AND GLOW
+                    // Avatar with outer ring and glow
                     Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(

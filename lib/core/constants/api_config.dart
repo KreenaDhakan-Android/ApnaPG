@@ -1,7 +1,7 @@
 class ApiConfig {
   // Base URL of the ApnaPG PHP backend
   static const String baseUrl =
-      'http://10.143.75.72/APIs/apna_pg_api/';
+      'http://10.31.171.72/APIs/apna_pg_api/';
 
   // Authentication APIs
   static const String registerOwner =

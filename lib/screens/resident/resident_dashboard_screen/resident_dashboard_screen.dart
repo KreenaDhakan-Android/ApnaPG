@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -41,6 +40,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
   String _pgName = 'ApnaPG Residence';
   String _pgAddress = 'Your registered PG address';
   String _roomNumber = 'Not assigned';
+
   int? _pgId;
 
   // Rent details from backend
@@ -64,7 +64,9 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
       final token = await AuthStorage.getToken();
 
       if (token == null || token.isEmpty) {
-        throw Exception('Authentication token not found. Please login again.');
+        throw Exception(
+          'Authentication token not found. Please login again.',
+        );
       }
 
       final response = await http
@@ -109,15 +111,10 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
       if (!mounted) return;
 
       setState(() {
-        _residentName =
-            (resident['full_name'] ?? 'Resident').toString();
+        _residentName = (resident['full_name'] ?? 'Resident').toString();
+        _photoPath = (resident['photo_path'] ?? '').toString();
 
-        _photoPath =
-            (resident['photo_path'] ?? '').toString();
-
-        _pgName =
-            (pg['pg_name'] ?? 'ApnaPG Residence').toString();
-
+        _pgName = (pg['pg_name'] ?? 'ApnaPG Residence').toString();
         _pgId = int.tryParse(pg['pg_id'].toString());
 
         final addressParts = [
@@ -125,8 +122,10 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
           pg['city'],
           pg['state'],
         ]
-            .where((part) =>
-        part != null && part.toString().trim().isNotEmpty)
+            .where(
+              (part) =>
+          part != null && part.toString().trim().isNotEmpty,
+        )
             .map((part) => part.toString().trim())
             .toList();
 
@@ -134,12 +133,10 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
             ? addressParts.join(', ')
             : 'Your registered PG address';
 
-        _roomNumber =
-            (room['room_number'] ?? 'Not assigned').toString();
+        _roomNumber = (room['room_number'] ?? 'Not assigned').toString();
 
-        // Rent Details
-        _rentStatus =
-            (rent['payment_status'] ?? 'pending').toString();
+        // Rent details
+        _rentStatus = (rent['payment_status'] ?? 'pending').toString();
 
         _monthlyRent =
             double.tryParse(rent['monthly_rent']?.toString() ?? '0') ?? 0;
@@ -148,9 +145,10 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
             double.tryParse(rent['total_paid']?.toString() ?? '0') ?? 0;
 
         _remainingAmount =
-            double.tryParse(rent['remaining_amount']?.toString() ?? '0') ?? 0;
+            double.tryParse(rent['remaining_amount']?.toString() ?? '0') ??
+                0;
 
-        // Complaint Details
+        // Complaint details
         _pendingComplaints =
             int.tryParse(complaints['pending']?.toString() ?? '0') ?? 0;
 
@@ -179,9 +177,8 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
       return path;
     }
 
-    final normalizedPath = path.startsWith('/')
-        ? path.substring(1)
-        : path;
+    final normalizedPath =
+    path.startsWith('/') ? path.substring(1) : path;
 
     return '${ApiConfig.baseUrl}$normalizedPath';
   }
@@ -212,8 +209,11 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
     );
   }
 
-  // SOFT FADE + SLIDE-UP ENTRANCE FOR EACH SECTION (VISUAL ONLY)
-  Widget _animated({required int order, required Widget child}) {
+  // Soft fade and slide-up entrance animation for each section
+  Widget _animated({
+    required int order,
+    required Widget child,
+  }) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
       duration: Duration(milliseconds: 450 + (order * 90)),
@@ -273,11 +273,20 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _animated(order: 0, child: _buildTopBar()),
+                  _animated(
+                    order: 0,
+                    child: _buildTopBar(),
+                  ),
                   const SizedBox(height: 28),
-                  _animated(order: 1, child: _buildWelcomeSection()),
+                  _animated(
+                    order: 1,
+                    child: _buildWelcomeSection(),
+                  ),
                   const SizedBox(height: 22),
-                  _animated(order: 2, child: _buildPgCard()),
+                  _animated(
+                    order: 2,
+                    child: _buildPgCard(),
+                  ),
                   const SizedBox(height: 26),
                   _animated(
                     order: 3,
@@ -287,7 +296,10 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _animated(order: 3, child: _buildOverviewCards()),
+                  _animated(
+                    order: 3,
+                    child: _buildOverviewCards(),
+                  ),
                   const SizedBox(height: 28),
                   _animated(
                     order: 4,
@@ -297,7 +309,10 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _animated(order: 4, child: _buildQuickActions()),
+                  _animated(
+                    order: 4,
+                    child: _buildQuickActions(),
+                  ),
                   const SizedBox(height: 28),
                   _animated(
                     order: 5,
@@ -307,9 +322,15 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _animated(order: 5, child: _buildNoticeCard()),
+                  _animated(
+                    order: 5,
+                    child: _buildNoticeCard(),
+                  ),
                   const SizedBox(height: 12),
-                  _animated(order: 6, child: _buildHelpCard()),
+                  _animated(
+                    order: 6,
+                    child: _buildHelpCard(),
+                  ),
                 ],
               ),
             ),
@@ -848,9 +869,7 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
         Expanded(
           child: _overviewCard(
             title: 'Complaints',
-            value: _isLoading
-                ? 'Loading...'
-                : '$activeComplaints Active',
+            value: _isLoading ? 'Loading...' : '$activeComplaints Active',
             subtitle: _isLoading
                 ? 'Fetching complaints'
                 : complaintSubtitle,
@@ -1039,7 +1058,9 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => ResidentNoticeScreen(pgId: _pgId!),
+                builder: (context) => ResidentNoticeScreen(
+                  pgId: _pgId!,
+                ),
               ),
             );
           },
@@ -1356,7 +1377,8 @@ class _ResidentDashboardScreenState extends State<ResidentDashboardScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const ResidentHelpSupportScreen(),
+                    builder: (context) =>
+                    const ResidentHelpSupportScreen(),
                   ),
                 );
               },

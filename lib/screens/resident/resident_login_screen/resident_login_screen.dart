@@ -8,17 +8,13 @@ class ResidentLoginScreen extends StatefulWidget {
   const ResidentLoginScreen({super.key});
 
   @override
-  State<ResidentLoginScreen> createState() =>
-      _ResidentLoginScreenState();
+  State<ResidentLoginScreen> createState() => _ResidentLoginScreenState();
 }
 
 class _ResidentLoginScreenState extends State<ResidentLoginScreen>
     with TickerProviderStateMixin {
-  final TextEditingController usernameController =
-  TextEditingController();
-
-  final TextEditingController passwordController =
-  TextEditingController();
+  final TextEditingController usernameController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   bool isPasswordVisible = false;
   bool isLoading = false;
@@ -33,7 +29,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
   late Animation<Offset> _formSlide;
   late Animation<double> _footerFade;
 
-  // PG BUILDING ANIMATION
+  // PG building animation
   late AnimationController _buildingController;
 
   @override
@@ -137,7 +133,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
       ),
     );
 
-    // CONTINUOUS PG BUILDING ANIMATION
+    // Continuous PG building animation
     _buildingController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
@@ -155,14 +151,14 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
     super.dispose();
   }
 
-  // RESIDENT LOGIN
+  // Resident login
   Future<void> _onLoginPressed() async {
     FocusScope.of(context).unfocus();
 
     final email = usernameController.text.trim();
     final password = passwordController.text;
 
-    // VALIDATE EMAIL
+    // Validate email
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -183,7 +179,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
       return;
     }
 
-    // VALIDATE PASSWORD
+    // Validate password
     if (password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -249,7 +245,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
       backgroundColor: const Color(0xFFF5F9FF),
       body: Stack(
         children: [
-          // APNAPG THEME BACKGROUND GRADIENT
+          // APNAPG theme background gradient
           Positioned.fill(
             child: Container(
               decoration: const BoxDecoration(
@@ -266,7 +262,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
             ),
           ),
 
-          // BACKGROUND DECORATIONS
+          // Background decorations
           Positioned(
             top: -100,
             right: -75,
@@ -312,7 +308,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
             ),
           ),
 
-          // RESIDENT LOGIN CONTENT
+          // Resident login content
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -337,7 +333,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                       children: [
                         SizedBox(height: isCompact ? 0 : 6),
 
-                        // ANIMATED PG BUILDING
+                        // Animated PG building
                         FadeTransition(
                           opacity: _illustrationFade,
                           child: SlideTransition(
@@ -353,7 +349,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
 
                         SizedBox(height: isCompact ? 7 : 12),
 
-                        // WELCOME TEXT
+                        // Welcome text
                         FadeTransition(
                           opacity: _headingFade,
                           child: SlideTransition(
@@ -387,7 +383,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
 
                         SizedBox(height: isCompact ? 16 : 25),
 
-                        // RESIDENT LOGIN CARD
+                        // Resident login card
                         FadeTransition(
                           opacity: _formFade,
                           child: SlideTransition(
@@ -427,7 +423,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                                 children: [
                                   const SizedBox(height: 2),
 
-                                  // USERNAME / EMAIL FIELD
+                                  // Username / email field
                                   TextField(
                                     controller: usernameController,
                                     keyboardType: TextInputType.emailAddress,
@@ -448,7 +444,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
 
                                   const SizedBox(height: 18),
 
-                                  // PASSWORD FIELD
+                                  // Password field
                                   TextField(
                                     controller: passwordController,
                                     obscureText: !isPasswordVisible,
@@ -485,7 +481,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
 
                                   const SizedBox(height: 9),
 
-                                  // FORGOT PASSWORD
+                                  // Forgot password
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
@@ -520,7 +516,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
 
                                   const SizedBox(height: 20),
 
-                                  // LOGIN BUTTON
+                                  // Login button
                                   SizedBox(
                                     width: double.infinity,
                                     height: 52,
@@ -586,8 +582,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                                             ),
                                             SizedBox(width: 9),
                                             Icon(
-                                              Icons
-                                                  .arrow_forward_rounded,
+                                              Icons.arrow_forward_rounded,
                                               size: 20,
                                             ),
                                           ],
@@ -603,7 +598,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
 
                         SizedBox(height: isCompact ? 16 : 25),
 
-                        // FOOTER
+                        // Footer
                         FadeTransition(
                           opacity: _footerFade,
                           child: Column(
@@ -693,16 +688,12 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
     );
   }
 
-  // ================================================================
-  // ANIMATED PG BUILDING - APNA PG THEME
-  // ================================================================
-
+  // Animated PG building - APNAPG theme
   Widget _buildLoginIllustration({required bool isCompact}) {
     return AnimatedBuilder(
       animation: _buildingController,
       builder: (context, child) {
         final animationValue = _buildingController.value;
-
         final waveValue = 1 - (animationValue * 2 - 1).abs();
 
         final buildingProgress = Curves.easeOutBack.transform(
@@ -719,7 +710,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
           child: Stack(
             alignment: Alignment.bottomCenter,
             children: [
-              // BLUE GLOW
+              // Blue glow
               Positioned(
                 bottom: 3,
                 child: Container(
@@ -734,7 +725,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                 ),
               ),
 
-              // PG BUILDING
+              // PG building
               Positioned(
                 bottom: 8,
                 child: Transform.translate(
@@ -763,7 +754,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          // ROOF
+                          // Roof
                           Positioned(
                             top: -6,
                             left: -5,
@@ -777,7 +768,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                             ),
                           ),
 
-                          // PG SIGN
+                          // PG sign
                           Positioned(
                             top: 9,
                             left: 18,
@@ -800,7 +791,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                             ),
                           ),
 
-                          // WINDOWS
+                          // Windows
                           Positioned(
                             top: 30,
                             left: 10,
@@ -837,7 +828,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                             ),
                           ),
 
-                          // ENTRANCE
+                          // Entrance
                           Positioned(
                             bottom: 0,
                             left: 28,
@@ -880,7 +871,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                 ),
               ),
 
-              // FLOATING BLUE SPARKLE
+              // Floating blue sparkle
               Positioned(
                 top: 8 + waveValue * 5,
                 right: 16,
@@ -893,7 +884,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
                 ),
               ),
 
-              // FLOATING ORANGE SPARKLE
+              // Floating orange sparkle
               Positioned(
                 top: 28 - waveValue * 4,
                 left: 18,
@@ -912,7 +903,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
     );
   }
 
-  // BACKGROUND CIRCLE
+  // Background circle
   Widget _backgroundCircle({
     required double size,
     required Color color,
@@ -927,7 +918,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
     );
   }
 
-  // SPARKLE
+  // Sparkle
   Widget _sparkle({
     required double size,
     required Color color,
@@ -942,7 +933,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
     );
   }
 
-  // INPUT DECORATION WITH FLOATING LABEL
+  // Input decoration with floating label
   InputDecoration _inputDecoration({
     required String label,
     required IconData icon,
@@ -1003,10 +994,7 @@ class _ResidentLoginScreenState extends State<ResidentLoginScreen>
   }
 }
 
-// ================================================================
-// ANIMATED WINDOW
-// ================================================================
-
+// Animated window
 class _AnimatedWindow extends StatelessWidget {
   final double progress;
   final double delay;
@@ -1019,7 +1007,6 @@ class _AnimatedWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final adjustedProgress = (progress - delay).clamp(0.0, 1.0);
-
     final opacity = Curves.easeInOut.transform(adjustedProgress);
 
     return Transform.scale(

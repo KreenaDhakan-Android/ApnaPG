@@ -5,11 +5,7 @@ import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/screens/expense_screen/add_expense_screen/add_expense_screen.dart';
 
-// ================================================================
-// ALL EXPENSES RESULT
-// RETURNED TO THE EXPENSE SCREEN WHEN AN EXPENSE WAS EDITED OR DELETED.
-// ================================================================
-
+// Result returned to the Expense Screen after editing or deleting expenses.
 class AllExpensesResult {
   final List<Expense> expenses;
   final List<String> categories;
@@ -52,15 +48,13 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     _categories = List<String>.from(widget.categories);
   }
 
-  // ============================================================
-  // SORTED EXPENSES (NEWEST FIRST)
-  // ============================================================
-
+  // Sort expenses by date, with the newest first.
   List<Expense> get _sortedExpenses {
     return List<Expense>.from(_expenses)
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
+  // Filter expenses according to the selected category.
   List<Expense> get _filteredExpenses {
     if (_selectedCategory == 'All') {
       return _sortedExpenses;
@@ -71,14 +65,12 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
         .toList();
   }
 
+  // Calculate the total amount of all expenses.
   double get _totalExpenses {
     return _expenses.fold(0, (sum, expense) => sum + expense.amount);
   }
 
-  // ============================================================
-  // FORMAT CURRENCY
-  // ============================================================
-
+  // Format amount using the Indian currency format.
   String _formatCurrency(double amount) {
     final roundedAmount = amount.round();
     final digits = roundedAmount.toString();
@@ -96,10 +88,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     return '₹$formattedRemaining,$lastThree';
   }
 
-  // ============================================================
-  // FORMAT DATE
-  // ============================================================
-
+  // Format date.
   String _formatDate(DateTime date) {
     const months = [
       'Jan',
@@ -119,10 +108,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  // ============================================================
-  // MESSAGE
-  // ============================================================
-
+  // Show message.
   void _showMessage(String message) {
     if (!mounted) return;
 
@@ -137,10 +123,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
       );
   }
 
-  // ============================================================
-  // EDIT EXPENSE
-  // ============================================================
-
+  // Open the AddExpenseScreen in edit mode.
   Future<void> _openEditScreen(Expense expense) async {
     final result = await Navigator.push<AddExpenseResult>(
       context,
@@ -155,7 +138,9 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
 
     if (result == null || !mounted) return;
 
-    final index = _expenses.indexWhere((item) => identical(item, expense));
+    final index = _expenses.indexWhere(
+          (item) => identical(item, expense),
+    );
 
     setState(() {
       for (final category in result.categories) {
@@ -178,10 +163,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     _showMessage('Expense updated successfully.');
   }
 
-  // ============================================================
-  // DELETE EXPENSE
-  // ============================================================
-
+  // Delete an expense after confirmation.
   Future<void> _deleteExpense(Expense expense) async {
     if (expense.expenseId == null) {
       _showMessage('Unable to delete: Invalid expense ID.');
@@ -223,7 +205,9 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
       );
 
       if (response['success'] != true) {
-        throw Exception(response['message'] ?? 'Unable to delete expense.');
+        throw Exception(
+          response['message'] ?? 'Unable to delete expense.',
+        );
       }
 
       if (!mounted) return;
@@ -232,6 +216,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
         _expenses.removeWhere(
               (item) => item.expenseId == expense.expenseId,
         );
+
         _changed = true;
       });
 
@@ -240,10 +225,6 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
       _showMessage('Failed to delete expense: $e');
     }
   }
-
-  // ============================================================
-  // BUILD
-  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +235,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
 
-        // SEND THE UPDATED EXPENSES BACK WHEN SOMETHING WAS EDITED OR DELETED.
+        // Return updated expenses and categories to the previous screen.
         Navigator.pop(
           context,
           _changed
@@ -282,11 +263,23 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
                 Expanded(
                   child: list.isEmpty
                       ? ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 30),
-                    children: [_buildEmptyState()],
+                    padding: const EdgeInsets.fromLTRB(
+                      18,
+                      20,
+                      18,
+                      30,
+                    ),
+                    children: [
+                      _buildEmptyState(),
+                    ],
                   )
                       : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 30),
+                    padding: const EdgeInsets.fromLTRB(
+                      18,
+                      20,
+                      18,
+                      30,
+                    ),
                     itemCount: list.length,
                     itemBuilder: (context, index) {
                       return _buildExpenseCard(list[index]);
@@ -301,17 +294,17 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     );
   }
 
-  // ============================================================
-  // HEADER
-  // ============================================================
-
+  // Header with total expense amount.
   Widget _buildHeader(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 50, 20, 24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.darkBlue, AppColors.primaryBlue],
+          colors: [
+            AppColors.darkBlue,
+            AppColors.primaryBlue,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -414,7 +407,8 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
                   ),
                 ),
                 Text(
-                  '${_expenses.length} ${_expenses.length == 1 ? 'expense' : 'expenses'}',
+                  '${_expenses.length} '
+                      '${_expenses.length == 1 ? 'expense' : 'expenses'}',
                   style: const TextStyle(
                     color: AppColors.surface,
                     fontSize: 12,
@@ -429,14 +423,13 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     );
   }
 
-  // ============================================================
-  // CATEGORY FILTER (DROPDOWN)
-  // ============================================================
-
+  // Category filter dropdown.
   Widget _buildCategoryFilter() {
     final options = [
       'All',
-      ..._categories.where((category) => category.toLowerCase() != 'all'),
+      ..._categories.where(
+            (category) => category.toLowerCase() != 'all',
+      ),
     ];
 
     // Keep the selected value valid if the categories change.
@@ -451,7 +444,9 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(
+            color: AppColors.border,
+          ),
         ),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
@@ -500,10 +495,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     );
   }
 
-  // ============================================================
-  // EXPENSE CARD (TAP TO EDIT)
-  // ============================================================
-
+  // Expense card with edit and delete actions.
   Widget _buildExpenseCard(Expense expense) {
     const double trailingWidth = 125;
 
@@ -512,7 +504,9 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: AppColors.border,
+        ),
       ),
       child: Material(
         color: Colors.transparent,
@@ -542,7 +536,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // EXPENSE NAME AND RIGHT-SIDE EDIT ICON.
+                      // Expense name and action buttons.
                       Row(
                         children: [
                           Expanded(
@@ -567,7 +561,8 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
                                   width: 30,
                                   height: 30,
                                   decoration: BoxDecoration(
-                                    color: AppColors.primaryBlue.withOpacity(0.10),
+                                    color: AppColors.primaryBlue
+                                        .withOpacity(0.10),
                                     borderRadius: BorderRadius.circular(9),
                                   ),
                                   child: const Icon(
@@ -600,7 +595,7 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
                       ),
                       const SizedBox(height: 5),
 
-                      // CATEGORY AND DATE ON THE LEFT; AMOUNT AND STATUS BELOW THE EDIT ICON.
+                      // Category and date on the left, amount and status on the right.
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -692,17 +687,19 @@ class _AllExpensesScreenState extends State<AllExpensesScreen> {
     );
   }
 
-  // ============================================================
-  // EMPTY STATE
-  // ============================================================
-
+  // Empty state when there are no expenses or no matching results.
   Widget _buildEmptyState() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 38),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 38,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: AppColors.border,
+        ),
       ),
       child: Column(
         children: [

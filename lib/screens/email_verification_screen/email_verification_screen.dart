@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,8 +18,7 @@ class EmailVerificationScreen extends StatefulWidget {
       _EmailVerificationScreenState();
 }
 
-class _EmailVerificationScreenState
-    extends State<EmailVerificationScreen> {
+class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   final List<TextEditingController> _otpControllers =
   List.generate(4, (_) => TextEditingController());
 
@@ -64,9 +62,7 @@ class _EmailVerificationScreenState
     super.dispose();
   }
 
-  // --------------------------------------------------
   // TIMER
-  // --------------------------------------------------
 
   void _startTimer() {
     _timer?.cancel();
@@ -94,14 +90,10 @@ class _EmailVerificationScreenState
     );
   }
 
-  // --------------------------------------------------
   // RESEND OTP
-  // --------------------------------------------------
 
   Future<void> _resendCode() async {
-    if (_remainingSeconds != 0 ||
-        _isResending ||
-        _isVerifying) {
+    if (_remainingSeconds != 0 || _isResending || _isVerifying) {
       return;
     }
 
@@ -156,9 +148,7 @@ class _EmailVerificationScreenState
     }
   }
 
-  // --------------------------------------------------
   // OTP INPUT
-  // --------------------------------------------------
 
   void _onOtpChanged(String value, int index) {
     if (value.length == 1 && index < 3) {
@@ -172,9 +162,7 @@ class _EmailVerificationScreenState
     setState(() {});
   }
 
-  // --------------------------------------------------
   // VERIFY EMAIL
-  // --------------------------------------------------
 
   Future<void> _verifyEmail() async {
     final otp = _otpControllers
@@ -251,9 +239,7 @@ class _EmailVerificationScreenState
     }
   }
 
-  // --------------------------------------------------
   // MASK EMAIL
-  // --------------------------------------------------
 
   String _maskedEmail(String email) {
     final parts = email.split('@');
@@ -273,9 +259,7 @@ class _EmailVerificationScreenState
         '${'*' * (username.length - 2)}@$domain';
   }
 
-  // --------------------------------------------------
   // OTP BOX
-  // --------------------------------------------------
 
   Widget otpBox(int index) {
     final hasValue = _otpControllers[index].text.isNotEmpty;
@@ -337,9 +321,7 @@ class _EmailVerificationScreenState
     );
   }
 
-  // --------------------------------------------------
   // EMAIL ILLUSTRATION
-  // --------------------------------------------------
 
   Widget emailIllustration() {
     return SizedBox(
@@ -460,9 +442,7 @@ class _EmailVerificationScreenState
     );
   }
 
-  // --------------------------------------------------
   // BUILD
-  // --------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -925,9 +905,7 @@ class _EmailVerificationScreenState
   }
 }
 
-// --------------------------------------------------
 // EMAIL ENVELOPE PAINTER
-// --------------------------------------------------
 
 class _EmailEnvelopePainter extends CustomPainter {
   final Color color;
@@ -968,9 +946,7 @@ class _EmailEnvelopePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(
-      covariant _EmailEnvelopePainter oldDelegate,
-      ) {
+  bool shouldRepaint(covariant _EmailEnvelopePainter oldDelegate) {
     return oldDelegate.color != color;
   }
 }

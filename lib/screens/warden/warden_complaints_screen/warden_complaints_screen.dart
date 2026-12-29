@@ -13,8 +13,7 @@ class WardenComplaintsScreen extends StatefulWidget {
 }
 
 class _WardenComplaintsScreenState extends State<WardenComplaintsScreen> {
-  final TextEditingController _searchController =
-  TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   String _selectedFilter = 'All';
 
@@ -502,8 +501,7 @@ class _WardenComplaintsScreenState extends State<WardenComplaintsScreen> {
                                 builder: (imageContext) {
                                   return Dialog(
                                     backgroundColor: Colors.transparent,
-                                    insetPadding:
-                                    const EdgeInsets.all(16),
+                                    insetPadding: const EdgeInsets.all(16),
                                     child: Stack(
                                       alignment: Alignment.topRight,
                                       children: [
@@ -556,8 +554,7 @@ class _WardenComplaintsScreenState extends State<WardenComplaintsScreen> {
                                     child: const CircularProgressIndicator(),
                                   );
                                 },
-                                errorBuilder:
-                                    (context, error, stackTrace) {
+                                errorBuilder: (context, error, stackTrace) {
                                   return Container(
                                     width: 130,
                                     height: 110,
@@ -760,30 +757,31 @@ class _WardenComplaintsScreenState extends State<WardenComplaintsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                ...['All', 'Pending', 'In Progress', 'Resolved']
-                    .map((filter) {
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      filter,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
+                ...['All', 'Pending', 'In Progress', 'Resolved'].map(
+                      (filter) {
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        filter,
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    trailing: _selectedFilter == filter
-                        ? Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.primaryBlue,
-                    )
-                        : null,
-                    onTap: () {
-                      setState(() {
-                        _selectedFilter = filter;
-                      });
-                      Navigator.pop(sheetContext);
-                    },
-                  );
-                }),
+                      trailing: _selectedFilter == filter
+                          ? Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.primaryBlue,
+                      )
+                          : null,
+                      onTap: () {
+                        setState(() {
+                          _selectedFilter = filter;
+                        });
+                        Navigator.pop(sheetContext);
+                      },
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -925,8 +923,7 @@ class _WardenComplaintsScreenState extends State<WardenComplaintsScreen> {
                                   color: AppColors.textSecondary,
                                   size: 25,
                                 ),
-                                suffixIcon:
-                                _searchController.text.isNotEmpty
+                                suffixIcon: _searchController.text.isNotEmpty
                                     ? IconButton(
                                   onPressed: () {
                                     _searchController.clear();
@@ -1138,8 +1135,7 @@ class _WardenComplaintsScreenState extends State<WardenComplaintsScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
-              fontWeight:
-              isSelected ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               color: isSelected
                   ? Colors.white
                   : AppColors.textSecondary,

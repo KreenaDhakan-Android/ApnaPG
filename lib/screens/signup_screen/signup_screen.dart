@@ -86,8 +86,10 @@ class _SignUpScreenState extends State<SignUpScreen>
       curve: const Interval(0.35, 0.75, curve: Curves.easeIn),
     );
 
-    _formSlide = Tween<Offset>(begin: const Offset(0, 0.10), end: Offset.zero)
-        .animate(
+    _formSlide = Tween<Offset>(
+      begin: const Offset(0, 0.10),
+      end: Offset.zero,
+    ).animate(
       CurvedAnimation(
         parent: _animationController,
         curve: const Interval(0.35, 0.75, curve: Curves.easeOutCubic),
@@ -126,12 +128,16 @@ class _SignUpScreenState extends State<SignUpScreen>
     final name = nameController.text.trim();
     final phone = phoneController.text.trim();
     final email = emailController.text.trim();
+
     // Remove accidental spaces before comparing the passwords.
     final password = passwordController.text.trim();
     final confirmPassword = confirmPasswordController.text.trim();
 
-    if (name.isEmpty || phone.isEmpty || email.isEmpty ||
-        password.isEmpty || confirmPassword.isEmpty) {
+    if (name.isEmpty ||
+        phone.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty ||
+        confirmPassword.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please fill in all fields'),
@@ -357,12 +363,13 @@ class _SignUpScreenState extends State<SignUpScreen>
                             child: Container(
                               width: 20,
                               height: 27,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFDCEBFA),
-                                borderRadius: const BorderRadius.only(
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFDCEBFA),
+                                borderRadius: BorderRadius.only(
                                   topLeft: Radius.circular(9),
                                   topRight: Radius.circular(9),
                                 ),
+                              ).copyWith(
                                 boxShadow: [
                                   BoxShadow(
                                     color: AppColors.white.withOpacity(
@@ -399,7 +406,10 @@ class _SignUpScreenState extends State<SignUpScreen>
                 right: 16,
                 child: Opacity(
                   opacity: 0.35 + waveValue * 0.65,
-                  child: _sparkle(size: 7, color: AppColors.primaryBlue),
+                  child: _sparkle(
+                    size: 7,
+                    color: AppColors.primaryBlue,
+                  ),
                 ),
               ),
 
@@ -409,7 +419,10 @@ class _SignUpScreenState extends State<SignUpScreen>
                 left: 18,
                 child: Opacity(
                   opacity: 0.3 + waveValue * 0.65,
-                  child: _sparkle(size: 5, color: AppColors.primaryOrange),
+                  child: _sparkle(
+                    size: 5,
+                    color: AppColors.primaryOrange,
+                  ),
                 ),
               ),
             ],
@@ -424,7 +437,10 @@ class _SignUpScreenState extends State<SignUpScreen>
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+      ),
     );
   }
 
@@ -433,7 +449,10 @@ class _SignUpScreenState extends State<SignUpScreen>
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+      ),
     );
   }
 
@@ -765,7 +784,8 @@ class _SignUpScreenState extends State<SignUpScreen>
                               Center(
                                 child: Wrap(
                                   alignment: WrapAlignment.center,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  crossAxisAlignment:
+                                  WrapCrossAlignment.center,
                                   children: [
                                     const Text(
                                       'Already have an account?',
@@ -953,7 +973,11 @@ class _SignUpScreenState extends State<SignUpScreen>
           ),
           prefixIcon: Padding(
             padding: const EdgeInsets.only(left: 14, right: 10),
-            child: Icon(icon, color: AppColors.primaryBlue, size: 21),
+            child: Icon(
+              icon,
+              color: AppColors.primaryBlue,
+              size: 21,
+            ),
           ),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 45,
@@ -968,11 +992,15 @@ class _SignUpScreenState extends State<SignUpScreen>
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide(color: AppColors.border.withOpacity(0.65)),
+            borderSide: BorderSide(
+              color: AppColors.border.withOpacity(0.65),
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide(color: AppColors.border.withOpacity(0.75)),
+            borderSide: BorderSide(
+              color: AppColors.border.withOpacity(0.75),
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(15),
@@ -995,7 +1023,10 @@ class _AnimatedWindow extends StatelessWidget {
   final double progress;
   final double delay;
 
-  const _AnimatedWindow({required this.progress, required this.delay});
+  const _AnimatedWindow({
+    required this.progress,
+    required this.delay,
+  });
 
   @override
   Widget build(BuildContext context) {

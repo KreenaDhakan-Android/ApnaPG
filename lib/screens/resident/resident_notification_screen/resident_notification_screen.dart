@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -37,7 +36,7 @@ class _ResidentNotificationScreenState
     _loadNotifications();
   }
 
-  // Fetch notifications from PHP API
+  // Fetch notifications from PHP API.
   Future<void> _loadNotifications() async {
     try {
       setState(() {
@@ -62,15 +61,12 @@ class _ResidentNotificationScreenState
       notificationList.map((item) {
         final notification = Map<String, dynamic>.from(item);
 
-        final type =
-        (notification['type'] ?? 'system').toString();
-
+        final type = (notification['type'] ?? 'system').toString();
         final readValue = notification['is_read'];
 
-        final bool isRead =
-            readValue == 1 ||
-                readValue == true ||
-                readValue.toString() == '1';
+        final bool isRead = readValue == 1 ||
+            readValue == true ||
+            readValue.toString() == '1';
 
         return {
           'id': int.tryParse(
@@ -104,41 +100,35 @@ class _ResidentNotificationScreenState
     }
   }
 
-  // Get notification icon according to type
+  // Get notification icon according to type.
   IconData _getNotificationIcon(String type) {
     switch (type.toLowerCase()) {
       case 'payment':
         return Icons.payment_rounded;
-
       case 'notice':
         return Icons.campaign_outlined;
-
       case 'complaint':
         return Icons.build_outlined;
-
       default:
         return Icons.home_work_outlined;
     }
   }
 
-  // Get notification color according to type
+  // Get notification color according to type.
   Color _getNotificationColor(String type) {
     switch (type.toLowerCase()) {
       case 'payment':
         return const Color(0xFF2563EB);
-
       case 'notice':
         return const Color(0xFFD97706);
-
       case 'complaint':
         return const Color(0xFF7C3AED);
-
       default:
         return primaryBlue;
     }
   }
 
-  // Convert database date into readable time
+  // Convert database date into readable time.
   String _formatNotificationTime(String dateString) {
     if (dateString.isEmpty) return '';
 
@@ -184,7 +174,7 @@ class _ResidentNotificationScreenState
     return notifications;
   }
 
-  // Mark individual notification as read
+  // Mark individual notification as read.
   Future<void> markAsRead(int index) async {
     if (index < 0 || index >= notifications.length) return;
 
@@ -214,7 +204,7 @@ class _ResidentNotificationScreenState
     }
   }
 
-  // Mark all notifications as read
+  // Mark all notifications as read.
   Future<void> markAllAsRead() async {
     if (unreadCount == 0) return;
 
@@ -310,7 +300,7 @@ class _ResidentNotificationScreenState
     );
   }
 
-  // Error state with retry button
+  // Error state with retry button.
   Widget _buildErrorState() {
     return Center(
       child: Padding(

@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
 
@@ -18,7 +18,6 @@ class WardenNotificationScreen extends StatefulWidget {
 
 class _WardenNotificationScreenState
     extends State<WardenNotificationScreen> {
-
   // ------------------------------------------------------------
   // NOTIFICATIONS
   // ------------------------------------------------------------
@@ -81,7 +80,8 @@ class _WardenNotificationScreenState
         fetchedNotifications.add({
           'id': int.tryParse(
             notification['id'].toString(),
-          ) ?? 0,
+          ) ??
+              0,
           'title': notification['title']?.toString() ?? '',
           'message': notification['message']?.toString() ?? '',
           'type': type,

@@ -9,7 +9,6 @@ import 'package:apna_pg/core/network/api_service.dart';
 import 'package:apna_pg/services/resident_data_service.dart';
 
 import 'package:apna_pg/screens/add_resident_screen/basic_info_screen.dart';
-
 import 'package:apna_pg/screens/warden/warden_resident_details_screen/warden_resident_details_screen.dart';
 
 class WardenResidentsScreen extends StatefulWidget {
@@ -85,8 +84,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
     });
 
     try {
-      final dashboardResponse =
-      await ApiService.getWardenDashboard();
+      final dashboardResponse = await ApiService.getWardenDashboard();
 
       final dashboardData = dashboardResponse['data'];
 
@@ -114,8 +112,9 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
       _assignedPgId = pgId;
       _assignedPgName = pgName;
 
-      final residentResponse =
-      await ApiService.getAllResidents(pgId: pgId);
+      final residentResponse = await ApiService.getAllResidents(
+        pgId: pgId,
+      );
 
       final residentData = residentResponse['data'];
 
@@ -138,30 +137,21 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
 
         fetchedResidents.add({
           ...resident,
-
-          'residentId':
-          resident['resident_id'] ?? resident['id'],
-
+          'residentId': resident['resident_id'] ?? resident['id'],
           'name': resident['full_name'] ?? '',
           'phone': resident['phone'] ?? '',
           'email': resident['email'] ?? '',
-
           'pg': pgName,
           'pgId': pgId,
-
           'roomId': resident['room_id'],
           'room': resident['room_number']?.toString() ?? '',
           'bedId': resident['bed_id'],
           'bed': resident['bed_number']?.toString() ?? '',
-
           'photoPath': residentPhotoUrl,
-
-          'joiningDate':
-          resident['joining_date'] ?? '',
+          'joiningDate': resident['joining_date'] ?? '',
           'course': resident['course'] ?? '',
           'year': resident['year'] ?? '',
           'college': resident['college'] ?? '',
-
           'documentName': resident['document_name'] ?? '',
           'documentType': resident['document_type'] ?? '',
           'documentPath': resident['document_path'] ?? '',
@@ -218,8 +208,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
     });
 
     try {
-      final dashboardResponse =
-      await ApiService.getWardenDashboard();
+      final dashboardResponse = await ApiService.getWardenDashboard();
 
       final dashboardData = dashboardResponse['data'];
 
@@ -278,8 +267,9 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
           phone: '${result['phone'] ?? ''}',
           gender: '${result['gender'] ?? ''}',
           dob: _toApiDate(result['dob']),
-          joiningDate:
-          _toApiDate(result['joining_date'] ?? result['joiningDate']),
+          joiningDate: _toApiDate(
+            result['joining_date'] ?? result['joiningDate'],
+          ),
           monthlyRent: '${result['rent'] ?? ''}',
           securityDeposit: '${result['deposit'] ?? ''}',
           depositPaid: '${result['depositPaid'] ?? 0}',
@@ -299,6 +289,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
         // Capture credentials immediately from the API response.
         final String username =
         (addedResident['username'] ?? '').toString();
+
         final String temporaryPassword =
         (addedResident['temporary_password'] ?? '').toString();
 
@@ -449,7 +440,6 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 16),
 
                       // Username card
@@ -458,7 +448,6 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                         label: 'USERNAME',
                         value: username,
                       ),
-
                       const SizedBox(height: 12),
 
                       // Password card
@@ -467,7 +456,6 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                         label: 'TEMPORARY PASSWORD',
                         value: temporaryPassword,
                       ),
-
                       const SizedBox(height: 16),
 
                       // Information note
@@ -502,7 +490,6 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 20),
 
                       // Done button
@@ -524,8 +511,10 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.check_circle_outline_rounded,
-                                  size: 19),
+                              Icon(
+                                Icons.check_circle_outline_rounded,
+                                size: 19,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'Done',
@@ -744,14 +733,9 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
 
   List<Map<String, dynamic>> get _filteredResidents {
     return residents.where((resident) {
-      final name =
-      '${resident['name'] ?? ''}'.toLowerCase();
-
-      final phone =
-      '${resident['phone'] ?? ''}'.toLowerCase();
-
-      final room =
-      '${resident['room'] ?? ''}'.toLowerCase();
+      final name = '${resident['name'] ?? ''}'.toLowerCase();
+      final phone = '${resident['phone'] ?? ''}'.toLowerCase();
+      final room = '${resident['room'] ?? ''}'.toLowerCase();
 
       return name.contains(_searchQuery) ||
           phone.contains(_searchQuery) ||
@@ -791,6 +775,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
       final day = parts[0].padLeft(2, '0');
       final month = parts[1].padLeft(2, '0');
       final year = parts[2];
+
       return '$year-$month-$day';
     }
 
@@ -816,13 +801,13 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
   // ------------------------------------------------------------
 
   Future<void> _callResident(String phone) async {
-    if (phone.trim().isEmpty ||
-        phone == 'Not provided') {
+    if (phone.trim().isEmpty || phone == 'Not provided') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Phone number not available'),
         ),
       );
+
       return;
     }
 
@@ -881,10 +866,9 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
         photoPath.startsWith('http://') ||
             photoPath.startsWith('https://');
 
-    final bool hasLocalPhoto =
-        photoPath.isNotEmpty &&
-            !isNetworkPhoto &&
-            File(photoPath).existsSync();
+    final bool hasLocalPhoto = photoPath.isNotEmpty &&
+        !isNetworkPhoto &&
+        File(photoPath).existsSync();
 
     final Widget initialsText = Text(
       initials,
@@ -1022,8 +1006,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
           controller: _searchController,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText:
-            'Search resident by name, phone or room...',
+            hintText: 'Search resident by name, phone or room...',
             hintStyle: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 14,
@@ -1045,8 +1028,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
             )
                 : null,
             border: InputBorder.none,
-            contentPadding:
-            const EdgeInsets.symmetric(vertical: 15),
+            contentPadding: const EdgeInsets.symmetric(vertical: 15),
           ),
         ),
       ),
@@ -1060,23 +1042,12 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
   Widget _buildResidentCard(
       Map<String, dynamic> resident,
       ) {
-    final String name =
-    (resident['name'] ?? '').toString();
-
-    final String phone =
-    (resident['phone'] ?? '').toString();
-
-    final String pg =
-    (resident['pg'] ?? '').toString();
-
-    final String room =
-    (resident['room'] ?? '').toString();
-
-    final String bed =
-    (resident['bed'] ?? '').toString();
-
-    final String photoPath =
-    (resident['photoPath'] ?? '').toString();
+    final String name = (resident['name'] ?? '').toString();
+    final String phone = (resident['phone'] ?? '').toString();
+    final String pg = (resident['pg'] ?? '').toString();
+    final String room = (resident['room'] ?? '').toString();
+    final String bed = (resident['bed'] ?? '').toString();
+    final String photoPath = (resident['photoPath'] ?? '').toString();
 
     return GestureDetector(
       onTap: () => _showResidentDetails(resident),
@@ -1107,13 +1078,10 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        name.isEmpty
-                            ? 'Unnamed Resident'
-                            : name,
+                        name.isEmpty ? 'Unnamed Resident' : name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -1133,9 +1101,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                           const SizedBox(width: 5),
                           Expanded(
                             child: Text(
-                              phone.isEmpty
-                                  ? 'No phone number'
-                                  : phone,
+                              phone.isEmpty ? 'No phone number' : phone,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -1200,9 +1166,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                     child: _buildRoomInfo(
                       icon: Icons.meeting_room_outlined,
                       label: 'Room',
-                      value: room.isEmpty
-                          ? 'Not assigned'
-                          : room,
+                      value: room.isEmpty ? 'Not assigned' : room,
                     ),
                   ),
                   Container(
@@ -1214,9 +1178,7 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                     child: _buildRoomInfo(
                       icon: Icons.bed_outlined,
                       label: 'Bed',
-                      value: bed.isEmpty
-                          ? 'Not assigned'
-                          : bed,
+                      value: bed.isEmpty ? 'Not assigned' : bed,
                     ),
                   ),
                   Container(
@@ -1373,10 +1335,8 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
   Widget build(BuildContext context) {
     final filteredResidents = _filteredResidents;
 
-
     return Scaffold(
       backgroundColor: AppColors.background,
-
       appBar: AppBar(
         elevation: 0,
         backgroundColor: AppColors.primaryBlue,
@@ -1465,10 +1425,9 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
                 itemBuilder: (context, index) {
                   final resident = filteredResidents[index];
 
-                  final residentId =
-                      resident['residentId'] ??
-                          resident['resident_id'] ??
-                          resident['id'];
+                  final residentId = resident['residentId'] ??
+                      resident['resident_id'] ??
+                      resident['id'];
 
                   return Dismissible(
                     key: ValueKey(
@@ -1522,6 +1481,5 @@ class _WardenResidentsScreenState extends State<WardenResidentsScreen> {
         ),
       ),
     );
-
   }
 }

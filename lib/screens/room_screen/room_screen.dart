@@ -219,7 +219,9 @@ class _RoomScreenState extends State<RoomScreen> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.textWhite,
         elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
         icon: const Icon(Icons.add_rounded),
         label: const Text(
           'Add Room',
@@ -262,7 +264,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ],
               ),
+
               const SizedBox(height: 26),
+
               Row(
                 children: [
                   Container(
@@ -284,7 +288,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ],
               ),
+
               const SizedBox(height: 14),
+
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
@@ -326,11 +332,15 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: const BorderSide(
+                        color: AppColors.border,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: const BorderSide(
+                        color: AppColors.border,
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -342,7 +352,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               ),
+
               const SizedBox(height: 16),
+
               Wrap(
                 spacing: 8,
                 children: _filters.map((filter) {
@@ -357,7 +369,9 @@ class _RoomScreenState extends State<RoomScreen> {
                   );
                 }).toList(),
               ),
+
               const SizedBox(height: 18),
+
               if (_isLoading && rooms.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
@@ -511,7 +525,10 @@ class _RoomScreenState extends State<RoomScreen> {
       backgroundColor: AppColors.surface,
       elevation: selected ? 3 : 0,
       shadowColor: AppColors.primaryBlue.withOpacity(0.4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 4,
+      ),
       labelStyle: TextStyle(
         color: selected ? AppColors.textWhite : AppColors.textSecondary,
         fontWeight: FontWeight.w600,
@@ -520,7 +537,9 @@ class _RoomScreenState extends State<RoomScreen> {
       side: BorderSide(
         color: selected ? AppColors.primaryBlue : AppColors.border,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
       showCheckmark: false,
     );
   }
@@ -552,7 +571,10 @@ class _RoomScreenState extends State<RoomScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(width: 5, color: statusColor),
+              Container(
+                width: 5,
+                color: statusColor,
+              ),
               Expanded(
                 child: Stack(
                   children: [
@@ -767,15 +789,24 @@ class _RoomScreenState extends State<RoomScreen> {
     required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 9,
+      ),
       decoration: BoxDecoration(
         color: color.withOpacity(0.07),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.14)),
+        border: Border.all(
+          color: color.withOpacity(0.14),
+        ),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 17, color: color),
+          Icon(
+            icon,
+            size: 17,
+            color: color,
+          ),
           const SizedBox(width: 7),
           Expanded(
             child: Column(
@@ -815,7 +846,10 @@ class _RoomScreenState extends State<RoomScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 38),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 38,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),

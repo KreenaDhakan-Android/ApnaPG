@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:apna_pg/core/constants/app_colors.dart';
 import 'package:apna_pg/core/network/api_service.dart';
@@ -12,13 +11,11 @@ class ResidentNoticeScreen extends StatefulWidget {
   });
 
   @override
-  State<ResidentNoticeScreen> createState() =>
-      _ResidentNoticeScreenState();
+  State<ResidentNoticeScreen> createState() => _ResidentNoticeScreenState();
 }
 
 class _ResidentNoticeScreenState extends State<ResidentNoticeScreen> {
-  final TextEditingController _searchController =
-  TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   String _searchQuery = '';
 
@@ -60,8 +57,7 @@ class _ResidentNoticeScreenState extends State<ResidentNoticeScreen> {
       final loadedNotices = noticeList.map((item) {
         final notice = item as Map<String, dynamic>;
 
-        final dateValue =
-            notice['publish_date'] ?? notice['created_at'];
+        final dateValue = notice['publish_date'] ?? notice['created_at'];
 
         final parsedDate = DateTime.tryParse(
           dateValue?.toString() ?? '',
@@ -69,8 +65,7 @@ class _ResidentNoticeScreenState extends State<ResidentNoticeScreen> {
 
         return _ResidentNotice(
           title: notice['title']?.toString() ?? '',
-          description:
-          notice['description']?.toString() ?? '',
+          description: notice['description']?.toString() ?? '',
           category: _formatCategory(
             notice['category']?.toString() ?? 'general',
           ),
@@ -81,8 +76,7 @@ class _ResidentNoticeScreenState extends State<ResidentNoticeScreen> {
           senderRole: _formatSenderRole(
             notice['created_by_role']?.toString() ?? '',
           ),
-          senderName:
-          notice['created_by_name']?.toString() ?? '',
+          senderName: notice['created_by_name']?.toString() ?? '',
         );
       }).toList();
 
@@ -108,8 +102,7 @@ class _ResidentNoticeScreenState extends State<ResidentNoticeScreen> {
   String _formatCategory(String category) {
     if (category.isEmpty) return 'General';
 
-    return category[0].toUpperCase() +
-        category.substring(1).toLowerCase();
+    return category[0].toUpperCase() + category.substring(1).toLowerCase();
   }
 
   String _formatSenderRole(String role) {
